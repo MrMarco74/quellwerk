@@ -1,0 +1,16 @@
+//! Kern des Dienstes `quellwerk`: Konfiguration, Ablage in der Datenbank
+//! (Rohdaten, Intakes), Zusammenbau von Abrufern, Scheduler und Aufräumjob. Das Binary steht in `main.rs`.
+
+pub mod ablage;
+pub mod api;
+pub mod intake;
+pub mod konfig;
+pub mod mcp;
+pub mod protokoll;
+pub mod quellen;
+pub mod server;
+
+pub use ablage::{Aufbewahrung, DbAblage, aufraeumen, aufraeumjob, quellen_anlegen};
+pub use intake::DbBuch;
+pub use konfig::{Konfig, KonfigFehler, STANDARD_PFAD};
+pub use quellen::{Bezuege, DbVorrat, Geheimnisse, abrufer_bauen};

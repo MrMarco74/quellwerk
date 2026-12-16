@@ -1,0 +1,892 @@
+{
+ "resultsPerPage": 3,
+ "startIndex": 0,
+ "totalResults": 1248,
+ "format": "NVD_CVE",
+ "version": "2.0",
+ "timestamp": "2026-12-14T06:47:33.554",
+ "vulnerabilities": [
+  {
+   "cve": {
+    "id": "CVE-2009-2631",
+    "sourceIdentifier": "cret@cert.org",
+    "published": "2009-12-04T11:30:00.437",
+    "lastModified": "2026-12-01T01:17:07.577",
+    "vulnStatus": "Modified",
+    "cveTags": [],
+    "descriptions": [
+     {
+      "lang": "en",
+      "value": "Multiple clientless SSL VPN products that run in web browsers, including Stonesoft StoneGate; Cisco ASA; SonicWALL E-Class SSL VPN and SonicWALL SSL VPN; SafeNet SecureWire Access Gateway; Juniper Networks Secure Access; Nortel CallPilot; Citrix Access Gateway; and other products, when running in configurations that do not restrict access to the same domain as the VPN, retrieve the content of remote URLs from one domain and rewrite them so they originate from the VPN's domain, which violates the same origin policy and allows remote attackers to conduct cross-site scripting attacks, read cookies that originated from other domains, access the Web VPN session to gain access to internal resources, perform key logging, and conduct other attacks.  NOTE: it could be argued that this is a fundamental design problem in any clientless VPN solution, as opposed to a commonly-introduced error that can be fixed in separate implementations. Therefore a single CVE has been assigned for all products that have this design"
+     },
+     {
+      "lang": "es",
+      "value": "Múltiples productos VPN de SSL sin cliente que se ejecutan en navegadores web, incluyendo StoneGate de Stonesoft; ASA de Cisco; E-Class SSL VPN de SonicWALL y SSL VPN de SonicWALL; SecureWire Access Gateway de SafeNet;  Networks Secure Access de Juniper; CallPilot de Nortel; Access Gateway de Citrix; y otros productos, cuando se ejecutan en configuraciones que no restringen el acceso al mismo dominio que la VPN, recuperan el contenido de las direcciones URL remotas de un dominio y las reescriben para que se originen desde el dominio de la VPN, lo que viola la política del mismo origen y permite a atacantes remotos conducir ataques de tipo cross-site scripting, leer cookies que se originaron desde otros dominios, acceder a la sesión de VPN web para conseguir acceso a los recursos internos, realizar el registro de claves y conducir otros ataques. NOTA: se podría argumentar que se trata de un problema de diseño fundamental en cualquier solución VPN sin cliente, a diferencia de un error comúnmente introducido que puede ser corregido en implementaciones separadas. Por lo tanto, se ha asignado un CVE único para todos los productos que presentan este diseño."
+     }
+    ],
+    "affected": [
+     {
+      "source": "cret@cert.org",
+      "affectedData": [
+       {
+        "vendor": "Cisco",
+        "product": "Adaptive Security Appliance Web SSL VPN",
+        "defaultStatus": "affected",
+        "versions": [
+         {
+          "version": "0",
+          "lessThan": "*",
+          "versionType": "custom",
+          "status": "affected"
+         }
+        ]
+       },
+       {
+        "vendor": "Palo Alto",
+        "product": "PAN OS Web SSL VPN",
+        "defaultStatus": "affected",
+        "versions": [
+         {
+          "version": "0",
+          "lessThan": "*",
+          "versionType": "custom",
+          "status": "affected"
+         }
+        ]
+       }
+      ]
+     }
+    ],
+    "metrics": {
+     "cvssMetricV2": [
+      {
+       "source": "nvd@nist.gov",
+       "type": "Primary",
+       "cvssData": {
+        "version": "2.0",
+        "vectorString": "AV:N/AC:M/Au:N/C:P/I:P/A:P",
+        "baseScore": 6.8,
+        "accessVector": "NETWORK",
+        "accessComplexity": "MEDIUM",
+        "authentication": "NONE",
+        "confidentialityImpact": "PARTIAL",
+        "integrityImpact": "PARTIAL",
+        "availabilityImpact": "PARTIAL"
+       },
+       "baseSeverity": "MEDIUM",
+       "exploitabilityScore": 8.6,
+       "impactScore": 6.4,
+       "acInsufInfo": false,
+       "obtainAllPrivilege": false,
+       "obtainUserPrivilege": false,
+       "obtainOtherPrivilege": false,
+       "userInteractionRequired": true
+      }
+     ]
+    },
+    "weaknesses": [
+     {
+      "source": "cret@cert.org",
+      "type": "Secondary",
+      "description": [
+       {
+        "lang": "en",
+        "value": "CWE-284"
+       }
+      ]
+     },
+     {
+      "source": "nvd@nist.gov",
+      "type": "Primary",
+      "description": [
+       {
+        "lang": "en",
+        "value": "CWE-264"
+       }
+      ]
+     }
+    ],
+    "configurations": [
+     {
+      "nodes": [
+       {
+        "operator": "OR",
+        "negate": false,
+        "cpeMatch": [
+         {
+          "vulnerable": true,
+          "criteria": "cpe:2.3:h:aladdin:safenet_securewire_access_gateway:*:*:*:*:*:*:*:*",
+          "matchCriteriaId": "BCE5BD39-6D53-410E-A346-FC03DA4D765F"
+         },
+         {
+          "vulnerable": true,
+          "criteria": "cpe:2.3:h:cisco:adaptive_security_appliance:*:*:*:*:*:*:*:*",
+          "matchCriteriaId": "7D80DB80-F243-469B-993F-E368B092B3C5"
+         },
+         {
+          "vulnerable": true,
+          "criteria": "cpe:2.3:h:sonicwall:e-class_ssl_vpn:*:*:*:*:*:*:*:*",
+          "matchCriteriaId": "37C56829-C2AA-4F29-8C71-2F6FCDB727D5"
+         },
+         {
+          "vulnerable": true,
+          "criteria": "cpe:2.3:h:sonicwall:ssl_vpn:*:*:*:*:*:*:*:*",
+          "matchCriteriaId": "E6A39190-6A05-4AF0-8B4F-B4A186D5ED59"
+         },
+         {
+          "vulnerable": true,
+          "criteria": "cpe:2.3:h:stonesoft:stonegate:*:*:*:*:*:*:*:*",
+          "matchCriteriaId": "447304A0-D5D2-46E2-9457-BAC6BCBA276A"
+         }
+        ]
+       }
+      ]
+     }
+    ],
+    "references": [
+     {
+      "url": "https://security.paloaltonetworks.com/PAN-SA-2025-0005",
+      "source": "cret@cert.org"
+     },
+     {
+      "url": "https://www.kb.cert.org/vuls/id/261869",
+      "source": "cret@cert.org"
+     },
+     {
+      "url": "http://kb.juniper.net/KB15799",
+      "source": "af854a3a-2127-422b-91ae-364da2661108"
+     },
+     {
+      "url": "http://seclists.org/fulldisclosure/2006/Jun/238",
+      "source": "af854a3a-2127-422b-91ae-364da2661108"
+     },
+     {
+      "url": "http://seclists.org/fulldisclosure/2006/Jun/269",
+      "source": "af854a3a-2127-422b-91ae-364da2661108"
+     },
+     {
+      "url": "http://seclists.org/fulldisclosure/2006/Jun/270",
+      "source": "af854a3a-2127-422b-91ae-364da2661108"
+     },
+     {
+      "url": "http://secunia.com/advisories/37696",
+      "source": "af854a3a-2127-422b-91ae-364da2661108",
+      "tags": [
+       "Vendor Advisory"
+      ]
+     },
+     {
+      "url": "http://secunia.com/advisories/37786",
+      "source": "af854a3a-2127-422b-91ae-364da2661108",
+      "tags": [
+       "Vendor Advisory"
+      ]
+     },
+     {
+      "url": "http://secunia.com/advisories/37788",
+      "source": "af854a3a-2127-422b-91ae-364da2661108",
+      "tags": [
+       "Vendor Advisory"
+      ]
+     },
+     {
+      "url": "http://secunia.com/advisories/37789",
+      "source": "af854a3a-2127-422b-91ae-364da2661108",
+      "tags": [
+       "Vendor Advisory"
+      ]
+     },
+     {
+      "url": "http://securitytracker.com/id?1023255",
+      "source": "af854a3a-2127-422b-91ae-364da2661108"
+     },
+     {
+      "url": "http://support.nortel.com/go/main.jsp?cscat=BLTNDETAIL&DocumentOID=984744",
+      "source": "af854a3a-2127-422b-91ae-364da2661108"
+     },
+     {
+      "url": "http://www.kb.cert.org/vuls/id/261869",
+      "source": "af854a3a-2127-422b-91ae-364da2661108",
+      "tags": [
+       "US Government Resource"
+      ]
+     },
+     {
+      "url": "http://www.securityfocus.com/archive/1/508164/100/0/threaded",
+      "source": "af854a3a-2127-422b-91ae-364da2661108"
+     },
+     {
+      "url": "http://www.securityfocus.com/bid/37152",
+      "source": "af854a3a-2127-422b-91ae-364da2661108"
+     },
+     {
+      "url": "http://www.sonicwall.com/us/2123_14882.html",
+      "source": "af854a3a-2127-422b-91ae-364da2661108",
+      "tags": [
+       "Vendor Advisory"
+      ]
+     },
+     {
+      "url": "http://www.sonicwall.com/us/2123_14883.html",
+      "source": "af854a3a-2127-422b-91ae-364da2661108",
+      "tags": [
+       "Vendor Advisory"
+      ]
+     },
+     {
+      "url": "http://www.stonesoft.com/en/support/security_advisories/2009_03_12.html",
+      "source": "af854a3a-2127-422b-91ae-364da2661108",
+      "tags": [
+       "Vendor Advisory"
+      ]
+     },
+     {
+      "url": "http://www.vupen.com/english/advisories/2009/3567",
+      "source": "af854a3a-2127-422b-91ae-364da2661108",
+      "tags": [
+       "Vendor Advisory"
+      ]
+     },
+     {
+      "url": "http://www.vupen.com/english/advisories/2009/3568",
+      "source": "af854a3a-2127-422b-91ae-364da2661108",
+      "tags": [
+       "Vendor Advisory"
+      ]
+     },
+     {
+      "url": "http://www.vupen.com/english/advisories/2009/3569",
+      "source": "af854a3a-2127-422b-91ae-364da2661108",
+      "tags": [
+       "Vendor Advisory"
+      ]
+     },
+     {
+      "url": "http://www.vupen.com/english/advisories/2009/3570",
+      "source": "af854a3a-2127-422b-91ae-364da2661108",
+      "tags": [
+       "Vendor Advisory"
+      ]
+     },
+     {
+      "url": "http://www.vupen.com/english/advisories/2009/3571",
+      "source": "af854a3a-2127-422b-91ae-364da2661108",
+      "tags": [
+       "Vendor Advisory"
+      ]
+     },
+     {
+      "url": "http://www116.nortel.com/pub/repository/CLARIFY/DOCUMENT/2009/50/025367-01.pdf",
+      "source": "af854a3a-2127-422b-91ae-364da2661108"
+     },
+     {
+      "url": "https://exchange.xforce.ibmcloud.com/vulnerabilities/54523",
+      "source": "af854a3a-2127-422b-91ae-364da2661108"
+     }
+    ]
+   }
+  },
+  {
+   "cve": {
+    "id": "CVE-2024-2169",
+    "sourceIdentifier": "cret@cert.org",
+    "published": "2024-03-19T20:15:07.320",
+    "lastModified": "2026-12-01T01:17:08.570",
+    "vulnStatus": "Deferred",
+    "cveTags": [],
+    "descriptions": [
+     {
+      "lang": "en",
+      "value": "Implementations of UDP application protocol are vulnerable to network loops.   An unauthenticated attacker can use maliciously-crafted packets against a vulnerable implementation that can lead to Denial of Service (DOS) and/or abuse of resources."
+     },
+     {
+      "lang": "es",
+      "value": "Las implementaciones de UDP application protocol son vulnerables a los bucles de red. Un atacante no autenticado puede utilizar paquetes manipulados con fines malintencionados contra una implementación vulnerable que puede provocar una denegación de servicio (DOS) y/o un abuso de recursos."
+     }
+    ],
+    "affected": [
+     {
+      "source": "cret@cert.org",
+      "affectedData": [
+       {
+        "vendor": "MikroTik",
+        "product": "RouterOS-TFTP",
+        "versions": [
+         {
+          "version": "0",
+          "lessThanOrEqual": "7.13.2",
+          "versionType": "custom",
+          "status": "affected"
+         }
+        ]
+       },
+       {
+        "vendor": "Microsoft",
+        "product": "WDS",
+        "defaultStatus": "affected",
+        "versions": [
+         {
+          "version": "0",
+          "lessThan": "*",
+          "versionType": "custom",
+          "status": "affected"
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "source": "134c704f-9b21-4f2e-91b3-4a467353bcc0",
+      "affectedData": [
+       {
+        "vendor": "mikrotik",
+        "product": "routeros_tftp",
+        "defaultStatus": "unknown",
+        "cpes": [
+         "cpe:2.3:a:mikrotik:routeros_tftp:*:*:*:*:*:*:*:*"
+        ],
+        "versions": [
+         {
+          "version": "0",
+          "lessThanOrEqual": "7.13.2",
+          "versionType": "custom",
+          "status": "affected"
+         }
+        ]
+       },
+       {
+        "vendor": "microsoft",
+        "product": "wds",
+        "defaultStatus": "unknown",
+        "cpes": [
+         "cpe:2.3:a:microsoft:wds:*:*:*:*:*:*:*:*"
+        ],
+        "versions": [
+         {
+          "version": "0",
+          "lessThanOrEqual": "*",
+          "versionType": "custom",
+          "status": "affected"
+         }
+        ]
+       },
+       {
+        "vendor": "dproxy-nexgen_project",
+        "product": "dproxy-nexgen",
+        "defaultStatus": "unknown",
+        "cpes": [
+         "cpe:2.3:a:dproxy-nexgen_project:dproxy-nexgen:-:*:*:*:*:*:*:*"
+        ],
+        "versions": [
+         {
+          "version": "0.1",
+          "lessThanOrEqual": "0.5",
+          "versionType": "custom",
+          "status": "affected"
+         }
+        ]
+       }
+      ]
+     }
+    ],
+    "metrics": {
+     "cvssMetricV31": [
+      {
+       "source": "134c704f-9b21-4f2e-91b3-4a467353bcc0",
+       "type": "Secondary",
+       "cvssData": {
+        "version": "3.1",
+        "vectorString": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:H",
+        "baseScore": 7.5,
+        "baseSeverity": "HIGH",
+        "attackVector": "NETWORK",
+        "attackComplexity": "LOW",
+        "privilegesRequired": "NONE",
+        "userInteraction": "NONE",
+        "scope": "UNCHANGED",
+        "confidentialityImpact": "NONE",
+        "integrityImpact": "NONE",
+        "availabilityImpact": "HIGH"
+       },
+       "exploitabilityScore": 3.9,
+       "impactScore": 3.6
+      }
+     ],
+     "ssvcV203": [
+      {
+       "source": "134c704f-9b21-4f2e-91b3-4a467353bcc0",
+       "ssvcData": {
+        "timestamp": "2024-08-02T16:48:38.161456Z",
+        "id": "CVE-2024-2169",
+        "options": [
+         {
+          "exploitation": "none"
+         },
+         {
+          "automatable": "yes"
+         },
+         {
+          "technicalImpact": "partial"
+         }
+        ],
+        "role": "CISA Coordinator",
+        "version": "2.0.3"
+       }
+      }
+     ]
+    },
+    "weaknesses": [
+     {
+      "source": "cret@cert.org",
+      "type": "Secondary",
+      "description": [
+       {
+        "lang": "en",
+        "value": "CWE-406"
+       }
+      ]
+     }
+    ],
+    "references": [
+     {
+      "url": "https://kb.cert.org/vuls/id/417980",
+      "source": "cret@cert.org"
+     },
+     {
+      "url": "https://www.kb.cert.org/vuls/id/417980",
+      "source": "cret@cert.org"
+     },
+     {
+      "url": "http://www.openwall.com/lists/oss-security/2024/09/04/1",
+      "source": "af854a3a-2127-422b-91ae-364da2661108"
+     },
+     {
+      "url": "https://kb.cert.org/vuls/id/417980",
+      "source": "af854a3a-2127-422b-91ae-364da2661108"
+     },
+     {
+      "url": "https://www.kb.cert.org/vuls/id/417980",
+      "source": "af854a3a-2127-422b-91ae-364da2661108"
+     }
+    ]
+   }
+  },
+  {
+   "cve": {
+    "id": "CVE-2024-3566",
+    "sourceIdentifier": "cret@cert.org",
+    "published": "2024-04-10T16:15:16.083",
+    "lastModified": "2026-12-01T01:17:08.767",
+    "vulnStatus": "Modified",
+    "cveTags": [],
+    "descriptions": [
+     {
+      "lang": "en",
+      "value": "A command inject vulnerability allows an attacker to perform command injection on Windows applications that indirectly depend on the CreateProcess function when the specific conditions are satisfied."
+     },
+     {
+      "lang": "es",
+      "value": "Una vulnerabilidad de inyección de comandos permite a un atacante realizar inyección de comandos en aplicaciones de Windows que dependen indirectamente de la función CreateProcess cuando se cumplen las condiciones específicas."
+     }
+    ],
+    "affected": [
+     {
+      "source": "cret@cert.org",
+      "affectedData": [
+       {
+        "vendor": "Node.js",
+        "product": "Node.js",
+        "versions": [
+         {
+          "version": "0",
+          "lessThanOrEqual": "21.7.2",
+          "versionType": "custom",
+          "status": "affected"
+         }
+        ]
+       },
+       {
+        "vendor": "Go Programming Language",
+        "product": "GoLang",
+        "defaultStatus": "affected",
+        "versions": [
+         {
+          "version": "0",
+          "lessThan": "*",
+          "versionType": "custom",
+          "status": "affected"
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "source": "134c704f-9b21-4f2e-91b3-4a467353bcc0",
+      "affectedData": [
+       {
+        "vendor": "nodejs",
+        "product": "nodejs",
+        "defaultStatus": "unknown",
+        "cpes": [
+         "cpe:2.3:a:nodejs:nodejs:*:*:*:*:*:*:*:*"
+        ],
+        "versions": [
+         {
+          "version": "0",
+          "lessThanOrEqual": "21.7.2",
+          "versionType": "custom",
+          "status": "affected"
+         }
+        ]
+       },
+       {
+        "vendor": "haskell",
+        "product": "process_library",
+        "defaultStatus": "unknown",
+        "cpes": [
+         "cpe:2.3:a:haskell:process_library:*:*:*:*:*:*:*:*"
+        ],
+        "versions": [
+         {
+          "version": "0",
+          "lessThan": "1.6.19.0",
+          "versionType": "custom",
+          "status": "affected"
+         }
+        ]
+       },
+       {
+        "vendor": "rust-lang",
+        "product": "rust",
+        "defaultStatus": "unknown",
+        "cpes": [
+         "cpe:2.3:a:rust-lang:rust:*:*:*:*:*:*:*:*"
+        ],
+        "versions": [
+         {
+          "version": "0",
+          "lessThan": "1.77.2",
+          "versionType": "custom",
+          "status": "affected"
+         }
+        ]
+       },
+       {
+        "vendor": "thephpgroup",
+        "product": "thephpgroup",
+        "defaultStatus": "unknown",
+        "cpes": [
+         "cpe:2.3:a:thephpgroup:thephpgroup:*:*:*:*:*:*:*:*"
+        ],
+        "versions": [
+         {
+          "version": "0",
+          "lessThan": "*",
+          "versionType": "custom",
+          "status": "affected"
+         }
+        ]
+       },
+       {
+        "vendor": "yt-dlp_project",
+        "product": "yt-dlp",
+        "defaultStatus": "unknown",
+        "cpes": [
+         "cpe:2.3:a:yt-dlp_project:yt-dlp:-:*:*:*:*:*:*:*"
+        ],
+        "versions": [
+         {
+          "version": "0",
+          "lessThan": "*",
+          "versionType": "custom",
+          "status": "affected"
+         }
+        ]
+       }
+      ]
+     }
+    ],
+    "metrics": {
+     "cvssMetricV31": [
+      {
+       "source": "nvd@nist.gov",
+       "type": "Primary",
+       "cvssData": {
+        "version": "3.1",
+        "vectorString": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H",
+        "baseScore": 9.8,
+        "baseSeverity": "CRITICAL",
+        "attackVector": "NETWORK",
+        "attackComplexity": "LOW",
+        "privilegesRequired": "NONE",
+        "userInteraction": "NONE",
+        "scope": "UNCHANGED",
+        "confidentialityImpact": "HIGH",
+        "integrityImpact": "HIGH",
+        "availabilityImpact": "HIGH"
+       },
+       "exploitabilityScore": 3.9,
+       "impactScore": 5.9
+      },
+      {
+       "source": "134c704f-9b21-4f2e-91b3-4a467353bcc0",
+       "type": "Secondary",
+       "cvssData": {
+        "version": "3.1",
+        "vectorString": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H",
+        "baseScore": 9.8,
+        "baseSeverity": "CRITICAL",
+        "attackVector": "NETWORK",
+        "attackComplexity": "LOW",
+        "privilegesRequired": "NONE",
+        "userInteraction": "NONE",
+        "scope": "UNCHANGED",
+        "confidentialityImpact": "HIGH",
+        "integrityImpact": "HIGH",
+        "availabilityImpact": "HIGH"
+       },
+       "exploitabilityScore": 3.9,
+       "impactScore": 5.9
+      }
+     ],
+     "ssvcV203": [
+      {
+       "source": "134c704f-9b21-4f2e-91b3-4a467353bcc0",
+       "ssvcData": {
+        "timestamp": "2024-04-15T16:13:02.290928Z",
+        "id": "CVE-2024-3566",
+        "options": [
+         {
+          "exploitation": "poc"
+         },
+         {
+          "automatable": "yes"
+         },
+         {
+          "technicalImpact": "total"
+         }
+        ],
+        "role": "CISA Coordinator",
+        "version": "2.0.3"
+       }
+      }
+     ]
+    },
+    "weaknesses": [
+     {
+      "source": "cret@cert.org",
+      "type": "Secondary",
+      "description": [
+       {
+        "lang": "en",
+        "value": "CWE-78"
+       }
+      ]
+     },
+     {
+      "source": "nvd@nist.gov",
+      "type": "Primary",
+      "description": [
+       {
+        "lang": "en",
+        "value": "CWE-77"
+       }
+      ]
+     }
+    ],
+    "configurations": [
+     {
+      "operator": "AND",
+      "nodes": [
+       {
+        "operator": "OR",
+        "negate": false,
+        "cpeMatch": [
+         {
+          "vulnerable": true,
+          "criteria": "cpe:2.3:a:haskell:process_library:*:*:*:*:*:*:*:*",
+          "versionEndExcluding": "1.6.19.0",
+          "matchCriteriaId": "838E7C22-2203-42B8-B8DE-52306C0053CD"
+         },
+         {
+          "vulnerable": true,
+          "criteria": "cpe:2.3:a:nodejs:node.js:*:*:*:*:*:*:*:*",
+          "versionEndExcluding": "18.20.2",
+          "matchCriteriaId": "22F26905-4C5D-431E-955A-F2A35FA25401"
+         },
+         {
+          "vulnerable": true,
+          "criteria": "cpe:2.3:a:nodejs:node.js:*:*:*:*:*:*:*:*",
+          "versionStartIncluding": "19.0.0",
+          "versionEndExcluding": "20.12.2",
+          "matchCriteriaId": "F5CD069C-89BE-43CD-B741-0B976DCC5D2A"
+         },
+         {
+          "vulnerable": true,
+          "criteria": "cpe:2.3:a:nodejs:node.js:*:*:*:*:*:*:*:*",
+          "versionStartIncluding": "21.0.0",
+          "versionEndExcluding": "21.7.3",
+          "matchCriteriaId": "43547541-B480-439B-B18C-8FE493599E6F"
+         },
+         {
+          "vulnerable": true,
+          "criteria": "cpe:2.3:a:php:php:*:*:*:*:*:*:*:*",
+          "versionEndExcluding": "8.1.28",
+          "matchCriteriaId": "FF638A38-6375-40D9-95A8-1013E3B630F9"
+         },
+         {
+          "vulnerable": true,
+          "criteria": "cpe:2.3:a:php:php:*:*:*:*:*:*:*:*",
+          "versionStartIncluding": "8.2.0",
+          "versionEndExcluding": "8.2.18",
+          "matchCriteriaId": "6AC1B000-D5C4-49E9-8EFE-8C5C8FF50AF2"
+         },
+         {
+          "vulnerable": true,
+          "criteria": "cpe:2.3:a:php:php:*:*:*:*:*:*:*:*",
+          "versionStartIncluding": "8.3.0",
+          "versionEndExcluding": "8.3.6",
+          "matchCriteriaId": "E88C969D-88C3-46A2-96AB-A3F63E814F24"
+         },
+         {
+          "vulnerable": true,
+          "criteria": "cpe:2.3:a:rust-lang:rust:*:*:*:*:*:*:*:*",
+          "versionEndExcluding": "1.77.2",
+          "matchCriteriaId": "C49FDBA9-6417-4761-9CF1-1EF8E70B782C"
+         },
+         {
+          "vulnerable": true,
+          "criteria": "cpe:2.3:a:yt-dlp_project:yt-dlp:*:*:*:*:*:*:*:*",
+          "versionStartIncluding": "2021.04.11",
+          "versionEndExcluding": "2024.04.09",
+          "matchCriteriaId": "2C6B8E2D-693F-494C-BE61-CF52780035AF"
+         }
+        ]
+       },
+       {
+        "operator": "OR",
+        "negate": false,
+        "cpeMatch": [
+         {
+          "vulnerable": false,
+          "criteria": "cpe:2.3:o:microsoft:windows:-:*:*:*:*:*:*:*",
+          "matchCriteriaId": "A2572D17-1DE6-457B-99CC-64AFD54487EA"
+         }
+        ]
+       }
+      ]
+     }
+    ],
+    "references": [
+     {
+      "url": "https://flatt.tech/research/posts/batbadbut-you-cant-securely-execute-commands-on-windows/",
+      "source": "cret@cert.org",
+      "tags": [
+       "Exploit",
+       "Third Party Advisory"
+      ]
+     },
+     {
+      "url": "https://kb.cert.org/vuls/id/123335",
+      "source": "cret@cert.org",
+      "tags": [
+       "Third Party Advisory"
+      ]
+     },
+     {
+      "url": "https://learn.microsoft.com/en-us/archive/blogs/twistylittlepassagesallalike/everyone-quotes-command-line-arguments-the-wrong-way",
+      "source": "cret@cert.org",
+      "tags": [
+       "Technical Description"
+      ]
+     },
+     {
+      "url": "https://www.cve.org/CVERecord?id=CVE-2024-1874",
+      "source": "cret@cert.org",
+      "tags": [
+       "Not Applicable"
+      ]
+     },
+     {
+      "url": "https://www.cve.org/CVERecord?id=CVE-2024-22423",
+      "source": "cret@cert.org",
+      "tags": [
+       "Not Applicable"
+      ]
+     },
+     {
+      "url": "https://www.cve.org/CVERecord?id=CVE-2024-24576",
+      "source": "cret@cert.org",
+      "tags": [
+       "Not Applicable"
+      ]
+     },
+     {
+      "url": "https://www.kb.cert.org/vuls/id/123335",
+      "source": "cret@cert.org",
+      "tags": [
+       "Not Applicable"
+      ]
+     },
+     {
+      "url": "https://flatt.tech/research/posts/batbadbut-you-cant-securely-execute-commands-on-windows/",
+      "source": "af854a3a-2127-422b-91ae-364da2661108",
+      "tags": [
+       "Exploit",
+       "Third Party Advisory"
+      ]
+     },
+     {
+      "url": "https://github.com/nu11secur1ty/Windows11Exploits/tree/main/2024/CVE-2024-3566",
+      "source": "af854a3a-2127-422b-91ae-364da2661108",
+      "tags": [
+       "Third Party Advisory"
+      ]
+     },
+     {
+      "url": "https://kb.cert.org/vuls/id/123335",
+      "source": "af854a3a-2127-422b-91ae-364da2661108",
+      "tags": [
+       "Third Party Advisory"
+      ]
+     },
+     {
+      "url": "https://learn.microsoft.com/en-us/archive/blogs/twistylittlepassagesallalike/everyone-quotes-command-line-arguments-the-wrong-way",
+      "source": "af854a3a-2127-422b-91ae-364da2661108",
+      "tags": [
+       "Technical Description"
+      ]
+     },
+     {
+      "url": "https://www.cve.org/CVERecord?id=CVE-2024-1874",
+      "source": "af854a3a-2127-422b-91ae-364da2661108",
+      "tags": [
+       "Not Applicable"
+      ]
+     },
+     {
+      "url": "https://www.cve.org/CVERecord?id=CVE-2024-22423",
+      "source": "af854a3a-2127-422b-91ae-364da2661108",
+      "tags": [
+       "Not Applicable"
+      ]
+     },
+     {
+      "url": "https://www.cve.org/CVERecord?id=CVE-2024-24576",
+      "source": "af854a3a-2127-422b-91ae-364da2661108",
+      "tags": [
+       "Not Applicable"
+      ]
+     },
+     {
+      "url": "https://www.kb.cert.org/vuls/id/123335",
+      "source": "af854a3a-2127-422b-91ae-364da2661108",
+      "tags": [
+       "Not Applicable"
+      ]
+     }
+    ]
+   }
+  }
+ ]
+}

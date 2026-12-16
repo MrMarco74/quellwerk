@@ -1,0 +1,87 @@
+/* quellwerk-Oberfläche: schlicht, hell/dunkel nach Systemeinstellung. */
+:root {
+  --grund: #f7f7f5;
+  --flaeche: #ffffff;
+  --text: #1d1f21;
+  --blass: #6b7075;
+  --linie: #dadcd8;
+  --akzent: #2457a6;
+  --ok: #1f7a3a;
+  --ok-grund: #e3f3e7;
+  --warn: #8a5a00;
+  --warn-grund: #fbf0d6;
+  --fehler: #b3261e;
+  --fehler-grund: #fbe4e2;
+  --neutral: #55595e;
+  --neutral-grund: #eceeef;
+  color-scheme: light dark;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --grund: #16181a;
+    --flaeche: #1f2225;
+    --text: #e6e7e8;
+    --blass: #9aa0a6;
+    --linie: #34383c;
+    --akzent: #7aa7ec;
+    --ok: #7dd18f;
+    --ok-grund: #1d3324;
+    --warn: #f0c060;
+    --warn-grund: #3a2f14;
+    --fehler: #f28b82;
+    --fehler-grund: #3d1f1d;
+    --neutral: #b7bcc1;
+    --neutral-grund: #2b2f33;
+  }
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  background: var(--grund);
+  color: var(--text);
+  font: 15px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+header { background: var(--flaeche); border-bottom: 1px solid var(--linie); }
+nav { max-width: 1200px; margin: 0 auto; padding: 10px 16px; display: flex; gap: 18px; align-items: baseline; }
+nav a { color: var(--text); text-decoration: none; }
+nav a:hover { color: var(--akzent); }
+nav .marke { font-weight: 700; margin-right: 12px; display: inline-flex; align-items: center; gap: 8px; }
+nav .marke img { display: block; }
+main { max-width: 1200px; margin: 0 auto; padding: 16px; }
+h1 { font-size: 1.4rem; margin: 8px 0 16px; }
+h2 { font-size: 1.1rem; margin: 28px 0 10px; }
+a { color: var(--akzent); }
+.klein { color: var(--blass); font-size: 0.85em; font-weight: normal; }
+.tabelle { overflow-x: auto; background: var(--flaeche); border: 1px solid var(--linie); border-radius: 6px; }
+table { border-collapse: collapse; width: 100%; }
+th, td { text-align: left; padding: 7px 10px; border-bottom: 1px solid var(--linie); vertical-align: top; white-space: nowrap; }
+th { font-weight: 600; color: var(--blass); font-size: 0.85em; }
+tbody tr:last-child td { border-bottom: none; }
+td.zahl, th.zahl { text-align: right; font-variant-numeric: tabular-nums; }
+tr.blass td { color: var(--blass); }
+code, pre { font-family: ui-monospace, "SFMono-Regular", Menlo, monospace; font-size: 0.9em; }
+pre.fehler { white-space: pre-wrap; background: var(--fehler-grund); color: var(--fehler); padding: 10px; border-radius: 6px; }
+.ampel { display: inline-block; padding: 1px 8px; border-radius: 10px; font-size: 0.85em; font-weight: 600; }
+.ampel.ok { background: var(--ok-grund); color: var(--ok); }
+.ampel.veraltet { background: var(--warn-grund); color: var(--warn); }
+.ampel.fehler { background: var(--fehler-grund); color: var(--fehler); }
+.ampel.neutral { background: var(--neutral-grund); color: var(--neutral); }
+.ergebnis { padding: 10px 12px; border-radius: 6px; background: var(--neutral-grund); }
+.ergebnis.ok { background: var(--ok-grund); color: var(--ok); }
+.ergebnis.fehler { background: var(--fehler-grund); color: var(--fehler); }
+.hinweis.warnung { background: var(--warn-grund); color: var(--warn); padding: 8px 12px; border-radius: 6px; }
+dl.felder { display: grid; grid-template-columns: max-content 1fr; gap: 4px 16px; background: var(--flaeche); border: 1px solid var(--linie); border-radius: 6px; padding: 12px; }
+dl.felder dt { color: var(--blass); }
+dl.felder dd { margin: 0; }
+form { display: flex; flex-direction: column; gap: 6px; max-width: 520px; }
+.spalten { display: flex; flex-wrap: wrap; gap: 16px; margin-top: 8px; }
+.kasten { flex: 1 1 300px; background: var(--flaeche); border: 1px solid var(--linie); border-radius: 6px; padding: 0 14px 14px; }
+fieldset { border: 1px solid var(--linie); border-radius: 6px; display: flex; gap: 14px; }
+input, textarea { font: inherit; padding: 6px 8px; border: 1px solid var(--linie); border-radius: 5px; background: var(--grund); color: var(--text); }
+fieldset input { padding: 0; }
+button, .knopf { font: inherit; padding: 5px 12px; border-radius: 5px; border: 1px solid var(--akzent); background: var(--akzent); color: #fff; cursor: pointer; text-decoration: none; display: inline-block; align-self: flex-start; }
+.knopf { background: transparent; color: var(--akzent); padding: 2px 10px; font-size: 0.85em; }
+button.gefahr { background: var(--fehler); border-color: var(--fehler); }
+button[disabled] { opacity: 0.5; cursor: not-allowed; }
+.einmal { display: flex; gap: 8px; max-width: 760px; }
+.einmal input { flex: 1; font-family: ui-monospace, Menlo, monospace; }

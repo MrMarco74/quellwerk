@@ -1,0 +1,54 @@
+# quellwerk mit eigener PostgreSQL-Datenbank. Start:
+#   QUELLWERK_DB_PASSWORT=... docker compose -f deploy/docker-compose.yml up -d
+# Das TLS-Paar (zertifikat.pem, schluessel.pem) liegt in ./tls und wird nur gelesen.
+# Schluessel der Quellen (QUELLWERK_NVD_API_KEY, QUELLWERK_VULNCHECK_TOKEN,
+# QUELLWERK_CLOUDFLARE_TOKEN) sind optional und kommen aus der Umgebung.
+name: quellwerk
+
+x-quellwerk: &quellwerk
+  image: ${QUELLWERK_IMAGE:-ghcr.io/mrmarco74/quellwerk:latest}
+  restart: unless-stopped
+  environment:
+    DATABASE_URL: postgres://quellwerk:${QUELLWERK_DB_PASSWORT:?QUELLWERK_DB_PASSWORT fehlt}@db:5432/quellwerk
+    QUELLWERK_NVD_API_KEY: ${QUELLWERK_NVD_API_KEY:-}
+    QUELLWERK_VULNCHECK_TOKEN: ${QUELLWERK_VULNCHECK_TOKEN:-}
+    QUELLWERK_CLOUDFLARE_TOKEN: ${QUELLWERK_CLOUDFLARE_TOKEN:-}
+  read_only: true
+  tmpfs: [/tmp]
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+
+services:
+  db:
+    image: postgres:16-bookworm
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: quellwerk
+      POSTGRES_PASSWORD: ${QUELLWERK_DB_PASSWORT:?QUELLWERK_DB_PASSWORT fehlt}
+      POSTGRES_DB: quellwerk
+    volumes: [db:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U quellwerk -d quellwerk"]
+      interval: 5s
+      retries: 10
+
+  migrieren:
+    <<: *quellwerk
+    restart: "no"
+    command: ["quellwerk-admin", "migrieren"]
+    depends_on:
+      db: {condition: service_healthy}
+
+  quellwerk:
+    <<: *quellwerk
+    command: ["quellwerk"]
+    ports: ["${QUELLWERK_API_PORT:-8470}:8470"]
+    volumes:
+      - roh:/var/lib/quellwerk/roh
+      - ./tls:/etc/quellwerk/tls:ro
+    depends_on:
+      migrieren: {condition: service_completed_successfully}
+
+volumes:
+  db:
+  roh:

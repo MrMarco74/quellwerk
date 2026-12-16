@@ -1,0 +1,6 @@
+[
+  {"post_title": "beispiel-logistik.example", "group_name": "gruppe-a", "discovered": "2026-12-14T06:41:12.512000+00:00", "published": "2026-12-14T05:58:00+00:00", "website": "beispiel-logistik.example", "country": "DE", "activity": "Transportation/Logistics", "description": "Synthetischer Testeintrag.", "post_url": "http://gruppe-a.example.onion/post/1"},
+  {"post_title": "Musterwerk AG", "group_name": "gruppe-b", "discovered": "2026-12-13T22:10:00+01:00", "published": "2026-12-13T20:00:00+01:00", "website": "musterwerk.example", "country": "AT", "activity": "Manufacturing", "description": "", "post_url": ""},
+  {"post_title": "Example Health Inc.", "group_name": "gruppe-a", "discovered": "2026-12-12T08:00:00+00:00", "published": "", "website": "", "country": "US", "activity": "Healthcare", "description": "Synthetic entry.", "post_url": ""},
+  {"post_title": "ohne-datum.example", "group_name": "gruppe-c", "published": "2026-12-12T08:00:00+00:00"}
+]

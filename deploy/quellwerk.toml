@@ -1,0 +1,231 @@
+# Beispielkonfiguration quellwerk, Ziel: /etc/quellwerk/quellwerk.toml
+#
+# Zeiten in ganzen Sekunden. Limits gelten je ANBIETER, nicht je Quelle:
+# teilen sich zwei Quellen einen Anbieter, teilen sie sich das Limit (§7).
+# Ein Limit "anfragen je fenster_s" gilt streng gleitend: in keinem Zeitfenster
+# der Länge fenster_s mehr als `anfragen` Abrufe.
+#
+# Takt und Limits nach docs/quellen.md; "offen" dort heißt hier ein vorsichtiger
+# Wert, der vor dem Ausrollen je Anbieter zu prüfen ist.
+# Schlüssel der Quellen stehen NICHT hier, sondern kommen beim Ausrollen als
+# Geheimnisse in die Umgebung des Dienstes: QUELLWERK_VULNCHECK_TOKEN (fehlt er,
+# wird VulnCheck nicht eingeplant), QUELLWERK_NVD_API_KEY (fehlt er, gilt für
+# NVD 5 Anfragen je 30 s statt des Werts unten), QUELLWERK_CLOUDFLARE_TOKEN
+# (fehlt es, wird Cloudflare Radar nicht eingeplant).
+#
+# Je Quelle optional: url (Basisadresse statt der eingebauten; Pflicht für
+# SearXNG) und user_agent (SEC verlangt eine Kontaktangabe des Betreibers).
+
+[allgemein]
+rohablage = "/var/lib/quellwerk/roh"
+# Globale Obergrenzen gleichzeitiger Abrufe und Schreibvorgänge (schützt Maschine und DB).
+max_abrufe = 8
+max_schreiben = 2
+# Rückoff nach Fehlern: 60 s, 120 s, 240 s, ... höchstens der Takt der Quelle.
+rueckoff_start_s = 60
+# Rohdateien 90 Tage vollständig, danach eine Datei je Woche.
+rohdatei_aufbewahrung_tage = 90
+# Beendete Intakes 30 Tage, Protokoll der Anforderungen 180 Tage (offene
+# Intakes nie; ein Intake mit Protokollzeile bleibt, bis diese gelöscht ist).
+intake_aufbewahrung_tage = 30
+anfrage_aufbewahrung_tage = 180
+aufraeumen_takt_s = 86400
+
+# --- API ----------------------------------------------------------------------
+# Werkzeuge melden sich mit "Authorization: Bearer <Schlüssel>" an (Schlüssel
+# über quellwerk-admin). Ohne TLS nur an einer Loopback-Adresse zulässig.
+[api]
+adresse = "0.0.0.0:8470"
+tls_zertifikat = "/etc/quellwerk/tls/zertifikat.pem"
+tls_schluessel = "/etc/quellwerk/tls/schluessel.pem"
+# Höchste Wartezeit beim Intake auf Anforderung (warten_s), Auslauf beim Beenden.
+max_warten_s = 300
+auslauf_s = 10
+# Grenzen gegen langsame oder übergroße Anfragen (Standardwerte):
+# Frist für TLS-Handshake und Anfragekopf, auch für ruhende Keep-alive-Verbindungen.
+kopf_frist_s = 10
+# Anfragekörper: vollständig binnen 30 s (sonst 408), höchstens 1 MiB (sonst 413).
+koerper_frist_s = 30
+max_koerper_bytes = 1048576
+# Höchstdauer einer Anfrage (sonst 503); muss über max_warten_s liegen.
+anfrage_frist_s = 360
+# Gleichzeitig offene Verbindungen; weitere warten im Backlog.
+max_verbindungen = 256
+
+# --- Anbieter -----------------------------------------------------------------
+
+[anbieter.cisa]
+anfragen = 1
+fenster_s = 60
+
+[anbieter.vulncheck]
+anfragen = 1
+fenster_s = 60
+
+[anbieter.mitre]
+# Cyberlage drosselt heute auf etwa 5 Abrufe/s.
+anfragen = 5
+fenster_s = 1
+parallel = 5
+
+[anbieter.nist]
+# 50 je 30 s mit Schlüssel (ohne Schlüssel 5 je 30 s).
+anfragen = 50
+fenster_s = 30
+parallel = 5
+
+[anbieter.ransomware_live]
+# Höchstens ein Abruf je 30 Minuten je IP.
+anfragen = 1
+fenster_s = 1800
+
+[anbieter.ransomlook]
+anfragen = 1
+fenster_s = 60
+
+[anbieter.konbriefing]
+# Inoffiziell, sparsam.
+anfragen = 1
+fenster_s = 3600
+
+[anbieter.sec]
+# SEC Fair Access: höchstens 10 Anfragen/s; Cyberlage wartet 0,25 s je Seite.
+anfragen = 4
+fenster_s = 1
+parallel = 2
+
+[anbieter.cloudflare]
+anfragen = 10
+fenster_s = 60
+parallel = 2
+
+[anbieter.searxng]
+anfragen = 1
+fenster_s = 5
+
+# --- Quellen ------------------------------------------------------------------
+# Kennung = quelle.id in der Datenbank. stufe fehlt = keine Stufe (Kennzahl).
+# parametersaetze: feste Sätze, die im Takt geholt werden (je Satz ein Abruf).
+
+[quelle.cisa_kev]
+name = "CISA KEV"
+anbieter = "cisa"
+stufe = "A"
+takt_s = 86400
+
+[quelle.vulncheck_kev]
+name = "VulnCheck KEV/XDB"
+anbieter = "vulncheck"
+stufe = "B"
+takt_s = 86400
+# Lizenzierte Quelle: nie über MCP (fest im Code, mcp = true wird abgelehnt).
+mcp = false
+
+[quelle.cve_org]
+name = "CVE.org"
+anbieter = "mitre"
+stufe = "B"
+# Einzelabrufe auf Anforderung ({ cve = "CVE-..." }). Im Takt: alle KEV-CVEs,
+# die noch fehlen oder deren Stand älter als nachpruefen_tage ist (bekannte
+# wöchentlich nachprüfen). Stündlich, damit neue KEV-CVEs höchstens eine Stunde
+# nach dem KEV-Abruf folgen; ein Lauf ohne fällige CVE kostet nur eine Abfrage.
+# Danach CVEs, deren Stand nur aus dem Cyberlage-Import stammt: sofort fällig,
+# aber höchstens import_stapel je Lauf (Standard 300, etwa 60 s Anbieterlimit;
+# 0 schaltet ab). Nach dem ersten echten Abruf gilt die normale Regel.
+takt_s = 3600
+parametersaetze = [{ art = "kev", nachpruefen_tage = 7 }]
+
+[quelle.nvd]
+name = "NVD"
+anbieter = "nist"
+stufe = "B"
+# Einzel-CVE auf Anforderung ({ cve = "CVE-..." }). Im Takt (wöchentlich):
+# Quartalszahlen des laufenden Quartals und aller, die höchstens 6 Monate
+# zurückliegen; dazu alle seit dem letzten erfolgreichen Lauf (minus 1 h
+# Überlappung) geänderten CVEs, auch nach einem langen Ausfall lückenlos; nur
+# ohne bisherigen Erfolg 8 Tage zurück (lastMod-Fenster je höchstens 120 Tage,
+# Seiten parallel bis zum Anbieterlimit; die Überlappung schreibt die Ablage
+# nicht doppelt).
+takt_s = 604800
+parametersaetze = [
+    { art = "quartale_aktuell", nachlauf_monate = 6 },
+    { art = "geaendert", tage = 8 },
+]
+
+[quelle.ransomware_live]
+name = "ransomware.live"
+anbieter = "ransomware_live"
+stufe = "C"
+# Gesamtdatei (über 20 MB); höchstens ein Abruf je 30 min, keine Wiederholung
+# innerhalb eines Abrufs.
+takt_s = 3600
+
+[quelle.ransomlook]
+name = "RansomLook"
+anbieter = "ransomlook"
+stufe = "C"
+takt_s = 21600
+parametersaetze = [{ tage = 7 }]
+
+[quelle.konbriefing]
+name = "KonBriefing"
+anbieter = "konbriefing"
+stufe = "C"
+# Weniger als 100 Vorfälle auf der Seite: Warnung (Seitenaufbau prüfen),
+# keiner: Fehler.
+takt_s = 86400
+parametersaetze = [{ mindestens = 100 }]
+
+[quelle.sec_8k]
+name = "SEC EDGAR 8-K Item 1.05"
+anbieter = "sec"
+stufe = "A"
+takt_s = 86400
+# Die SEC verlangt einen User-Agent mit Firmenname und Kontakt-Adresse des
+# Betreibers; ohne Eintrag geht ein Standard ohne Kontaktangabe hinaus.
+# user_agent = "Beispielbetrieb betrieb@example.org"
+#
+# Je Formular (8-K und 8-K/A einzeln) und Suchbegriff ein Satz; gespeichert
+# werden nur Treffer mit Item 1.05. Zeitraum ab letztem Erfolg minus 14 Tage,
+# ohne Erfolg ab 2023-12-01.
+parametersaetze = [
+    { form = "8-K", q = "\"Item 1.05\"" },
+    { form = "8-K/A", q = "\"Item 1.05\"" },
+    { form = "8-K", q = "\"Material Cybersecurity Incidents\"" },
+    { form = "8-K/A", q = "\"Material Cybersecurity Incidents\"" },
+    { form = "8-K", q = "\"cybersecurity incident\"" },
+    { form = "8-K/A", q = "\"cybersecurity incident\"" },
+]
+
+[quelle.cloudflare_radar]
+name = "Cloudflare Radar"
+anbieter = "cloudflare"
+takt_s = 86400
+# Die acht Abfragen der Cyberlage-Seite. Fenster enden heute 00:00 UTC:
+# woche = 7 Tage, vorwoche = die 7 Tage davor, jahr = 52 Wochen.
+parametersaetze = [
+    { name = "l7_ziele_woche", pfad = "layer7/top/locations/target", fenster = "woche", limit = 50 },
+    { name = "l7_ziele_vorwoche", pfad = "layer7/top/locations/target", fenster = "vorwoche", limit = 50 },
+    { name = "l3_ziele_woche", pfad = "layer3/top/locations/target", fenster = "woche", limit = 50 },
+    { name = "l3_ziele_vorwoche", pfad = "layer3/top/locations/target", fenster = "vorwoche", limit = 50 },
+    { name = "l7_verlauf_jahr", pfad = "layer7/timeseries", fenster = "jahr", agg_intervall = "1w" },
+    { name = "l3_verlauf_jahr", pfad = "layer3/timeseries", fenster = "jahr", agg_intervall = "1w" },
+    { name = "l7_verlauf_de_jahr", pfad = "layer7/timeseries", fenster = "jahr", agg_intervall = "1w", location = "DE" },
+    { name = "l7_branchen_woche", pfad = "layer7/summary/industry", fenster = "woche" },
+]
+
+[quelle.news_searxng]
+name = "News über SearXNG"
+anbieter = "searxng"
+stufe = "C"
+takt_s = 21600
+# Nur für eigene Werkzeuge, keine Weitergabe der Rohdaten.
+nutzungsbedingungen = "intern"
+# SearXNG-Instanz auf docker-host (über den Reverse-Proxy). Ohne url wird die
+# Quelle nicht eingeplant.
+url = "https://searxng.internal.example.org"
+parametersaetze = [
+    { q = "Cyberangriff", zeitraum = "day", sprache = "de" },
+    { q = "Ransomware", zeitraum = "day" },
+    { q = "cyber attack", zeitraum = "day", sprache = "en" },
+]

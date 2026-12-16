@@ -1,0 +1,541 @@
+openapi: 3.1.0
+info:
+  title: quellwerk API
+  version: 0.1.0
+  description: |
+    Lesende API über die drei Schichten von quellwerk (Entwurf §5, §6) sowie
+    Bewertung schreiben und Intake anstoßen für benannte Werkzeuge.
+
+    Anmeldung: jeder Aufruf braucht `Authorization: Bearer <Schlüssel>`
+    (Werkzeugschlüssel aus `quellwerk-admin schluessel anlegen`). Der Schlüssel
+    nennt das Werkzeug und seine Rechte:
+    - `lesen`: alle GET-Aufrufe
+    - `bewerten`: POST /v1/bewertungen (nur Bewertungsschicht)
+    - `intake`: POST /v1/intake
+
+    Ohne gültigen Schlüssel antwortet die API mit 401, ohne das nötige Recht
+    mit 403. Das Werkzeug einer Bewertung oder Anforderung kommt immer aus dem
+    Schlüssel, nie aus dem Aufruf. Abgelehnte Intake-Anforderungen stehen mit
+    Grund im Anforderungsprotokoll.
+
+    Herkunft: jeder Datensatz trägt `herkunft` mit Quelle, Anbieter,
+    Quellstufe, Nutzungsbedingung und Abrufzeit, dazu die gelieferte Datei
+    (URL, sha256), soweit sie noch vorliegt. Bewertungen tragen stattdessen
+    Werkzeug, Modell, Judge-Modell, Zeitpunkt und Grundlage.
+
+    Zeiten in RFC 3339 (z. B. `2026-12-14T06:00:00Z`). Listen sind auf
+    `limit` Einträge begrenzt (Standard 1000, höchstens 10000);
+    `abgeschnitten: true` heißt, es gibt weitere.
+
+    Grenzen (Konfiguration `[api]`): Anfragekörper höchstens `max_koerper_bytes`
+    (413) und vollständig binnen `koerper_frist_s` (408); eine Anfrage dauert
+    höchstens `anfrage_frist_s` (503). Diese Antworten tragen ebenfalls
+    `{"fehler": ...}` und gelten für jeden Pfad.
+servers:
+  - url: https://quellwerk.example.internal:8470
+security:
+  - werkzeugschluessel: []
+
+paths:
+  /v1/quellen:
+    get:
+      summary: Alle Quellen mit Stufe und Nutzungsbedingung
+      responses:
+        "200":
+          description: Quellen
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/QuellenListe" }
+        "401": { $ref: "#/components/responses/Unangemeldet" }
+        "403": { $ref: "#/components/responses/Verboten" }
+
+  /v1/frische:
+    get:
+      summary: Frische aller Quellen (letzter Erfolg, Alter, Fehler)
+      responses:
+        "200":
+          description: Frische je Quelle
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/FrischeListe" }
+        "401": { $ref: "#/components/responses/Unangemeldet" }
+
+  /v1/objekt:
+    get:
+      summary: Objekt aktuell oder am Stichtag, alle Quellen nebeneinander
+      description: |
+        Zusammengeführt wird nur über den eindeutigen Schlüssel (§11). Je
+        Quelle die jüngste Version bzw. die zum Stichtag (nach Abrufzeit)
+        bekannte. Kein Urteil, welcher Wert stimmt.
+      parameters:
+        - { name: art, in: query, required: true, schema: { type: string, enum: [cve, domain, ip, paket] } }
+        - { name: schluessel, in: query, required: true, schema: { type: string }, example: CVE-2026-0001 }
+        - { $ref: "#/components/parameters/Stichtag" }
+      responses:
+        "200":
+          description: Versionen je Quelle
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SatzListe" }
+        "400": { $ref: "#/components/responses/Ungueltig" }
+        "401": { $ref: "#/components/responses/Unangemeldet" }
+
+  /v1/quellen/{quelle}/satz:
+    get:
+      summary: Ein Datensatz einer Quelle, aktuell oder am Stichtag
+      parameters:
+        - { $ref: "#/components/parameters/Quelle" }
+        - { name: schluessel, in: query, required: true, schema: { type: string } }
+        - { $ref: "#/components/parameters/Stichtag" }
+      responses:
+        "200":
+          description: Datensatz (Liste mit höchstens einem Eintrag)
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SatzListe" }
+        "401": { $ref: "#/components/responses/Unangemeldet" }
+        "404": { $ref: "#/components/responses/Unbekannt" }
+
+  /v1/quellen/{quelle}/stand:
+    get:
+      summary: Alle Datensätze einer Quelle am Stichtag (Standard jetzt), nach Schlüssel
+      parameters:
+        - { $ref: "#/components/parameters/Quelle" }
+        - { $ref: "#/components/parameters/Stichtag" }
+        - { $ref: "#/components/parameters/Limit" }
+      responses:
+        "200":
+          description: Datensätze
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SatzListe" }
+        "401": { $ref: "#/components/responses/Unangemeldet" }
+        "404": { $ref: "#/components/responses/Unbekannt" }
+
+  /v1/quellen/{quelle}/aenderungen:
+    get:
+      summary: Änderungen seit (neue Versionen nach Abrufzeit), älteste zuerst
+      parameters:
+        - { $ref: "#/components/parameters/Quelle" }
+        - { name: seit, in: query, required: true, schema: { type: string, format: date-time } }
+        - { $ref: "#/components/parameters/Limit" }
+      responses:
+        "200":
+          description: Versionen
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SatzListe" }
+        "401": { $ref: "#/components/responses/Unangemeldet" }
+        "404": { $ref: "#/components/responses/Unbekannt" }
+
+  /v1/quellen/{quelle}/liste:
+    get:
+      summary: Liste nach Quellzeit im Fenster [von, bis)
+      description: |
+        Filter nach Zeit laut Quelle, z. B. KEV neu seit (`cisa_kev`, nur `von`),
+        Ransomware-Opfer im Fenster (`ransomware_live`, `ransomlook`,
+        `konbriefing`), Meldungen im Fenster (`news_searxng`, `sec_8k`).
+        Sätze ohne Quellzeit fehlen.
+      parameters:
+        - { $ref: "#/components/parameters/Quelle" }
+        - { name: von, in: query, required: true, schema: { type: string, format: date-time } }
+        - { name: bis, in: query, required: false, description: "Standard: jetzt", schema: { type: string, format: date-time } }
+        - { name: schluessel, in: query, required: false, schema: { type: string } }
+        - { $ref: "#/components/parameters/Limit" }
+      responses:
+        "200":
+          description: Versionen
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SatzListe" }
+        "401": { $ref: "#/components/responses/Unangemeldet" }
+        "404": { $ref: "#/components/responses/Unbekannt" }
+
+  /v1/quellen/{quelle}/rohdateien:
+    get:
+      summary: Gelieferte Dateien einer Quelle mit Herkunft, jüngste zuerst
+      parameters:
+        - { $ref: "#/components/parameters/Quelle" }
+        - { $ref: "#/components/parameters/Limit" }
+      responses:
+        "200":
+          description: Rohdateien
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/RohdateiListe" }
+        "401": { $ref: "#/components/responses/Unangemeldet" }
+        "404": { $ref: "#/components/responses/Unbekannt" }
+
+  /v1/rohdateien/{id}/inhalt:
+    get:
+      summary: Inhalt einer gelieferten Datei, wie geliefert (entpackt)
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer } }
+      responses:
+        "200":
+          description: Dateiinhalt; Herkunft in den Kopfzeilen
+          headers:
+            X-Quellwerk-Quelle: { schema: { type: string } }
+            X-Quellwerk-Anbieter: { schema: { type: string } }
+            X-Quellwerk-Stufe: { schema: { type: string } }
+            X-Quellwerk-Nutzungsbedingungen:
+              description: Nicht-ASCII prozentkodiert (UTF-8)
+              schema: { type: string }
+            X-Quellwerk-Herkunft-Url: { schema: { type: string } }
+            X-Quellwerk-Abgerufen: { schema: { type: string, format: date-time } }
+            X-Quellwerk-Sha256: { schema: { type: string } }
+          content:
+            application/octet-stream: {}
+        "401": { $ref: "#/components/responses/Unangemeldet" }
+        "404": { $ref: "#/components/responses/Unbekannt" }
+
+  /v1/bewertungen:
+    get:
+      summary: Bewertungen zu einem Gegenstand, jüngste zuerst
+      parameters:
+        - { name: gegenstand_art, in: query, required: true, schema: { type: string }, example: cve }
+        - { name: gegenstand, in: query, required: true, schema: { type: string }, example: CVE-2026-0001 }
+        - { $ref: "#/components/parameters/Limit" }
+      responses:
+        "200":
+          description: Bewertungen
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/BewertungListe" }
+        "401": { $ref: "#/components/responses/Unangemeldet" }
+    post:
+      summary: Bewertung anhängen (Recht `bewerten`)
+      description: |
+        Schreibt nur in die Bewertungsschicht (nur anhängend, ältere bleiben).
+        Das Werkzeug kommt aus dem Schlüssel.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/NeueBewertung" }
+      responses:
+        "201":
+          description: angelegt
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [id, werkzeug]
+                properties:
+                  id: { type: integer }
+                  werkzeug: { type: string }
+        "400": { $ref: "#/components/responses/Ungueltig" }
+        "401": { $ref: "#/components/responses/Unangemeldet" }
+        "403": { $ref: "#/components/responses/Verboten" }
+        "408": { $ref: "#/components/responses/ZuLangsam" }
+        "413": { $ref: "#/components/responses/ZuGross" }
+
+  /v1/intake:
+    post:
+      summary: Intake einer Quelle anstoßen (Recht `intake`)
+      description: |
+        Läuft für Quelle und Parametersatz schon ein Intake oder wartet er,
+        wird angehängt (`angehaengt: true`). Mit `hoechstalter_s` startet kein
+        Intake, wenn der Bestand frisch genug ist. Mit `warten_s` wartet der
+        Aufruf höchstens so lange auf das Ende (gedeckelt durch
+        `api.max_warten_s`).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/IntakeAnforderung" }
+      responses:
+        "200":
+          description: frisch genug, kein Intake
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/FrischGenug" }
+        "202":
+          description: Intake neu oder angehängt
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Intake" }
+        "400": { $ref: "#/components/responses/Ungueltig" }
+        "401": { $ref: "#/components/responses/Unangemeldet" }
+        "403": { $ref: "#/components/responses/Verboten" }
+        "404": { $ref: "#/components/responses/Unbekannt" }
+        "408": { $ref: "#/components/responses/ZuLangsam" }
+        "413": { $ref: "#/components/responses/ZuGross" }
+
+  /v1/intake/{id}:
+    get:
+      summary: Stand eines Intakes (optional mit Warten)
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer } }
+        - { name: warten_s, in: query, required: false, schema: { type: integer, minimum: 0 } }
+      responses:
+        "200":
+          description: Stand
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Intake" }
+        "401": { $ref: "#/components/responses/Unangemeldet" }
+        "404": { $ref: "#/components/responses/Unbekannt" }
+
+components:
+  securitySchemes:
+    werkzeugschluessel:
+      type: http
+      scheme: bearer
+      description: Werkzeugschlüssel `qw_…`; nur der Hash liegt in quellwerk.
+
+  parameters:
+    Quelle:
+      { name: quelle, in: path, required: true, schema: { type: string, pattern: "^[a-z0-9_]+$" }, example: cisa_kev }
+    Stichtag:
+      name: stichtag
+      in: query
+      required: false
+      description: Stand nach Abrufzeit bei quellwerk; ohne Angabe der aktuelle Stand.
+      schema: { type: string, format: date-time }
+    Limit:
+      { name: limit, in: query, required: false, schema: { type: integer, minimum: 1, maximum: 10000, default: 1000 } }
+
+  responses:
+    Unangemeldet:
+      description: kein oder ungültiger Schlüssel
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Fehler" }
+    Verboten:
+      description: Schlüssel ohne das nötige Recht
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Fehler" }
+    Ungueltig:
+      description: ungültige Anfrage
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Fehler" }
+    Unbekannt:
+      description: Quelle, Datei oder Intake unbekannt
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Fehler" }
+    ZuGross:
+      description: Anfragekörper größer als `max_koerper_bytes`
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Fehler" }
+    ZuLangsam:
+      description: Anfragekörper nicht binnen `koerper_frist_s` angekommen
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Fehler" }
+
+  schemas:
+    Fehler:
+      type: object
+      required: [fehler]
+      properties:
+        fehler: { type: string }
+
+    QuelleHerkunft:
+      type: object
+      required: [quelle, name, anbieter, stufe, nutzungsbedingungen]
+      properties:
+        quelle: { type: string }
+        name: { type: string }
+        anbieter: { type: string }
+        stufe: { type: [string, "null"], enum: [A, B, C, D, null], description: "null = keine Stufe" }
+        nutzungsbedingungen: { type: string, example: intern }
+
+    Herkunft:
+      allOf:
+        - $ref: "#/components/schemas/QuelleHerkunft"
+        - type: object
+          required: [abgerufen_von, abgerufen_bis, rohdatei]
+          properties:
+            abgerufen_von: { type: string, format: date-time, description: "Abrufzeit, ab der der Inhalt galt" }
+            abgerufen_bis: { type: string, format: date-time, description: "Ende der Gültigkeit bzw. letzter Abruf, der ihn sah" }
+            rohdatei:
+              oneOf:
+                - $ref: "#/components/schemas/RohdateiVerweis"
+                - type: "null"
+
+    RohdateiVerweis:
+      type: object
+      required: [id, url, sha256, parametersatz]
+      properties:
+        id: { type: integer }
+        url: { type: string }
+        sha256: { type: string }
+        parametersatz: { type: object }
+
+    Satz:
+      type: object
+      required: [quelle, schluessel, aktuell, quellzeit, inhalt, herkunft]
+      properties:
+        quelle: { type: string }
+        schluessel: { type: string }
+        aktuell: { type: boolean, description: jüngste Version }
+        quellzeit: { type: [string, "null"], format: date-time }
+        inhalt: { description: Datensatz wie zerlegt }
+        herkunft: { $ref: "#/components/schemas/Herkunft" }
+
+    Liste:
+      type: object
+      required: [anzahl, abgeschnitten, abgefragt_am]
+      properties:
+        anzahl: { type: integer }
+        abgeschnitten: { type: boolean }
+        abgefragt_am: { type: string, format: date-time }
+
+    SatzListe:
+      allOf:
+        - $ref: "#/components/schemas/Liste"
+        - type: object
+          required: [daten]
+          properties:
+            daten: { type: array, items: { $ref: "#/components/schemas/Satz" } }
+
+    QuellenListe:
+      allOf:
+        - $ref: "#/components/schemas/Liste"
+        - type: object
+          required: [daten]
+          properties:
+            daten:
+              type: array
+              items:
+                type: object
+                required: [herkunft]
+                properties:
+                  herkunft: { $ref: "#/components/schemas/QuelleHerkunft" }
+
+    FrischeListe:
+      allOf:
+        - $ref: "#/components/schemas/Liste"
+        - type: object
+          required: [daten]
+          properties:
+            daten:
+              type: array
+              items:
+                type: object
+                required: [herkunft, letzter_erfolg, alter_s, fehler_in_folge]
+                properties:
+                  herkunft: { $ref: "#/components/schemas/QuelleHerkunft" }
+                  letzter_versuch: { type: [string, "null"], format: date-time }
+                  letzter_erfolg: { type: [string, "null"], format: date-time }
+                  letzter_fehler: { type: [string, "null"], format: date-time }
+                  fehlertext: { type: [string, "null"] }
+                  fehler_in_folge: { type: integer }
+                  alter_s: { type: [integer, "null"], description: Sekunden seit dem letzten Erfolg }
+
+    RohdateiListe:
+      allOf:
+        - $ref: "#/components/schemas/Liste"
+        - type: object
+          required: [daten]
+          properties:
+            daten:
+              type: array
+              items:
+                type: object
+                required: [id, groesse, erstmals_abgerufen, zuletzt_abgerufen, herkunft]
+                properties:
+                  id: { type: integer }
+                  groesse: { type: integer }
+                  erstmals_abgerufen: { type: string, format: date-time }
+                  zuletzt_abgerufen: { type: string, format: date-time }
+                  herkunft:
+                    allOf:
+                      - $ref: "#/components/schemas/QuelleHerkunft"
+                      - type: object
+                        properties:
+                          url: { type: string }
+                          sha256: { type: string }
+                          parametersatz: { type: object }
+
+    NeueBewertung:
+      type: object
+      additionalProperties: false
+      required: [gegenstand_art, gegenstand, art, inhalt]
+      properties:
+        gegenstand_art: { type: string, example: cve }
+        gegenstand: { type: string, example: CVE-2026-0001 }
+        art: { type: string, example: ssvc }
+        inhalt: { description: Ergebnis des Werkzeugs }
+        modell: { type: [string, "null"], description: bei KI das Modell }
+        judge_modell: { type: [string, "null"] }
+        grundlage:
+          type: array
+          description: verwendete Quellstände
+          items:
+            type: object
+            properties:
+              quelle: { type: string }
+              schluessel: { type: string }
+              abgerufen_von: { type: string, format: date-time }
+
+    BewertungListe:
+      allOf:
+        - $ref: "#/components/schemas/Liste"
+        - type: object
+          required: [daten]
+          properties:
+            daten:
+              type: array
+              items:
+                type: object
+                required: [id, bewertung, gegenstand_art, gegenstand, art, inhalt, herkunft]
+                properties:
+                  id: { type: integer }
+                  bewertung: { type: boolean, const: true, description: immer als Bewertung gekennzeichnet }
+                  gegenstand_art: { type: string }
+                  gegenstand: { type: string }
+                  art: { type: string }
+                  inhalt: {}
+                  herkunft:
+                    type: object
+                    required: [werkzeug, zeitpunkt, grundlage]
+                    properties:
+                      werkzeug: { type: string }
+                      modell: { type: [string, "null"] }
+                      judge_modell: { type: [string, "null"] }
+                      zeitpunkt: { type: string, format: date-time }
+                      grundlage: { type: array }
+
+    IntakeAnforderung:
+      type: object
+      additionalProperties: false
+      required: [quelle]
+      properties:
+        quelle: { type: string }
+        parametersatz: { type: object, default: {} }
+        hoechstalter_s: { type: integer, minimum: 0, description: "nur holen, wenn der Bestand älter ist" }
+        warten_s: { type: integer, minimum: 0 }
+
+    FrischGenug:
+      type: object
+      required: [frisch_genug, quelle, abgerufen_am, alter_s, herkunft]
+      properties:
+        frisch_genug: { type: boolean, const: true }
+        quelle: { type: string }
+        abgerufen_am: { type: string, format: date-time }
+        alter_s: { type: integer }
+        herkunft: { $ref: "#/components/schemas/QuelleHerkunft" }
+
+    Intake:
+      type: object
+      required: [id, quelle, parametersatz, ausloeser, status, angelegt_am, herkunft]
+      properties:
+        herkunft: { $ref: "#/components/schemas/QuelleHerkunft" }
+        id: { type: integer }
+        quelle: { type: string }
+        parametersatz: { type: object }
+        ausloeser: { type: string, enum: [anforderung, planer] }
+        status: { type: string, enum: [wartet, laeuft, fertig, fehlgeschlagen] }
+        angehaengt: { type: boolean, description: "nur in der Antwort auf POST" }
+        fruehestens: { type: [string, "null"], format: date-time, description: Schätzung des frühesten Abrufs }
+        angelegt_am: { type: string, format: date-time }
+        gestartet_am: { type: [string, "null"], format: date-time }
+        beendet_am: { type: [string, "null"], format: date-time }
+        abgerufen_am: { type: [string, "null"], format: date-time }
+        fehler: { type: [string, "null"] }

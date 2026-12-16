@@ -1,0 +1,19 @@
+{
+  "_benchmark": 0.123,
+  "_meta": {
+    "timestamp": "2026-12-14T06:00:00Z",
+    "index": "vulncheck-kev"
+  },
+  "data": [
+    {
+      "filename": "vulncheck-kev-1765692000.zip",
+      "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+      "date_added": "2026-12-14T05:00:00Z",
+      "url": "https://downloads.example.org/vulncheck-kev.zip?X-Amz-Signature=platzhalter&X-Amz-Expires=900",
+      "url_ttl_minutes": 15,
+      "url_expires": "2026-12-14T06:15:00Z",
+      "url_cloudfront": "https://example.invalid/vulncheck-kev.zip?Signature=abc",
+      "url_us-east-1": "https://example.invalid/us-east-1/vulncheck-kev.zip?X-Amz-Signature=def"
+    }
+  ]
+}

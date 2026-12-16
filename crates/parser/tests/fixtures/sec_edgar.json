@@ -1,0 +1,21 @@
+{
+  "took": 12,
+  "timed_out": false,
+  "hits": {
+    "total": {"value": 5, "relation": "eq"},
+    "max_score": 4.2,
+    "hits": [
+      {"_index": "edgar_file", "_id": "0000999901-24-000011:form8-k.htm", "_score": 4.2,
+       "_source": {"ciks": ["0000999901"], "period_ending": "2024-01-05", "file_num": ["001-00001"], "display_names": ["Example Widgets Corp  (EXW)  (CIK 0000999901)"], "xsl": null, "sequence": 1, "root_forms": ["8-K"], "file_date": "2024-01-08", "biz_states": ["DE"], "sics": ["3990"], "form": "8-K", "adsh": "0000999901-24-000011", "film_num": ["24000001"], "biz_locations": ["Wilmington, DE"], "file_type": "8-K", "file_description": "FORM 8-K", "inc_states": ["DE"], "items": ["1.05", "9.01"]}},
+      {"_index": "edgar_file", "_id": "0000999901-24-000011:ex99-1.htm", "_score": 3.9,
+       "_source": {"ciks": ["0000999901"], "period_ending": "2024-01-05", "display_names": ["Example Widgets Corp  (EXW)  (CIK 0000999901)"], "root_forms": ["8-K"], "file_date": "2024-01-08", "biz_states": ["DE"], "sics": ["3990"], "form": "8-K", "adsh": "0000999901-24-000011", "file_type": "EX-99.1", "inc_states": ["DE"], "items": ["1.05", "9.01"]}},
+      {"_index": "edgar_file", "_id": "0000999902-24-000003:form8-k.htm", "_score": 3.1,
+       "_source": {"ciks": ["0000999902"], "period_ending": "2024-02-01", "display_names": ["Sample Holdings Inc.  (CIK 0000999902)"], "root_forms": ["8-K"], "file_date": "2024-02-02", "biz_states": ["NY"], "sics": ["6199"], "form": "8-K", "adsh": "0000999902-24-000003", "file_type": "8-K", "inc_states": ["NV"], "items": ["8.01", "9.01"]}},
+      {"_index": "edgar_file", "_id": "0000999901-24-000020:form8-ka.htm", "_score": 2.8,
+       "_source": {"ciks": ["0000999901"], "period_ending": "2024-01-05", "display_names": ["Example Widgets Corp  (EXW)  (CIK 0000999901)"], "root_forms": ["8-K"], "file_date": "2024-02-20", "biz_states": ["DE"], "sics": ["3990"], "form": "8-K/A", "file_type": "8-K/A", "inc_states": ["DE"], "items": ["1.05"]}},
+      {"_index": "edgar_file", "_id": "0000999903-24-000007:form8-k.htm", "_score": 1.5,
+       "_source": {"ciks": ["0000999903"], "display_names": ["Demo Energy LLC  (CIK 0000999903)"], "root_forms": ["8-K"], "file_date": "2024-03-11", "form": "8-K", "adsh": "0000999903-24-000007", "file_type": "8-K", "items": ["7.01"]}}
+    ]
+  },
+  "query": {"q": "\"Item 1.05\"", "forms": "8-K"}
+}

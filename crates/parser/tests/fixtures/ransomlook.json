@@ -1,0 +1,6 @@
+[
+  {"post_title": "testfirma.example", "discovered": "2026-12-14 07:13:59.665317", "description": "Synthetischer Testeintrag", "link": "/post/1", "magnet": null, "screen": null, "private": false, "misp_uuid": null, "group_name": "gruppe-a"},
+  {"post_title": "Demo Bau GmbH", "discovered": "2026-12-13 18:02:11.001200", "description": "", "link": null, "magnet": null, "screen": null, "private": false, "misp_uuid": null, "group_name": "gruppe-d"},
+  {"post_title": "Demo Bau GmbH", "discovered": "2026-12-13 18:02:11.001200", "description": "", "link": null, "magnet": null, "screen": null, "private": false, "misp_uuid": null, "group_name": "gruppe-d"},
+  {"post_title": "zeit-kaputt.example", "discovered": "gestern", "description": "", "link": null, "magnet": null, "screen": null, "private": false, "misp_uuid": null, "group_name": "gruppe-e"}
+]

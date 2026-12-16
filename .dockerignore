@@ -1,0 +1,8 @@
+.git
+target
+docs
+.claude
+.remember
+.history
+*.md
+!README.md

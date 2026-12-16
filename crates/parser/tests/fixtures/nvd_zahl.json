@@ -1,0 +1,28 @@
+{
+ "resultsPerPage": 1,
+ "startIndex": 0,
+ "totalResults": 12412,
+ "format": "NVD_CVE",
+ "version": "2.0",
+ "timestamp": "2026-12-14T06:47:25.966",
+ "vulnerabilities": [
+  {
+   "cve": {
+    "id": "CVE-2024-21675",
+    "sourceIdentifier": "security@atlassian.com",
+    "published": "2025-01-01T00:15:07.193",
+    "lastModified": "2025-01-01T00:15:07.193",
+    "vulnStatus": "Rejected",
+    "cveTags": [],
+    "descriptions": [
+     {
+      "lang": "en",
+      "value": "Rejected reason: To maintain compliance with CNA rules, we have rejected this CVE record because it has not been used."
+     }
+    ],
+    "metrics": {},
+    "references": []
+   }
+  }
+ ]
+}

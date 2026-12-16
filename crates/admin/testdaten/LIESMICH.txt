@@ -1,0 +1,6 @@
+Selbstsignierte Testzertifikate (nur öffentlicher Teil, Schlüssel verworfen)
+für die Namensermittlung in admin::oberflaeche::dienst. Erzeugt mit:
+  openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:P-256 -nodes -days 3650 \
+    -subj "/CN=quellwerk.example.internal" \
+    -addext "subjectAltName=DNS:*.example.internal,DNS:quellwerk.example.internal"
+  (zert_nur_platzhalter.pem: nur DNS:*.example.internal)

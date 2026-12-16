@@ -1,0 +1,7 @@
+{"query": "Cyberangriff", "number_of_results": 0, "results": [
+  {"url": "https://news.example/artikel/cyberangriff-stadtwerke", "title": "Cyberangriff legt Stadtwerke lahm", "content": "Synthetischer Anriss.", "engines": ["bing news", "duckduckgo news"], "publishedDate": "2026-12-13T09:30:00", "category": "news"},
+  {"url": "https://andere.example/meldung/42", "title": "Ransomware bei Beispielfirma", "content": "", "engines": ["google news"], "publishedDate": null, "category": "news"},
+  {"url": "https://news.example/artikel/cyberangriff-stadtwerke", "title": "Doppelt", "engines": ["bing news"]},
+  {"url": "javascript:alert(1)", "title": "Kein Link"},
+  {"title": "Ohne URL"}
+], "answers": [], "corrections": [], "infoboxes": [], "suggestions": [], "unresponsive_engines": []}
