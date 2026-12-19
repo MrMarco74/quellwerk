@@ -139,14 +139,16 @@ parametersaetze = [{ art = "kev", nachpruefen_tage = 7 }]
 name = "NVD"
 anbieter = "nist"
 stufe = "B"
-# Einzel-CVE auf Anforderung ({ cve = "CVE-..." }). Im Takt (wöchentlich):
-# Quartalszahlen des laufenden Quartals und aller, die höchstens 6 Monate
-# zurückliegen; dazu alle seit dem letzten erfolgreichen Lauf (minus 1 h
-# Überlappung) geänderten CVEs, auch nach einem langen Ausfall lückenlos; nur
-# ohne bisherigen Erfolg 8 Tage zurück (lastMod-Fenster je höchstens 120 Tage,
+# Einzel-CVE auf Anforderung ({ cve = "CVE-..." }). Im Takt (alle 2 h, die
+# kürzeste Abfragefolge, die NVD für Änderungsabfragen empfiehlt): alle seit
+# dem letzten erfolgreichen Lauf (minus 1 h Überlappung) geänderten CVEs, also
+# auch alle neu veröffentlichten (Quellzeit = published, Tageslage über
+# /v1/quellen/nvd/liste), auch nach einem langen Ausfall lückenlos; nur ohne
+# bisherigen Erfolg 8 Tage zurück (lastMod-Fenster je höchstens 120 Tage,
 # Seiten parallel bis zum Anbieterlimit; die Überlappung schreibt die Ablage
-# nicht doppelt).
-takt_s = 604800
+# nicht doppelt). Dazu die Quartalszahlen des laufenden Quartals und aller, die
+# höchstens 6 Monate zurückliegen (je Lauf etwa 3 Anfragen).
+takt_s = 7200
 parametersaetze = [
     { art = "quartale_aktuell", nachlauf_monate = 6 },
     { art = "geaendert", tage = 8 },
