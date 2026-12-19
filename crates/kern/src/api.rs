@@ -59,6 +59,7 @@ pub fn router(zustand: Arc<ApiZustand>) -> Router {
         .route("/v1/quellen", get(quellen))
         .route("/v1/frische", get(frische))
         .route("/v1/objekt", get(objekt))
+        .route("/v1/cve", get(cve_sammel))
         .route("/v1/quellen/{quelle}/satz", get(satz))
         .route("/v1/quellen/{quelle}/stand", get(stand))
         .route("/v1/quellen/{quelle}/aenderungen", get(aenderungen))
@@ -548,6 +549,176 @@ async fn objekt(
         None => z.speicher.objekt_aktuell(&schluessel).await?,
     };
     Ok(satz_liste(&z, saetze, None).await?.into_response())
+}
+
+// --- Referenzdaten: viele CVEs auf einmal ------------------------------------------
+
+/// Höchstzahl der CVE-IDs je Sammelabfrage.
+pub const CVE_MAX: usize = 100;
+/// Quellen der Sammelabfrage ohne `quellen`; fehlt eine davon in der
+/// Installation, wird sie übergangen. Lizenzierte Quellen (VulnCheck) nur auf
+/// ausdrücklichen Wunsch.
+pub const CVE_STANDARD_QUELLEN: [&str; 3] = ["cve_org", "nvd", "cisa_kev"];
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct CveAbfrage {
+    /// Kommagetrennte CVE-IDs.
+    ids: String,
+    /// Kommagetrennte Quellen; ohne Angabe [`CVE_STANDARD_QUELLEN`].
+    quellen: Option<String>,
+}
+
+/// Sätze zu einer angefragten CVE (leer, wenn keine Quelle sie kennt).
+#[derive(Debug, Serialize)]
+pub struct CveEintrag {
+    pub cve: String,
+    pub saetze: Vec<Satz>,
+}
+
+/// Stand einer angefragten Quelle (ohne Alter: das ändert sich sekündlich und
+/// gehört nicht in das ETag).
+#[derive(Debug, Serialize)]
+pub struct CveStand {
+    pub quelle: String,
+    #[serde(with = "rfc3339::option")]
+    pub letzter_erfolg: Option<OffsetDateTime>,
+    #[serde(with = "rfc3339::option")]
+    pub letzter_versuch: Option<OffsetDateTime>,
+    pub fehler_in_folge: i32,
+}
+
+#[derive(Serialize)]
+struct CveKern<'a> {
+    stand: &'a [CveStand],
+    daten: &'a [CveEintrag],
+}
+
+/// Zerlegt `ids` (Komma) in normalisierte, eindeutige CVE-IDs in Anfragereihenfolge.
+pub fn cve_ids(ids: &str) -> Ergebnis<Vec<String>> {
+    let mut out: Vec<String> = Vec::new();
+    for teil in ids.split(',').map(str::trim).filter(|t| !t.is_empty()) {
+        let id = objektschluessel("cve", teil)?;
+        if !out.contains(&id) {
+            out.push(id);
+        }
+        if out.len() > CVE_MAX {
+            return Err(ApiFehler::Ungueltig(format!(
+                "höchstens {CVE_MAX} CVE-IDs je Abfrage"
+            )));
+        }
+    }
+    if out.is_empty() {
+        return Err(ApiFehler::Ungueltig("ids leer".into()));
+    }
+    Ok(out)
+}
+
+/// ETag (stark) aus Sätzen und Quellstand; ändert sich nur, wenn sich eine
+/// Version, ihr Gültigkeitsende oder der Abrufstand einer Quelle ändert.
+fn cve_etag(stand: &[CveStand], daten: &[CveEintrag]) -> Ergebnis<String> {
+    use sha2::{Digest, Sha256};
+    let kern = serde_json::to_vec(&CveKern { stand, daten })
+        .map_err(|e| ApiFehler::Intern(format!("ETag: {e}")))?;
+    Ok(format!("\"{}\"", hex(&Sha256::digest(&kern)[..16])))
+}
+
+/// Passt `If-None-Match` (Liste oder `*`) zum ETag?
+fn etag_passt(headers: &HeaderMap, etag: &str) -> bool {
+    headers
+        .get_all(header::IF_NONE_MATCH)
+        .iter()
+        .filter_map(|v| v.to_str().ok())
+        .flat_map(|v| v.split(','))
+        .map(|t| t.trim().trim_start_matches("W/"))
+        .any(|t| t == "*" || t == etag)
+}
+
+async fn cve_sammel(
+    State(z): Z,
+    _: Berechtigt<Lesen>,
+    headers: HeaderMap,
+    Abfrage(a): Abfrage<CveAbfrage>,
+) -> Ergebnis<Response> {
+    let ids = cve_ids(&a.ids)?;
+    let karte = quellen_karte(&z.speicher).await?;
+    let quellen: Vec<String> = match &a.quellen {
+        Some(liste) => {
+            let mut q: Vec<String> = Vec::new();
+            for teil in liste.split(',').map(str::trim).filter(|t| !t.is_empty()) {
+                if !karte.contains_key(teil) {
+                    return Err(ApiFehler::Unbekannt(format!("Quelle {teil}")));
+                }
+                if !q.iter().any(|x| x == teil) {
+                    q.push(teil.to_owned());
+                }
+            }
+            if q.is_empty() {
+                return Err(ApiFehler::Ungueltig("quellen leer".into()));
+            }
+            q
+        }
+        None => CVE_STANDARD_QUELLEN
+            .iter()
+            .filter(|q| karte.contains_key(**q))
+            .map(|q| (*q).to_owned())
+            .collect(),
+    };
+    let jetzt = z.uhr.jetzt();
+    let mut frische: HashMap<String, speicher::Frische> = z
+        .speicher
+        .frische_alle()
+        .await?
+        .into_iter()
+        .map(|f| (f.quelle_id.clone(), f))
+        .collect();
+    let stand: Vec<CveStand> = quellen
+        .iter()
+        .map(|q| {
+            let f = frische.remove(q);
+            CveStand {
+                quelle: q.clone(),
+                letzter_erfolg: f.as_ref().and_then(|f| f.letzter_erfolg),
+                letzter_versuch: f.as_ref().and_then(|f| f.letzter_versuch),
+                fehler_in_folge: f.as_ref().map_or(0, |f| f.fehler_in_folge),
+            }
+        })
+        .collect();
+    let roh = z.speicher.objekte_aktuell(&ids, &quellen).await?;
+    let mut je_cve: HashMap<String, Vec<Satz>> = HashMap::new();
+    for s in saetze_einhuellen(&z.speicher, roh).await? {
+        je_cve.entry(s.schluessel.clone()).or_default().push(s);
+    }
+    let daten: Vec<CveEintrag> = ids
+        .into_iter()
+        .map(|cve| CveEintrag {
+            saetze: je_cve.remove(&cve).unwrap_or_default(),
+            cve,
+        })
+        .collect();
+    let etag = cve_etag(&stand, &daten)?;
+    let etag_wert =
+        HeaderValue::from_str(&etag).map_err(|e| ApiFehler::Intern(format!("ETag: {e}")))?;
+    if etag_passt(&headers, &etag) {
+        return Ok((StatusCode::NOT_MODIFIED, [(header::ETAG, etag_wert)]).into_response());
+    }
+    #[derive(Serialize)]
+    struct Antwort {
+        anzahl: usize,
+        abgeschnitten: bool,
+        #[serde(with = "rfc3339")]
+        abgefragt_am: OffsetDateTime,
+        quellen: Vec<CveStand>,
+        daten: Vec<CveEintrag>,
+    }
+    let antwort = Antwort {
+        anzahl: daten.len(),
+        abgeschnitten: false,
+        abgefragt_am: jetzt,
+        quellen: stand,
+        daten,
+    };
+    Ok(([(header::ETAG, etag_wert)], axum::Json(antwort)).into_response())
 }
 
 #[derive(Deserialize)]
@@ -1114,5 +1285,34 @@ mod tests {
         );
         assert!(objektschluessel("ip", "999.1.1.1").is_err());
         assert!(objektschluessel("opfer", "x").is_err());
+    }
+
+    #[test]
+    fn cve_ids_normalisiert_und_begrenzt() {
+        assert_eq!(
+            cve_ids(" cve-2026-0001, CVE-2026-0002,,CVE-2026-0001 ").unwrap(),
+            ["CVE-2026-0001", "CVE-2026-0002"]
+        );
+        assert!(cve_ids("").is_err());
+        assert!(cve_ids(",,").is_err());
+        assert!(cve_ids("CVE-2026-0001,kaputt").is_err());
+        let genau: Vec<String> = (0..CVE_MAX).map(|i| format!("CVE-2026-{i:05}")).collect();
+        assert_eq!(cve_ids(&genau.join(",")).unwrap().len(), CVE_MAX);
+        let zuviel: Vec<String> = (0..=CVE_MAX).map(|i| format!("CVE-2026-{i:05}")).collect();
+        assert!(cve_ids(&zuviel.join(",")).is_err());
+    }
+
+    #[test]
+    fn if_none_match() {
+        let mut h = HeaderMap::new();
+        assert!(!etag_passt(&h, "\"ab\""));
+        h.insert(
+            header::IF_NONE_MATCH,
+            HeaderValue::from_static("\"xy\", W/\"ab\""),
+        );
+        assert!(etag_passt(&h, "\"ab\""));
+        assert!(!etag_passt(&h, "\"cd\""));
+        h.insert(header::IF_NONE_MATCH, HeaderValue::from_static("*"));
+        assert!(etag_passt(&h, "\"cd\""));
     }
 }

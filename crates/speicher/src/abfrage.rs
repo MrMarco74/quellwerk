@@ -142,6 +142,34 @@ impl Speicher {
     }
 
     /// Version je Quelle, die quellwerk am Stichtag (Abrufzeit) kannte.
+    /// Jüngste Versionen vieler Objekte aus den genannten Quellen (Sammelabfrage
+    /// für Referenzdaten), sortiert nach Schlüssel und Quelle. Schlüssel ohne
+    /// Satz fehlen im Ergebnis.
+    pub async fn objekte_aktuell(
+        &self,
+        schluessel: &[String],
+        quellen: &[String],
+    ) -> Ergebnis<Vec<Rohsatz>> {
+        if schluessel.is_empty() || quellen.is_empty() {
+            return Ok(Vec::new());
+        }
+        let sql = concat!(
+            "SELECT ",
+            version_spalten!(),
+            "
+               FROM rohsatz_stand s
+               JOIN rohsatz r ON r.quelle_id = s.quelle_id AND r.schluessel = s.schluessel
+                             AND r.abgerufen_von = s.version_von
+              WHERE s.schluessel = ANY($1) AND s.quelle_id = ANY($2)
+              ORDER BY r.schluessel, r.quelle_id"
+        );
+        Ok(sqlx::query_as(sql)
+            .bind(schluessel)
+            .bind(quellen)
+            .fetch_all(&self.pool)
+            .await?)
+    }
+
     pub async fn objekt_am_stichtag(
         &self,
         schluessel: &str,

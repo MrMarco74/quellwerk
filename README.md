@@ -6,7 +6,7 @@
 
 Zentraler Datenquellen-Dienst des Heimnetzes: holt jede externe (später auch interne) Datenquelle genau einmal ab, behält sie mit Historie, führt sie zu einer gemeinsamen Sicht zusammen und stellt sie über MCP und API bereit. Alle anderen Werkzeuge (Cyber Sentinel, CyberPulse, Blue-Team-Report-Builder, Cyberlage, optional YADS) sind nur Konsumenten.
 
-Stand: Stufe 1 bis S1-M7 (Datenmodell, Abrufer, Scheduler, Intake, API mit Werkzeugschlüsseln, MCP nur lesend). Quellenliste: `docs/quellen.md`. Siehe (interne Entwurfsdoku, nicht im Spiegel).
+Stand: Stufe 1 bis S1-M7 (Datenmodell, Abrufer, Scheduler, Intake, API mit Werkzeugschlüsseln, MCP nur lesend), dazu die Sammelabfrage `/v1/cve` für Referenzdaten. Quellenliste: `docs/quellen.md`. Siehe (interne Entwurfsdoku, nicht im Spiegel).
 
 ## Tests mit Datenbank
 
@@ -44,6 +44,8 @@ quellwerk-admin schluessel rotieren sentinel --uebergang-tage 7
 quellwerk-admin schluessel liste | widerrufen <id>
 quellwerk-admin frische
 ```
+
+Referenzdaten für andere Werkzeuge (z. B. YADS): `GET /v1/cve?ids=CVE-…,CVE-…` liefert bis zu 100 CVEs auf einmal mit den jüngsten Sätzen aus `cve_org`, `nvd` und `cisa_kev` (andere Quellen über `quellen=`, VulnCheck nur ausdrücklich), dazu den letzten Erfolg je Quelle und ein `ETag` für `If-None-Match` (304). Unbekannte CVEs stehen mit leerer Liste da; der Konsument fragt sie dann selbst ab. EPSS und eine Produktsuche bietet quellwerk noch nicht. Schlüssel dafür nur mit Recht `lesen`, z. B. `quellwerk-admin schluessel anlegen yads --rechte lesen`.
 
 Ein neuer Schlüssel wird erzeugt und einmal ausgegeben oder aus `QUELLWERK_NEUER_SCHLUESSEL` übernommen; gespeichert wird nur sein Hash. Der Dienst startet nicht, solange Migrationen fehlen. Protokoll nach stderr, unter journald mit Priorität für den logsink-Weiterleiter; Stufe aus `QUELLWERK_LOG` (Standard `info`). SIGTERM beendet geordnet (`auslauf_s`).
 

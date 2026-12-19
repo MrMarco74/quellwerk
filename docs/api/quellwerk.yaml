@@ -80,6 +80,46 @@ paths:
         "400": { $ref: "#/components/responses/Ungueltig" }
         "401": { $ref: "#/components/responses/Unangemeldet" }
 
+  /v1/cve:
+    get:
+      summary: Viele CVEs auf einmal (Referenzdaten für Werkzeuge wie YADS)
+      description: |
+        Sammelabfrage über die jüngsten Versionen je Quelle, bis zu 100 CVE-IDs
+        je Aufruf (kommagetrennt, Groß-/Kleinschreibung egal, doppelte zählen
+        einmal). Jede angefragte ID steht in Anfragereihenfolge in `daten`,
+        auch wenn keine Quelle sie kennt (`saetze: []`). Inhalte wie
+        zerlegt, mit Herkunft; quellwerk urteilt nicht, welcher Wert stimmt.
+
+        Ohne `quellen` gelten `cve_org`, `nvd` und `cisa_kev`, soweit in der
+        Installation vorhanden. Lizenzierte Quellen (`vulncheck_kev`) nur auf
+        ausdrücklichen Wunsch. `quellen` in der Antwort nennt je Quelle den
+        letzten Erfolg: fehlt ein KEV-Satz und ist `cisa_kev` frisch, steht
+        die CVE nicht im Katalog; ist der Stand alt oder leer, ist das offen.
+
+        Zwischenspeichern: die Antwort trägt ein starkes `ETag` über Sätze
+        und Quellstand (ohne `abgefragt_am`). Mit `If-None-Match` und
+        unverändertem Stand kommt 304 ohne Körper.
+      parameters:
+        - { name: ids, in: query, required: true, schema: { type: string }, example: "CVE-2026-0001,CVE-2026-0002" }
+        - { name: quellen, in: query, required: false, schema: { type: string }, example: "cve_org,nvd,cisa_kev" }
+        - { name: If-None-Match, in: header, required: false, schema: { type: string } }
+      responses:
+        "200":
+          description: Sätze je CVE und Stand der Quellen
+          headers:
+            ETag: { schema: { type: string } }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/CveSammlung" }
+        "304":
+          description: unverändert (ETag passt)
+          headers:
+            ETag: { schema: { type: string } }
+        "400": { $ref: "#/components/responses/Ungueltig" }
+        "401": { $ref: "#/components/responses/Unangemeldet" }
+        "403": { $ref: "#/components/responses/Verboten" }
+        "404": { $ref: "#/components/responses/Unbekannt" }
+
   /v1/quellen/{quelle}/satz:
     get:
       summary: Ein Datensatz einer Quelle, aktuell oder am Stichtag
@@ -393,6 +433,31 @@ components:
           required: [daten]
           properties:
             daten: { type: array, items: { $ref: "#/components/schemas/Satz" } }
+
+    CveSammlung:
+      allOf:
+        - $ref: "#/components/schemas/Liste"
+        - type: object
+          required: [quellen, daten]
+          properties:
+            quellen:
+              type: array
+              items:
+                type: object
+                required: [quelle, letzter_erfolg, letzter_versuch, fehler_in_folge]
+                properties:
+                  quelle: { type: string }
+                  letzter_erfolg: { type: [string, "null"], format: date-time }
+                  letzter_versuch: { type: [string, "null"], format: date-time }
+                  fehler_in_folge: { type: integer }
+            daten:
+              type: array
+              items:
+                type: object
+                required: [cve, saetze]
+                properties:
+                  cve: { type: string }
+                  saetze: { type: array, items: { $ref: "#/components/schemas/Satz" } }
 
     QuellenListe:
       allOf:

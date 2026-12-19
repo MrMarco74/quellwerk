@@ -466,3 +466,262 @@ async fn rechte_und_herkunft() {
     .unwrap();
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+const KONFIG_CVE: &str = r#"
+[allgemein]
+max_abrufe = 4
+max_schreiben = 1
+
+[anbieter.test]
+anfragen = 100
+fenster_s = 1
+
+[quelle.cve_org]
+anbieter = "test"
+stufe = "B"
+takt_s = 3600
+
+[quelle.cisa_kev]
+anbieter = "test"
+stufe = "A"
+takt_s = 3600
+
+[quelle.vulncheck_kev]
+anbieter = "test"
+stufe = "B"
+takt_s = 3600
+"#;
+
+/// Aufruf mit Kopfzeilen; liefert Status, ETag und JSON.
+async fn aufruf_kopf(
+    app: &Router,
+    pfad: &str,
+    schluessel: &str,
+    if_none_match: Option<&str>,
+) -> (StatusCode, Option<String>, Value) {
+    let mut req = Request::get(pfad).header(header::AUTHORIZATION, format!("Bearer {schluessel}"));
+    if let Some(e) = if_none_match {
+        req = req.header(header::IF_NONE_MATCH, e);
+    }
+    let antwort = app
+        .clone()
+        .oneshot(req.body(Body::empty()).unwrap())
+        .await
+        .unwrap();
+    let status = antwort.status();
+    let etag = antwort
+        .headers()
+        .get(header::ETAG)
+        .map(|v| v.to_str().unwrap().to_owned());
+    let bytes = axum::body::to_bytes(antwort.into_body(), 1 << 24)
+        .await
+        .unwrap();
+    (
+        status,
+        etag,
+        serde_json::from_slice(&bytes).unwrap_or(Value::Null),
+    )
+}
+
+/// Sammelabfrage `/v1/cve`: viele CVEs auf einmal, Quellstand, ETag/304,
+/// lizenzierte Quelle nur auf Wunsch, Grenzen und Rechte.
+#[tokio::test]
+#[ignore = "braucht DATABASE_URL (PostgreSQL 16 + TimescaleDB)"]
+async fn cve_sammelabfrage() {
+    let url = std::env::var("DATABASE_URL").expect("DATABASE_URL");
+    let basis = PgConnectOptions::from_str(&url).unwrap();
+    let name = format!("qw_kern_cve_{}", std::process::id());
+    let mut admin = basis.connect().await.unwrap();
+    sqlx::raw_sql(AssertSqlSafe(format!("CREATE DATABASE {name}")))
+        .execute(&mut admin)
+        .await
+        .unwrap();
+    let pool = PgPoolOptions::new()
+        .max_connections(4)
+        .connect_with(basis.clone().database(&name))
+        .await
+        .unwrap();
+    let speicher = Speicher::aus_pool(pool);
+    speicher.migrieren().await.unwrap();
+    let konfig = Konfig::aus_text(KONFIG_CVE).unwrap();
+    quellen_anlegen(&speicher, &konfig).await.unwrap();
+    let dir = std::env::temp_dir().join(format!("quellwerk_kern_cve_{}", std::process::id()));
+    let rohablage = Arc::new(Rohablage::neu(&dir).unwrap());
+    let uhr: Arc<dyn Uhr> = Arc::new(Systemuhr);
+    let buch: Arc<dyn IntakeBuch> = Arc::new(DbBuch {
+        speicher: speicher.clone(),
+    });
+    let planer = Planer::neu(
+        Arc::new(konfig.limits()),
+        Arc::new(DbAblage {
+            speicher: speicher.clone(),
+            rohablage: Arc::clone(&rohablage),
+        }),
+        Arc::clone(&buch),
+        Arc::clone(&uhr),
+        konfig.planer_konfig(),
+    );
+
+    let t1 = time::OffsetDateTime::now_utc() - time::Duration::hours(2);
+    let satz = |q: &str, k: &str, inhalt: Value| speicher::NeuerRohsatz {
+        quelle_id: q.into(),
+        schluessel: k.into(),
+        quellzeit: None,
+        inhalt,
+        rohdatei_id: None,
+    };
+    speicher
+        .rohsaetze_schreiben(
+            t1,
+            &[
+                satz(
+                    "cve_org",
+                    "CVE-2026-0001",
+                    json!({"dataType": "CVE_RECORD", "n": 1}),
+                ),
+                satz(
+                    "cve_org",
+                    "CVE-2026-0002",
+                    json!({"dataType": "CVE_RECORD", "n": 2}),
+                ),
+                satz(
+                    "cisa_kev",
+                    "CVE-2026-0001",
+                    json!({"cveID": "CVE-2026-0001"}),
+                ),
+                satz(
+                    "vulncheck_kev",
+                    "CVE-2026-0001",
+                    json!({"cve": ["CVE-2026-0001"]}),
+                ),
+            ],
+        )
+        .await
+        .unwrap();
+    speicher.frische_erfolg("cisa_kev", t1).await.unwrap();
+    speicher
+        .schluessel_anlegen("yads", &schluessel_hash(LESEN), &[Recht::Lesen], None)
+        .await
+        .unwrap()
+        .unwrap();
+    speicher
+        .schluessel_anlegen(
+            "nurbewerten",
+            &schluessel_hash(OHNE_LESEN),
+            &[Recht::Bewerten],
+            None,
+        )
+        .await
+        .unwrap()
+        .unwrap();
+    let app = router(Arc::new(ApiZustand {
+        speicher: speicher.clone(),
+        rohablage,
+        planer,
+        buch,
+        uhr,
+        max_warten: Duration::from_secs(2),
+    }));
+
+    // 1. Drei IDs (eine unbekannt, eine klein geschrieben): Reihenfolge der
+    //    Anfrage, Standardquellen ohne VulnCheck, Herkunft je Satz.
+    let pfad = "/v1/cve?ids=cve-2026-0001,CVE-2026-0002,CVE-2026-9999";
+    let (s, etag, a) = aufruf_kopf(&app, pfad, LESEN, None).await;
+    assert_eq!(s, StatusCode::OK, "{a}");
+    let etag = etag.expect("ETag fehlt");
+    let ids: Vec<&str> = a["daten"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|d| d["cve"].as_str().unwrap())
+        .collect();
+    assert_eq!(ids, ["CVE-2026-0001", "CVE-2026-0002", "CVE-2026-9999"]);
+    let quellen_1: Vec<&str> = a["daten"][0]["saetze"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|s| s["quelle"].as_str().unwrap())
+        .collect();
+    assert_eq!(quellen_1, ["cisa_kev", "cve_org"], "ohne vulncheck_kev");
+    assert_eq!(a["daten"][1]["saetze"].as_array().unwrap().len(), 1);
+    assert_eq!(a["daten"][2]["saetze"], json!([]));
+    for s in a["daten"][0]["saetze"].as_array().unwrap() {
+        assert!(s["herkunft"]["stufe"].is_string(), "{s}");
+        assert!(s["herkunft"]["abgerufen_von"].is_string(), "{s}");
+    }
+    // Quellstand: nvd fehlt in dieser Installation und wird übergangen.
+    let stand: Vec<(&str, bool)> = a["quellen"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|q| {
+            (
+                q["quelle"].as_str().unwrap(),
+                q["letzter_erfolg"].is_string(),
+            )
+        })
+        .collect();
+    assert_eq!(stand, [("cve_org", false), ("cisa_kev", true)]);
+
+    // 2. Gleicher Stand: 304 ohne Körper; nach einer neuen Version neues ETag.
+    let (s, e2, _) = aufruf_kopf(&app, pfad, LESEN, Some(&etag)).await;
+    assert_eq!(s, StatusCode::NOT_MODIFIED);
+    assert_eq!(e2.as_deref(), Some(etag.as_str()));
+    speicher
+        .rohsaetze_schreiben(
+            time::OffsetDateTime::now_utc(),
+            &[satz(
+                "cve_org",
+                "CVE-2026-0002",
+                json!({"dataType": "CVE_RECORD", "n": 3}),
+            )],
+        )
+        .await
+        .unwrap();
+    let (s, e3, _) = aufruf_kopf(&app, pfad, LESEN, Some(&etag)).await;
+    assert_eq!(s, StatusCode::OK);
+    assert_ne!(e3.as_deref(), Some(etag.as_str()));
+
+    // 3. Lizenzierte Quelle nur ausdrücklich; unbekannte Quelle 404.
+    let (s, _, a) = aufruf_kopf(
+        &app,
+        "/v1/cve?ids=CVE-2026-0001&quellen=vulncheck_kev",
+        LESEN,
+        None,
+    )
+    .await;
+    assert_eq!(s, StatusCode::OK);
+    assert_eq!(a["daten"][0]["saetze"][0]["quelle"], json!("vulncheck_kev"));
+    let (s, _, _) = aufruf_kopf(&app, "/v1/cve?ids=CVE-2026-0001&quellen=epss", LESEN, None).await;
+    assert_eq!(s, StatusCode::NOT_FOUND);
+
+    // 4. Grenzen und Fehler: zu viele, ungültig, fehlend, unbekannter Parameter.
+    let zuviel: Vec<String> = (0..=kern::api::CVE_MAX)
+        .map(|i| format!("CVE-2026-{i:05}"))
+        .collect();
+    for p in [
+        format!("/v1/cve?ids={}", zuviel.join(",")),
+        "/v1/cve?ids=CVE-2026-0001,nix".to_owned(),
+        "/v1/cve".to_owned(),
+        "/v1/cve?ids=CVE-2026-0001&stichtag=2026-01-01T00:00:00Z".to_owned(),
+    ] {
+        let (s, _, a) = aufruf_kopf(&app, &p, LESEN, None).await;
+        assert_eq!(s, StatusCode::BAD_REQUEST, "{p}: {a}");
+        assert!(a["fehler"].is_string(), "{p}: {a}");
+    }
+
+    // 5. Rechte: ohne Schlüssel 401, ohne Leserecht 403.
+    let (s, _) = aufruf(&app, Method::GET, pfad, None, None).await;
+    assert_eq!(s, StatusCode::UNAUTHORIZED);
+    let (s, _, _) = aufruf_kopf(&app, pfad, OHNE_LESEN, None).await;
+    assert_eq!(s, StatusCode::FORBIDDEN);
+
+    speicher.pool().close().await;
+    sqlx::raw_sql(AssertSqlSafe(format!(
+        "DROP DATABASE IF EXISTS {name} WITH (FORCE)"
+    )))
+    .execute(&mut admin)
+    .await
+    .unwrap();
+    let _ = std::fs::remove_dir_all(&dir);
+}
