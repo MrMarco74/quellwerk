@@ -148,6 +148,8 @@ stufe = "B"
 # Seiten parallel bis zum Anbieterlimit; die Überlappung schreibt die Ablage
 # nicht doppelt). Dazu die Quartalszahlen des laufenden Quartals und aller, die
 # höchstens 6 Monate zurückliegen (je Lauf etwa 3 Anfragen).
+# Vollbestand einmalig auf Anforderung: { art = "voll", start = S, seiten = 10 }
+# in Stücken über POST /v1/intake (siehe README, Erstbestand NVD).
 takt_s = 7200
 parametersaetze = [
     { art = "quartale_aktuell", nachlauf_monate = 6 },

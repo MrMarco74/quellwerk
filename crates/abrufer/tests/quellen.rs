@@ -153,6 +153,77 @@ async fn nvd_blaettert_parallel_bis_zum_anbieterlimit() {
 }
 
 #[tokio::test]
+async fn nvd_vollbestand_in_stuecken_ohne_datumsfilter() {
+    let m = nvd_server(9, Duration::ZERO).await;
+    let a: Arc<dyn Abrufer> = Arc::new(nvd(&m.basis, None).mit_seitengroesse(2));
+    let starts = |m: &Mock| -> Vec<u64> {
+        let mut v: Vec<u64> = m
+            .anfragen()
+            .iter()
+            .map(|a| a.param("startIndex").unwrap().parse().unwrap())
+            .collect();
+        v.sort();
+        v
+    };
+    // Stück 1: zwei Seiten ab 0 (Seiten zu 2) → CVEs 1..=4.
+    let s1 = alles(&offen("nist"), &a, json!({ "art": "voll", "seiten": 2 }))
+        .await
+        .unwrap();
+    assert_eq!(starts(&m), vec![0, 2]);
+    for an in m.anfragen() {
+        assert!(an.param("lastModStartDate").is_none());
+        assert!(an.param("pubStartDate").is_none());
+    }
+    // Stück 3 (ab 8): an totalResults = 9 gekappt, eine Seite.
+    let s3 = alles(
+        &offen("nist"),
+        &a,
+        json!({ "art": "voll", "start": 8, "seiten": 2 }),
+    )
+    .await
+    .unwrap();
+    assert_eq!(starts(&m), vec![0, 2, 8]);
+    let mut schluessel: Vec<_> = s1.iter().chain(&s3).map(|s| s.schluessel.clone()).collect();
+    schluessel.sort();
+    assert_eq!(
+        schluessel,
+        [
+            "CVE-2026-00001",
+            "CVE-2026-00002",
+            "CVE-2026-00003",
+            "CVE-2026-00004",
+            "CVE-2026-00009"
+        ]
+    );
+    // Stück jenseits des Bestands: nur die leere erste Seite.
+    let leer = alles(
+        &offen("nist"),
+        &a,
+        json!({ "art": "voll", "start": 20, "seiten": 2 }),
+    )
+    .await
+    .unwrap();
+    assert!(leer.is_empty());
+    assert_eq!(starts(&m), vec![0, 2, 8, 20]);
+}
+
+#[tokio::test]
+async fn nvd_vollbestand_ungueltige_parameter() {
+    let m = nvd_server(9, Duration::ZERO).await;
+    let a: Arc<dyn Abrufer> = Arc::new(nvd(&m.basis, None));
+    for p in [
+        json!({ "art": "voll", "seiten": 0 }),
+        json!({ "art": "voll", "seiten": 51 }),
+        json!({ "art": "voll", "start": -1 }),
+        json!({ "art": "voll", "start": "0" }),
+    ] {
+        let e = alles(&offen("nist"), &a, p.clone()).await.unwrap_err();
+        assert!(matches!(e, AbrufFehler::Parametersatz(_)), "{p}: {e}");
+    }
+    assert!(m.anfragen().is_empty());
+}
+
+#[tokio::test]
 async fn nvd_aenderungsfenster_hoechstens_120_tage() {
     let m = nvd_server(0, Duration::ZERO).await;
     let a: Arc<dyn Abrufer> = Arc::new(nvd(&m.basis, None));

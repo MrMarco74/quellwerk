@@ -16,6 +16,12 @@
 //!   geteilt. Die erste Seite eines Fensters nennt `totalResults`; die übrigen
 //!   Seiten laufen parallel bis zum Anbieterlimit. Überlappung mit dem letzten
 //!   Lauf ist gewollt: unveränderte Sätze schreibt die Ablage nicht neu.
+//! - `{"art": "voll", "start": S, "seiten": K}`: Vollbestand ohne Datumsfilter
+//!   (einmaliger Erstbestand, nur auf Anforderung): K Seiten (Standard 10,
+//!   höchstens 50) ab `startIndex` S (Standard 0). Ein Abruf hält alle Seiten
+//!   bis zum Speichern im Speicher, deshalb holt man den Bestand in Stücken:
+//!   S = 0, K·2000, 2·K·2000, … bis `totalResults` (die erste Seite nennt ihn;
+//!   ein Stück jenseits davon liefert nur die leere erste Seite).
 //!
 //! Der API-Schlüssel geht als Kopfzeile `apiKey` mit (sensibel markiert).
 
@@ -44,6 +50,9 @@ pub const MAX_FENSTER_TAGE: i64 = 120;
 pub const MAX_RUECKBLICK_TAGE: i64 = 3650;
 /// Überlappung mit dem letzten erfolgreichen Lauf (Standard).
 pub const UEBERLAPPUNG_S: u64 = 3600;
+/// Seiten je Stück des Vollbestands (Standard und Höchstwert).
+pub const VOLL_SEITEN: u64 = 10;
+pub const VOLL_SEITEN_MAX: u64 = 50;
 
 pub struct Nvd {
     quelle: String,
@@ -143,6 +152,17 @@ impl Nvd {
                 ("startIndex", start.to_string()),
             ]),
             daten: json!({ "art": "geaendert", "von": von, "bis": bis, "start": start }),
+        }
+    }
+
+    /// Seite des Vollbestands ab `start`; `anfang`/`ende` begrenzen das Stück.
+    fn voll_anfrage(&self, start: u64, anfang: u64, ende: u64) -> Seitenanfrage {
+        Seitenanfrage {
+            url: self.url(&[
+                ("resultsPerPage", self.je_seite.to_string()),
+                ("startIndex", start.to_string()),
+            ]),
+            daten: json!({ "art": "voll", "start": start, "anfang": anfang, "ende": ende }),
         }
     }
 }
@@ -301,6 +321,21 @@ impl Nvd {
                     .map(|(von, bis)| self.zahl_anfrage(von, bis))
                     .collect())
             }
+            Some("voll") => {
+                let start = match p.get("start") {
+                    None => 0,
+                    Some(v) => v.as_u64().ok_or_else(falsch)?,
+                };
+                let seiten = match p.get("seiten") {
+                    None => VOLL_SEITEN,
+                    Some(v) => v
+                        .as_u64()
+                        .filter(|k| (1..=VOLL_SEITEN_MAX).contains(k))
+                        .ok_or_else(falsch)?,
+                };
+                let ende = start.saturating_add(seiten * self.je_seite);
+                Ok(vec![self.voll_anfrage(start, start, ende)])
+            }
             Some("geaendert") => {
                 let beginn = aenderung_ab.ok_or_else(falsch)?;
                 Ok(fenster_ab(beginn, self.uhr.jetzt())
@@ -368,6 +403,15 @@ impl Abrufer for Nvd {
                 let mut start = self.je_seite;
                 while start < seite.gesamt {
                     weitere.push(self.fenster_anfrage(von, bis, start));
+                    start += self.je_seite;
+                }
+            } else if d["art"] == "voll" && d["start"] == d["anfang"] {
+                let seite = parser::nvd::seite(&inhalt).map_err(zerlegfehler)?;
+                let anfang = d["anfang"].as_u64().unwrap_or_default();
+                let ende = d["ende"].as_u64().unwrap_or_default().min(seite.gesamt);
+                let mut start = anfang.saturating_add(self.je_seite);
+                while start < ende {
+                    weitere.push(self.voll_anfrage(start, anfang, ende));
                     start += self.je_seite;
                 }
             }

@@ -68,6 +68,20 @@ quellwerk-admin import cyberlage --quelle <DIR> [--stand JJJJ-MM-TT] [--ablage /
 
 Liest unter `<DIR>` `cache/cve_published.json` und `cve_published_seed.json` (CVE.org-Rohsätze, Schlüssel CVE-ID, Inhalt `cveMetadata.datePublished`), `cache/cve_published_quartale.json` (NVD-Rohsätze `quartal:JJJJ-Qn` wie die Zählabfrage) und `kw/JJJJ-WW/mapdata.json` (Bewertungen: Werkzeug `cyberlage`, Gegenstand `cyberlage_woche`/`JJJJ-Www`, Art `wochenergebnis`, Zeitpunkt `summary.stand`, Woche als Grundlage). Stand ist `--stand` oder die Änderungszeit der Dateien; die Dateien landen als Rohdateien mit Herkunft „Import aus Cyberlage, Stand …“ (nur relative Namen). Importsätze tragen die Marke `quellwerk_import`: der nächste echte Abruf legt eine neue Version an, der Import bleibt Historie. Ein Import überschreibt nie einen echten Abruf, ein zweiter Lauf legt nichts doppelt an, die Frische bleibt unberührt. Fehlen die Quellen `cve_org`/`nvd`, legt der Import Platzhalter an, die der Dienst beim Start aus der Konfiguration füllt. Am Ende steht ein Zählabgleich Quelldateien gegen Datenbank (Exit-Code ungleich 0 bei Abweichung).
 
+## Erstbestand NVD (Vollimport)
+
+Der Takt holt nur Änderungen seit dem letzten Erfolg. Den Vollbestand holt man einmalig in Stücken über den Intake (Schlüssel mit Recht `intake`), je Stück `seiten` Seiten zu 2000 CVEs (Standard 10, höchstens 50) ab `startIndex` `start`:
+
+```sh
+for s in $(seq 0 20000 <totalResults>); do
+  curl -sk -H "Authorization: Bearer $KEY" -H 'Content-Type: application/json' \
+    -d "{\"quelle\":\"nvd\",\"parametersatz\":{\"art\":\"voll\",\"start\":$s,\"seiten\":10}}" \
+    https://<host>:8470/v1/intake
+done
+```
+
+Die Stücke laufen nacheinander in der Warteschlange der Quelle (Anbieterlimit gilt); ein Stück hält seine Seiten bis zum Speichern im Speicher, deshalb nicht größer wählen. Stand je Stück unter `GET /v1/intake/<id>`. Ein Stück jenseits von `totalResults` holt nur eine leere Seite.
+
 ## MCP (nur lesend)
 
 Eigener schlanker JSON-RPC-Teil (keine zusätzliche Abhängigkeit), zwei Transporte:
