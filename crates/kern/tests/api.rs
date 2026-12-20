@@ -37,6 +37,7 @@ parallel = 2
 anbieter = "test"
 stufe = "A"
 takt_s = 3600
+nutzung = "offen"
 "#;
 
 const LESEN: &str = "qw_lesen0000000000000000000000000000000000000000000000000000000000";
@@ -113,6 +114,7 @@ fn herkunft_pruefen(pfad: &str, antwort: &Value) -> usize {
         assert_eq!(h["quelle"], json!("test_q"), "{pfad}: {d}");
         assert_eq!(h["stufe"], json!("A"), "{pfad}: {d}");
         assert!(h["nutzungsbedingungen"].is_string(), "{pfad}: {d}");
+        assert_eq!(h["nutzung"], json!("offen"), "{pfad}: {d}");
         assert!(h["anbieter"].is_string(), "{pfad}: {d}");
         if d.get("schluessel").is_some() {
             assert!(h["abgerufen_von"].is_string(), "{pfad}: {d}");
@@ -187,6 +189,7 @@ async fn rechte_und_herkunft() {
         buch,
         uhr,
         max_warten: Duration::from_secs(2),
+        durchsuchbar: ["test_q".to_owned()].into(),
     }));
 
     // Rohdatei-Kennung über eine Leseanfrage.
@@ -212,6 +215,7 @@ async fn rechte_und_herkunft() {
         "/v1/quellen/test_q/stand".to_owned(),
         "/v1/quellen/test_q/aenderungen?seit=2000-01-01T00:00:00Z".to_owned(),
         "/v1/quellen/test_q/liste?von=2000-01-01T00:00:00Z".to_owned(),
+        "/v1/quellen/test_q/suche?text=abc".to_owned(),
         "/v1/quellen/test_q/rohdateien".to_owned(),
         format!("/v1/rohdateien/{rohdatei}/inhalt"),
         "/v1/bewertungen?gegenstand_art=cve&gegenstand=CVE-2026-0001".to_owned(),
@@ -621,6 +625,7 @@ async fn cve_sammelabfrage() {
         buch,
         uhr,
         max_warten: Duration::from_secs(2),
+        durchsuchbar: Default::default(),
     }));
 
     // 1. Drei IDs (eine unbekannt, eine klein geschrieben): Reihenfolge der
@@ -730,6 +735,8 @@ async fn cve_sammelabfrage() {
 async fn alle_seiten(app: &Router, basis: &str) -> Vec<String> {
     let mut schluessel = Vec::new();
     let mut pfad = basis.to_owned();
+    // Ein mitgegebener Start-Cursor gilt nur für die erste Seite.
+    let basis = basis.split("&cursor=").next().unwrap_or(basis);
     for _ in 0..20 {
         let (s, a) = aufruf(app, Method::GET, &pfad, Some(LESEN), None).await;
         assert_eq!(s, StatusCode::OK, "{pfad}: {a}");
@@ -825,6 +832,7 @@ async fn blaettern_mit_cursor_und_praefix() {
         buch,
         uhr,
         max_warten: Duration::from_secs(2),
+        durchsuchbar: Default::default(),
     }));
 
     // 1. /aenderungen: Seiten zu zwei, nur CVEs, jede genau einmal, sortiert.
@@ -885,6 +893,294 @@ async fn blaettern_mit_cursor_und_praefix() {
         assert_eq!(s, StatusCode::BAD_REQUEST, "{p}: {a}");
         assert!(a["fehler"].is_string(), "{p}: {a}");
     }
+
+    speicher.pool().close().await;
+    sqlx::raw_sql(AssertSqlSafe(format!(
+        "DROP DATABASE IF EXISTS {name} WITH (FORCE)"
+    )))
+    .execute(&mut admin)
+    .await
+    .unwrap();
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+const KONFIG_SUCHE: &str = r#"
+[allgemein]
+max_abrufe = 4
+max_schreiben = 1
+
+[anbieter.test]
+anfragen = 100
+fenster_s = 1
+
+[quelle.sigmahq]
+anbieter = "test"
+stufe = "B"
+takt_s = 3600
+suche = true
+
+[quelle.cve_org]
+anbieter = "test"
+stufe = "B"
+takt_s = 3600
+"#;
+
+/// Inhaltssuche `/v1/quellen/{quelle}/suche`: nur aktueller Stand, Teiltext
+/// ohne Groß-/Kleinschreibung, Platzhalter und SQL-Zeichen wörtlich, Feld
+/// `text` vor dem ganzen Inhalt, Blättern, Freischaltung und Grenzen.
+#[tokio::test]
+#[ignore = "braucht DATABASE_URL (PostgreSQL 16 + TimescaleDB)"]
+async fn inhaltssuche() {
+    let url = std::env::var("DATABASE_URL").expect("DATABASE_URL");
+    let basis = PgConnectOptions::from_str(&url).unwrap();
+    let name = format!("qw_kern_suche_{}", std::process::id());
+    let mut admin = basis.connect().await.unwrap();
+    sqlx::raw_sql(AssertSqlSafe(format!("CREATE DATABASE {name}")))
+        .execute(&mut admin)
+        .await
+        .unwrap();
+    let pool = PgPoolOptions::new()
+        .max_connections(4)
+        .connect_with(basis.clone().database(&name))
+        .await
+        .unwrap();
+    let speicher = Speicher::aus_pool(pool);
+    speicher.migrieren().await.unwrap();
+    let konfig = Konfig::aus_text(KONFIG_SUCHE).unwrap();
+    quellen_anlegen(&speicher, &konfig).await.unwrap();
+    let dir = std::env::temp_dir().join(format!("quellwerk_kern_suche_{}", std::process::id()));
+    let rohablage = Arc::new(Rohablage::neu(&dir).unwrap());
+    let uhr: Arc<dyn Uhr> = Arc::new(Systemuhr);
+    let buch: Arc<dyn IntakeBuch> = Arc::new(DbBuch {
+        speicher: speicher.clone(),
+    });
+    let planer = Planer::neu(
+        Arc::new(konfig.limits()),
+        Arc::new(DbAblage {
+            speicher: speicher.clone(),
+            rohablage: Arc::clone(&rohablage),
+        }),
+        Arc::clone(&buch),
+        Arc::clone(&uhr),
+        konfig.planer_konfig(),
+    );
+    let satz = |q: &str, k: &str, inhalt: Value| speicher::NeuerRohsatz {
+        quelle_id: q.into(),
+        schluessel: k.into(),
+        quellzeit: None,
+        inhalt,
+        rohdatei_id: None,
+    };
+    // Erster Abruf; r3 ändert sich im zweiten Abruf (alter Text darf nicht
+    // mehr gefunden werden).
+    let t1 = time::OffsetDateTime::now_utc() - time::Duration::hours(2);
+    speicher
+        .rohsaetze_schreiben(
+            t1,
+            &[
+                satz(
+                    "sigmahq",
+                    "r1",
+                    json!({"titel": "a", "text": "Log4Shell CVE-2021-44228 detection"}),
+                ),
+                satz(
+                    "sigmahq",
+                    "r2",
+                    json!({"titel": "b", "text": "rule with 100% match_all"}),
+                ),
+                satz(
+                    "sigmahq",
+                    "r3",
+                    json!({"titel": "c", "text": "alte Fassung log4j"}),
+                ),
+                satz(
+                    "sigmahq",
+                    "r4",
+                    json!({"titel": "d", "text": r"C:\Temp\evil.exe log4j"}),
+                ),
+                satz("sigmahq", "r5", json!({"titel": "log4j nur im Titel"})),
+                satz(
+                    "sigmahq",
+                    "r6",
+                    json!({"titel": "log4j im Titel", "text": "ohne Treffer"}),
+                ),
+                satz("cve_org", "CVE-2021-44228", json!({"text": "log4j"})),
+            ],
+        )
+        .await
+        .unwrap();
+    let t2 = t1 + time::Duration::hours(1);
+    speicher
+        .rohsaetze_schreiben(
+            t2,
+            &[satz(
+                "sigmahq",
+                "r3",
+                json!({"titel": "c", "text": "neue Fassung"}),
+            )],
+        )
+        .await
+        .unwrap();
+    speicher
+        .schluessel_anlegen("report", &schluessel_hash(LESEN), &[Recht::Lesen], None)
+        .await
+        .unwrap()
+        .unwrap();
+    speicher
+        .schluessel_anlegen(
+            "nurbewerten",
+            &schluessel_hash(OHNE_LESEN),
+            &[Recht::Bewerten],
+            None,
+        )
+        .await
+        .unwrap()
+        .unwrap();
+    let app = router(Arc::new(ApiZustand {
+        speicher: speicher.clone(),
+        rohablage,
+        planer,
+        buch,
+        uhr,
+        max_warten: Duration::from_secs(2),
+        durchsuchbar: konfig.suche_quellen(),
+    }));
+    let treffer = |a: &Value| -> Vec<String> {
+        a["daten"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|d| d["schluessel"].as_str().unwrap().to_owned())
+            .collect()
+    };
+    let suche = |text: &str| format!("/v1/quellen/sigmahq/suche?text={text}");
+
+    // 1. Groß-/Kleinschreibung egal, nur aktuelle Fassung (r3 alt fehlt),
+    //    Feld text vor dem ganzen Inhalt (r6 nicht über den Titel), ohne
+    //    text der ganze Inhalt (r5), andere Quelle nicht (cve_org).
+    let (s, a) = aufruf(&app, Method::GET, &suche("LOG4J"), Some(LESEN), None).await;
+    assert_eq!(s, StatusCode::OK, "{a}");
+    assert_eq!(treffer(&a), ["r4", "r5"], "{a}");
+    for d in a["daten"].as_array().unwrap() {
+        assert_eq!(d["herkunft"]["quelle"], json!("sigmahq"), "{d}");
+        assert!(d["inhalt"].is_object(), "{d}");
+    }
+    let (_, a) = aufruf(
+        &app,
+        Method::GET,
+        &suche("cve-2021-44228"),
+        Some(LESEN),
+        None,
+    )
+    .await;
+    assert_eq!(treffer(&a), ["r1"], "{a}");
+    let (_, a) = aufruf(
+        &app,
+        Method::GET,
+        &suche("neue%20fassung"),
+        Some(LESEN),
+        None,
+    )
+    .await;
+    assert_eq!(treffer(&a), ["r3"], "{a}");
+    let (_, a) = aufruf(
+        &app,
+        Method::GET,
+        &suche("alte%20fassung"),
+        Some(LESEN),
+        None,
+    )
+    .await;
+    assert_eq!(treffer(&a), Vec::<String>::new(), "alte Fassung: {a}");
+
+    // 2. Platzhalter sind wörtlich: "%%%" und "___" finden nicht alles,
+    //    "100%" und "h_a" nur, wo sie stehen; Backslash wörtlich.
+    for (text, erwartet) in [
+        ("%25%25%25", &[][..]),
+        ("___", &[][..]),
+        ("100%25", &["r2"][..]),
+        ("match_all", &["r2"][..]),
+        ("1_0", &[][..]),
+        ("C:%5CTemp", &["r4"][..]),
+        // Doppelter Backslash wörtlich: unmaskiert träfe "\\T" das "\T" in r4.
+        ("%5C%5CT", &[][..]),
+        ("'%20OR%20'1'='1", &[][..]),
+        ("x');%20DROP%20TABLE%20rohsatz;--", &[][..]),
+    ] {
+        let (s, a) = aufruf(&app, Method::GET, &suche(text), Some(LESEN), None).await;
+        assert_eq!(s, StatusCode::OK, "{text}: {a}");
+        assert_eq!(treffer(&a), erwartet, "{text}: {a}");
+    }
+    assert!(zaehlen(&speicher, "SELECT count(*) FROM rohsatz").await >= 8);
+
+    // 3. Blättern: limit 1 über "log4j" liefert r4, dann r5, dann Ende.
+    let mut gesehen = Vec::new();
+    let mut pfad = format!("{}&limit=1", suche("log4j"));
+    loop {
+        let (s, a) = aufruf(&app, Method::GET, &pfad, Some(LESEN), None).await;
+        assert_eq!(s, StatusCode::OK, "{pfad}: {a}");
+        assert!(treffer(&a).len() <= 1, "{a}");
+        gesehen.extend(treffer(&a));
+        match a.get("naechster_cursor").and_then(Value::as_str) {
+            Some(c) => pfad = format!("{}&limit=1&cursor={c}", suche("log4j")),
+            None => break,
+        }
+        assert!(gesehen.len() < 10, "Blättern endet nicht");
+    }
+    assert_eq!(gesehen, ["r4", "r5"]);
+
+    // 4. Freischaltung und Fehler: Quelle ohne suche 400, unbekannt 404,
+    //    zu kurz/lang, Steuerzeichen, kaputter Cursor, zu großes limit,
+    //    fehlender text, unbekannter Parameter.
+    let (s, a) = aufruf(
+        &app,
+        Method::GET,
+        "/v1/quellen/cve_org/suche?text=log4j",
+        Some(LESEN),
+        None,
+    )
+    .await;
+    assert_eq!(s, StatusCode::BAD_REQUEST, "{a}");
+    let (s, _) = aufruf(
+        &app,
+        Method::GET,
+        "/v1/quellen/gibtsnicht/suche?text=log4j",
+        Some(LESEN),
+        None,
+    )
+    .await;
+    assert_eq!(s, StatusCode::NOT_FOUND);
+    let lang = "x".repeat(201);
+    for p in [
+        suche("ab"),
+        suche("%20%20ab%20%20"),
+        suche(&lang),
+        suche("log%004j"),
+        format!("{}&cursor=kaputt", suche("log4j")),
+        format!("{}&limit=501", suche("log4j")),
+        format!("{}&limit=0", suche("log4j")),
+        "/v1/quellen/sigmahq/suche".to_owned(),
+        format!("{}&praefix=r", suche("log4j")),
+    ] {
+        let (s, a) = aufruf(&app, Method::GET, &p, Some(LESEN), None).await;
+        assert_eq!(s, StatusCode::BAD_REQUEST, "{p}: {a}");
+    }
+    // 200 Zeichen gehen.
+    let (s, _) = aufruf(
+        &app,
+        Method::GET,
+        &suche(&"x".repeat(200)),
+        Some(LESEN),
+        None,
+    )
+    .await;
+    assert_eq!(s, StatusCode::OK);
+
+    // 5. Rechte: ohne Schlüssel 401, ohne Leserecht 403.
+    let (s, _) = aufruf(&app, Method::GET, &suche("log4j"), None, None).await;
+    assert_eq!(s, StatusCode::UNAUTHORIZED);
+    let (s, _) = aufruf(&app, Method::GET, &suche("log4j"), Some(OHNE_LESEN), None).await;
+    assert_eq!(s, StatusCode::FORBIDDEN);
 
     speicher.pool().close().await;
     sqlx::raw_sql(AssertSqlSafe(format!(

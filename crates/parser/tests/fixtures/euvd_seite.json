@@ -1,0 +1,140 @@
+{
+ "items": [
+  {
+   "id": "EUVD-2026-162215",
+   "enisaUuid": "69b831dd-3f95-32c9-92c6-fdb8b323d70c",
+   "description": "Insertion of Sensitive Information into Externally-Accessible File or Directory vulnerability in Pepro Dev. Group PeproDev Ultimate Invoice pepro-ultimate-invoice allows Retrieve Embedded Sensitive Data.This issue affects PeproDev Ultimate Invoice: from n/a before 3.2.56.",
+   "datePublished": "Dec 20, 2026, 8:01:02 AM",
+   "dateUpdated": "Dec 20, 2026, 8:01:02 AM",
+   "baseScore": 5.3,
+   "baseScoreVersion": "3.1",
+   "baseScoreVector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:L/I:N/A:N",
+   "references": "https://patchstack.com/database/wordpress/plugin/pepro-ultimate-invoice/vulnerability/wordpress-peprodev-ultimate-invoice-plugin-3-2-56-sensitive-data-exposure-vulnerability?_s_id=cve\n",
+   "aliases": "CVE-2026-152500\n",
+   "assigner": "Patchstack",
+   "epss": 0.0,
+   "enisaIdProduct": [
+    {
+     "id": "8f1f1078-98d1-3aad-bbec-343038892586",
+     "product": {
+      "name": "PeproDev Ultimate Invoice",
+      "vendor": {
+       "name": "Unknown"
+      }
+     },
+     "product_version": "0 <3.2.56"
+    }
+   ],
+   "enisaIdVendor": [
+    {
+     "id": "08709d6b-61d2-39de-96a0-822b6dc9afdf",
+     "vendor": {
+      "name": "Pepro Dev. Group"
+     }
+    }
+   ]
+  },
+  {
+   "id": "EUVD-2026-160055",
+   "enisaUuid": "cfdbf868-2e82-31ed-a085-3ad9ffd31f9f",
+   "description": "An unauthenticated remote code execution is possible in RackTables due to a combination of two weaknesses in the installer.  One contributing weakness is that the function init_config() stores user-provided MySQL/MariaDB connection parameters into the installation-specific configuration file (wwwroot/inc/secret.php), but does not escape the parameter values, which enables injection of PHP code int",
+   "datePublished": "Dec 17, 2026, 5:39:16 PM",
+   "dateUpdated": "Dec 17, 2026, 11:05:08 PM",
+   "baseScore": 9.9,
+   "baseScoreVersion": "3.1",
+   "baseScoreVector": "CVSS:3.1/AV:N/AC:L/PR:L/UI:N/S:C/C:H/I:H/A:H",
+   "references": "https://github.com/RackTables/racktables/commit/a3aa825f0689b1ac61b363024d46b217b132b83d\n",
+   "aliases": "CVE-2026-74910\nGHSA-x28p-fjhg-8xmh\n",
+   "assigner": "Tcpdump",
+   "epss": 1.69,
+   "enisaIdProduct": [
+    {
+     "id": "4771c390-dbb7-30f7-99a2-ded13d0e192b",
+     "product": {
+      "name": "RackTables",
+      "vendor": {
+       "name": "n/a"
+      }
+     },
+     "product_version": "0.14.12 ≤0.22.0"
+    }
+   ],
+   "enisaIdVendor": [
+    {
+     "id": "1944a542-94e6-3c33-953d-46c98ad4aae1",
+     "vendor": {
+      "name": "RackTables development team"
+     }
+    }
+   ]
+  },
+  {
+   "id": "EUVD-2026-159822",
+   "enisaUuid": "de259a1b-9837-36fe-8d3a-7a1e12bb7593",
+   "description": "Incorrect Authorization vulnerability in Apache IoTDB MCP Server.\n\n\n\nThis issue affects Apache IoTDB MCP Server: from 0.3.0 before 0.4.0.\n\n\n\nUsers are recommended to upgrade to version 0.4.0, which fixes the issue.",
+   "datePublished": "Dec 17, 2026, 1:11:05 PM",
+   "dateUpdated": "Dec 17, 2026, 11:05:06 PM",
+   "baseScore": 0.0,
+   "references": "https://lists.apache.org/thread/snbp40mfjm9joccdw095bhxm8880x66l\n",
+   "aliases": "CVE-2026-154815\nGHSA-p2hj-w28g-m55c\n",
+   "assigner": "apache",
+   "epss": 0.35,
+   "enisaIdProduct": [
+    {
+     "id": "686e9d7c-7e6f-33b3-b3cc-b1a7aa3e2e61",
+     "product": {
+      "name": "Apache IoTDB MCP Server",
+      "vendor": {
+       "name": "Apache Software Foundation"
+      }
+     },
+     "product_version": "0.3.0 <0.4.0"
+    }
+   ],
+   "enisaIdVendor": [
+    {
+     "id": "09a9f658-273e-3355-accc-95ad32b6c78f",
+     "vendor": {
+      "name": "Apache Software Foundation"
+     }
+    }
+   ]
+  },
+  {
+   "id": "EUVD-2026-161176",
+   "enisaUuid": "a1a28a38-687d-3099-b84e-db22733139c1",
+   "description": "A command injection vulnerability in the Audio, Web and Video Conferencing (AWV) component of Mitel MiCollab through 10.3 (192.0.2.20) could allow an authenticated attacker to execute arbitrary commands within the context of the system due to insufficient parameter sanitization. A successful exploit could allow the attacker to achieve remote code execution, with impacts to the confidentiality, inte",
+   "datePublished": "Dec 18, 2026, 3:21:51 PM",
+   "dateUpdated": "Dec 19, 2026, 4:55:32 AM",
+   "baseScore": 8.8,
+   "baseScoreVersion": "3.1",
+   "baseScoreVector": "CVSS:3.1/AV:N/AC:L/PR:L/UI:N/S:U/C:H/I:H/A:H",
+   "references": "https://www.mitel.com/support/security-advisories/mitel-product-security-advisory-misa-2026-0015\n",
+   "aliases": "GHSA-9gh8-wq94-7xww\nCVE-2026-155112\n",
+   "assigner": "mitre",
+   "epss": 3.22,
+   "exploitedSince": "Dec 2, 2026, 12:00:00 AM",
+   "enisaIdProduct": [
+    {
+     "id": "e453d4bc-81fb-3a47-bc22-a2837fef966c",
+     "product": {
+      "name": "micollab",
+      "vendor": {
+       "name": "Mitel"
+      }
+     },
+     "product_version": "0 <10.3 HF1 (192.0.2.20)"
+    }
+   ],
+   "enisaIdVendor": [
+    {
+     "id": "43633bd4-2a2c-3f2a-8382-802bd8c9e221",
+     "vendor": {
+      "name": "Mitel"
+     }
+    }
+   ]
+  }
+ ],
+ "total": 448728
+}

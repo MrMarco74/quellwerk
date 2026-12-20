@@ -28,7 +28,7 @@ use time::OffsetDateTime;
 use tokio::sync::{Semaphore, watch};
 use tokio::time::Instant;
 
-use crate::{AblageFehler, Abrufer, Auftrag, Planer, Zukunft};
+use crate::{AblageFehler, AbrufFehler, Abrufer, Auftrag, Planer, Zukunft};
 
 /// Versuche, den Endstatus eines Intakes zu schreiben.
 const ENDSTATUS_VERSUCHE: u32 = 5;
@@ -141,6 +141,8 @@ pub enum Antwort {
     FrischGenug {
         abgerufen_am: OffsetDateTime,
         alter: time::Duration,
+        /// Normalisierter Parametersatz (siehe [`crate::Abrufer::parametersatz_pruefen`]).
+        parametersatz: Value,
     },
     /// Neuer oder angehängter Intake.
     Intake {
@@ -220,6 +222,16 @@ pub enum IntakeFehler {
     UnbekannteQuelle(String),
     #[error("unbekannter Intake {0}")]
     UnbekannterIntake(IntakeId),
+    /// Parametersatz von der Quelle abgelehnt (z. B. URL nicht erlaubt).
+    #[error("ungültiger Parametersatz: {0}")]
+    Parametersatz(String),
+    /// Das Werkzeug hat schon zu viele offene Intakes für die Quelle.
+    #[error("zu viele offene Intakes für die Quelle (höchstens {0} je Werkzeug)")]
+    ZuVieleOffen(usize),
+    /// Kontingent der Quelle erschöpft (Anbieterlimit oder eigenes); eine
+    /// neue Anforderung würde zu lange warten.
+    #[error("Kontingent der Quelle erschöpft: {0}")]
+    Kontingent(String),
     #[error("Intake-Ablage: {0}")]
     Buch(AblageFehler),
 }
@@ -227,6 +239,8 @@ pub enum IntakeFehler {
 /// Ein offener (wartender oder laufender) Intake.
 pub(crate) struct Offen {
     parametersatz: Value,
+    /// Werkzeug, das den Intake angelegt hat (`None` beim Planer).
+    urheber: Option<String>,
     stand: watch::Sender<IntakeStand>,
 }
 
@@ -258,6 +272,32 @@ impl Planer {
         sperren(&self.intakes.abrufer).get(quelle).cloned()
     }
 
+    /// Braucht ein Intake auf `quelle` das Recht `intake_web`?
+    /// ([`Abrufer::braucht_web_recht`]; unbekannte Quellen: nein.)
+    pub fn braucht_web_recht(&self, quelle: &str) -> bool {
+        self.abrufer_zu(quelle)
+            .is_some_and(|a| a.braucht_web_recht())
+    }
+
+    /// Parametersatz einer abgelehnten Anforderung, wie er ins Protokoll darf
+    /// ([`Abrufer::parametersatz_fuer_protokoll`]).
+    pub fn parametersatz_abgelehnt(&self, quelle: &str, parametersatz: &Value) -> Value {
+        match self.abrufer_zu(quelle) {
+            Some(a) => a.parametersatz_fuer_protokoll(parametersatz, true),
+            None => parametersatz.clone(),
+        }
+    }
+
+    /// Parametersatz eines Intakes für die Anzeige an beliebige Leser
+    /// (`GET /v1/intake/{id}`): wie im Protokoll, also ohne das, was die
+    /// Quelle dort weglässt (z. B. die Abfrage einer URL mit Zugangsdaten).
+    pub fn parametersatz_anzeige(&self, quelle: &str, parametersatz: &Value) -> Value {
+        match self.abrufer_zu(quelle) {
+            Some(a) => a.parametersatz_fuer_protokoll(parametersatz, false),
+            None => parametersatz.clone(),
+        }
+    }
+
     fn warteschlange(&self, quelle: &str) -> Arc<Semaphore> {
         Arc::clone(
             sperren(&self.intakes.warteschlangen)
@@ -283,7 +323,7 @@ impl Planer {
         let protokoll = |intake_id, ergebnis, grund: Option<&IntakeFehler>| Anfrageprotokoll {
             werkzeug: anforderung.werkzeug.clone(),
             quelle: quelle.to_owned(),
-            parametersatz: anforderung.parametersatz.clone(),
+            parametersatz: self.parametersatz_abgelehnt(quelle, &anforderung.parametersatz),
             hoechstalter: anforderung.hoechstalter,
             angefragt_am: jetzt,
             intake_id,
@@ -304,10 +344,39 @@ impl Planer {
             return Err(fehler);
         };
 
-        if let Some(hoechstalter) = anforderung.hoechstalter {
+        // Normalisierter Parametersatz: Schlüssel für Höchstalter,
+        // Zusammenlegung und Protokoll.
+        let parametersatz = match abrufer.parametersatz_pruefen(&anforderung.parametersatz) {
+            Ok(p) => p,
+            Err(e) => {
+                let fehler = IntakeFehler::Parametersatz(match e {
+                    AbrufFehler::Parametersatz(t) => t,
+                    andere => andere.to_string(),
+                });
+                tracing::warn!(werkzeug = %anforderung.werkzeug, quelle, fehler = %fehler, "Anforderung abgelehnt");
+                if let Err(e) = self
+                    .buch
+                    .anfrage(&protokoll(None, AnfrageErgebnis::Abgelehnt, Some(&fehler)))
+                    .await
+                {
+                    tracing::warn!(werkzeug = %anforderung.werkzeug, quelle, fehler = %e, "abgelehnte Anforderung nicht protokolliert");
+                }
+                return Err(fehler);
+            }
+        };
+        let fuer_protokoll = abrufer.parametersatz_fuer_protokoll(&parametersatz, false);
+        let protokoll = |intake_id, ergebnis, grund: Option<&IntakeFehler>| Anfrageprotokoll {
+            parametersatz: fuer_protokoll.clone(),
+            ..protokoll(intake_id, ergebnis, grund)
+        };
+
+        if let Some(hoechstalter) = anforderung
+            .hoechstalter
+            .or_else(|| abrufer.standard_hoechstalter())
+        {
             let letzter = self
                 .buch
-                .letzter_erfolg(quelle, &anforderung.parametersatz)
+                .letzter_erfolg(quelle, &parametersatz)
                 .await
                 .map_err(IntakeFehler::Buch)?;
             if let Some(abgerufen_am) = letzter
@@ -321,13 +390,34 @@ impl Planer {
                 return Ok(Antwort::FrischGenug {
                     abgerufen_am,
                     alter: jetzt - abgerufen_am,
+                    parametersatz,
                 });
             }
         }
 
-        let (stand, angehaengt) = self
-            .zusammenlegen(&abrufer, &anforderung.parametersatz, Ausloeser::Anforderung)
-            .await?;
+        let (stand, angehaengt) = match self
+            .zusammenlegen(
+                &abrufer,
+                &parametersatz,
+                Ausloeser::Anforderung,
+                Some(&anforderung.werkzeug),
+            )
+            .await
+        {
+            Ok(x) => x,
+            Err(fehler @ (IntakeFehler::ZuVieleOffen(_) | IntakeFehler::Kontingent(_))) => {
+                tracing::warn!(werkzeug = %anforderung.werkzeug, quelle, fehler = %fehler, "Anforderung abgelehnt");
+                if let Err(e) = self
+                    .buch
+                    .anfrage(&protokoll(None, AnfrageErgebnis::Abgelehnt, Some(&fehler)))
+                    .await
+                {
+                    tracing::warn!(werkzeug = %anforderung.werkzeug, quelle, fehler = %e, "abgelehnte Anforderung nicht protokolliert");
+                }
+                return Err(fehler);
+            }
+            Err(e) => return Err(e),
+        };
         let ergebnis = if angehaengt {
             AnfrageErgebnis::Angehaengt
         } else {
@@ -384,6 +474,7 @@ impl Planer {
         abrufer: &Arc<dyn Abrufer>,
         parametersatz: &Value,
         ausloeser: Ausloeser,
+        urheber: Option<&str>,
     ) -> Result<(IntakeStand, bool), IntakeFehler> {
         let quelle = abrufer.quelle_id();
         let mut offen = self.intakes.offen.lock().await;
@@ -395,6 +486,23 @@ impl Planer {
         {
             return Ok((o.stand.borrow().clone(), true));
         }
+        // Obergrenze neuer offener Intakes je Werkzeug (Anhängen zählt nicht).
+        if let (Some(werkzeug), Some(max)) = (urheber, abrufer.max_offen_je_werkzeug()) {
+            let eigene = offen.get(quelle).map_or(0, |liste| {
+                liste
+                    .iter()
+                    .filter(|o| o.urheber.as_deref() == Some(werkzeug))
+                    .count()
+            });
+            if eigene >= max {
+                return Err(IntakeFehler::ZuVieleOffen(max));
+            }
+        }
+        if ausloeser == Ausloeser::Anforderung {
+            abrufer
+                .kontingent_pruefen()
+                .map_err(IntakeFehler::Kontingent)?;
+        }
 
         // Vorgänger in der Warteschlange der Quelle: die noch wartenden offenen
         // Intakes. Ein laufender hat seine Marke schon gestempelt; die steckt
@@ -405,6 +513,18 @@ impl Planer {
                 .filter(|o| o.stand.borrow().status == IntakeStatus::Wartet)
                 .count()
         });
+        let slot = self.limits.fruehestens(abrufer.anbieter(), vorgaenger);
+        if ausloeser == Ausloeser::Anforderung
+            && let Some(max) = abrufer.max_wartezeit()
+        {
+            let warten = slot.saturating_duration_since(Instant::now());
+            if warten > max {
+                return Err(IntakeFehler::Kontingent(format!(
+                    "nächster freier Abruf in etwa {} min",
+                    warten.as_secs().div_ceil(60)
+                )));
+            }
+        }
         let jetzt = self.uhr.jetzt();
         let mut stand = IntakeStand {
             id: 0,
@@ -412,7 +532,7 @@ impl Planer {
             parametersatz: parametersatz.clone(),
             ausloeser,
             status: IntakeStatus::Wartet,
-            fruehestens: self.wandzeit(self.limits.fruehestens(abrufer.anbieter(), vorgaenger)),
+            fruehestens: self.wandzeit(slot),
             angelegt_am: jetzt,
             gestartet_am: None,
             beendet_am: None,
@@ -427,6 +547,7 @@ impl Planer {
         let (tx, rx) = watch::channel(stand.clone());
         let eintrag = Arc::new(Offen {
             parametersatz: parametersatz.clone(),
+            urheber: urheber.map(str::to_owned),
             stand: tx,
         });
         offen
@@ -524,9 +645,14 @@ impl Planer {
             }
             Err(e) => {
                 tracing::warn!(quelle, intake = ende.id, fehler = %e, "Abruf fehlgeschlagen");
-                let jetzt = self.uhr.jetzt();
-                if let Err(e2) = self.ablage.fehler(&quelle, jetzt, e.to_string()).await {
-                    tracing::warn!(quelle, fehler = %e2, "Frische nicht geschrieben");
+                // Quellen auf Anforderung: ein Fehlschlag betrifft nur die eine
+                // angefragte Adresse und steht im Intake; er färbt die Quelle
+                // nicht rot (sonst könnte jeder Aufrufer sie rot färben).
+                if !abrufer.nur_auf_anforderung() {
+                    let jetzt = self.uhr.jetzt();
+                    if let Err(e2) = self.ablage.fehler(&quelle, jetzt, e.to_string()).await {
+                        tracing::warn!(quelle, fehler = %e2, "Frische nicht geschrieben");
+                    }
                 }
                 ende.status = IntakeStatus::Fehlgeschlagen;
                 ende.fehler = Some(e.to_string());
@@ -564,7 +690,7 @@ impl Planer {
         parametersatz: &Value,
     ) -> Result<IntakeStand, IntakeFehler> {
         let (stand, angehaengt) = self
-            .zusammenlegen(abrufer, parametersatz, Ausloeser::Planer)
+            .zusammenlegen(abrufer, parametersatz, Ausloeser::Planer, None)
             .await?;
         if angehaengt {
             tracing::info!(

@@ -1,0 +1,228 @@
+{
+  "document": {
+    "acknowledgments": [
+      {
+        "names": [
+          "Erika Beispiel"
+        ],
+        "summary": "reported CVE-2026-90001 to CISA"
+      },
+      {
+        "organization": "Beispielwerk AG",
+        "summary": "reported CVE-2026-90002"
+      }
+    ],
+    "category": "csaf_security_advisory",
+    "csaf_version": "2.0",
+    "distribution": {
+      "text": "Disclosure is not limited",
+      "tlp": {
+        "label": "WHITE"
+      }
+    },
+    "lang": "en-US",
+    "notes": [
+      {
+        "category": "other",
+        "title": "Countries/areas deployed",
+        "text": "Worldwide"
+      },
+      {
+        "category": "other",
+        "title": "Company headquarters location",
+        "text": "Germany"
+      },
+      {
+        "category": "other",
+        "title": "Critical infrastructure sectors",
+        "text": "Communications, Energy, Water and Wastewater Systems"
+      },
+      {
+        "category": "summary",
+        "title": "Advisory Summary",
+        "text": "Successful exploitation of these vulnerabilities could allow an attacker to control relays."
+      },
+      {
+        "category": "legal_disclaimer",
+        "title": "Legal Notice and Terms of Use",
+        "text": "Rechtshinweis (nicht im Satz)."
+      },
+      {
+        "category": "general",
+        "title": "Recommended Practices",
+        "text": "Defensive Maßnahmen (Empfehlungstext, nicht im Satz)."
+      }
+    ],
+    "publisher": {
+      "category": "coordinator",
+      "name": "CISA",
+      "namespace": "https://www.cisa.gov/"
+    },
+    "references": [
+      {
+        "category": "self",
+        "summary": "CSAF",
+        "url": "https://raw.githubusercontent.com/cisagov/CSAF/develop/csaf_files/OT/white/2026/icsa-26-351-09.json"
+      },
+      {
+        "category": "self",
+        "summary": "Advisory",
+        "url": "https://www.cisa.gov/news-events/ics-advisories/icsa-26-351-09"
+      },
+      {
+        "category": "external",
+        "summary": "Alt",
+        "url": "https://www.cisa.gov/uscert/ics/alerts/ICS-ALERT-10-301-01"
+      }
+    ],
+    "title": "Beispielwerk Steuerung X1",
+    "tracking": {
+      "current_release_date": "2026-12-18T00:00:00.000000Z",
+      "id": "ICSA-26-351-09",
+      "initial_release_date": "2026-12-17T06:00:00.000000Z",
+      "revision_history": [
+        {
+          "date": "2026-12-17T06:00:00.000000Z",
+          "number": "1",
+          "summary": "Initial Publication"
+        },
+        {
+          "date": "2026-12-18T00:00:00.000000Z",
+          "number": "2",
+          "summary": "Update"
+        }
+      ],
+      "status": "final",
+      "version": "2"
+    }
+  },
+  "product_tree": {
+    "branches": [
+      {
+        "category": "vendor",
+        "name": "Beispielwerk AG",
+        "branches": [
+          {
+            "category": "product_name",
+            "name": "Steuerung X1",
+            "branches": [
+              {
+                "category": "product_version_range",
+                "name": "<3.2.0",
+                "product": {
+                  "name": "Beispielwerk AG Steuerung X1 <3.2.0",
+                  "product_id": "CSAFPID-0001"
+                }
+              }
+            ]
+          },
+          {
+            "category": "product_name",
+            "name": "Steuerung X2",
+            "branches": [
+              {
+                "category": "product_version",
+                "name": "1.0",
+                "product": {
+                  "name": "Beispielwerk AG Steuerung X2 1.0",
+                  "product_id": "CSAFPID-0002"
+                }
+              },
+              {
+                "category": "product_version",
+                "name": "1.1",
+                "product": {
+                  "name": "Beispielwerk AG Steuerung X2 1.1",
+                  "product_id": "CSAFPID-0003"
+                }
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "vulnerabilities": [
+    {
+      "acknowledgments": [
+        {
+          "names": [
+            "Erika Beispiel"
+          ]
+        }
+      ],
+      "cve": "CVE-2026-90001",
+      "cwe": {
+        "id": "CWE-306",
+        "name": "Missing Authentication for Critical Function"
+      },
+      "notes": [
+        {
+          "category": "summary",
+          "title": "Vulnerability Summary",
+          "text": "Fehlende Authentifizierung."
+        }
+      ],
+      "product_status": {
+        "known_affected": [
+          "CSAFPID-0001"
+        ]
+      },
+      "remediations": [
+        {
+          "category": "vendor_fix",
+          "details": "Update auf 3.2.0.",
+          "product_ids": [
+            "CSAFPID-0001"
+          ]
+        }
+      ],
+      "scores": [
+        {
+          "cvss_v3": {
+            "baseScore": 10.0,
+            "baseSeverity": "CRITICAL",
+            "vectorString": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:C/C:H/I:H/A:H",
+            "version": "3.1"
+          },
+          "cvss_v4": {
+            "baseScore": 9.3,
+            "baseSeverity": "CRITICAL",
+            "vectorString": "CVSS:4.0/AV:N/AC:L/AT:N/PR:N/UI:N/VC:H/VI:H/VA:H/SC:N/SI:H/SA:H",
+            "version": "4.0"
+          },
+          "products": [
+            "CSAFPID-0001"
+          ]
+        }
+      ],
+      "title": "Missing Authentication"
+    },
+    {
+      "cve": "cve-2026-90002",
+      "cwe": {
+        "id": "CWE-79",
+        "name": "Cross-site Scripting"
+      },
+      "product_status": {
+        "known_affected": [
+          "CSAFPID-0002",
+          "CSAFPID-0003"
+        ]
+      },
+      "scores": [
+        {
+          "cvss_v3": {
+            "baseScore": 6.1,
+            "baseSeverity": "MEDIUM",
+            "vectorString": "CVSS:3.1/AV:N/AC:L/PR:N/UI:R/S:C/C:L/I:L/A:N",
+            "version": "3.1"
+          },
+          "products": [
+            "CSAFPID-0002"
+          ]
+        }
+      ]
+    }
+  ]
+}

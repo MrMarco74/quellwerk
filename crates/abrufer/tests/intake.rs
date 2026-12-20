@@ -8,9 +8,9 @@ use std::time::Duration;
 
 use abrufer::fake::{FakeAbrufer, Protokoll, RamBuch};
 use abrufer::{
-    Ablage, AblageFehler, Abrufer, AnbieterKonfig, Anforderung, AnfrageErgebnis, Antwort,
-    Ausloeser, IntakeFehler, IntakeStand, IntakeStatus, Lieferung, Limits, Planeintrag, Planer,
-    PlanerKonfig, Simuhr, Zukunft,
+    Ablage, AblageFehler, AbrufFehler, Abrufer, AnbieterKonfig, Anforderung, AnfrageErgebnis,
+    Antwort, Auftrag, Ausloeser, Datensatz, IntakeFehler, IntakeStand, IntakeStatus, Lieferung,
+    Limits, Planeintrag, Planer, PlanerKonfig, Seite, Seitenanfrage, Simuhr, Wiederholung, Zukunft,
 };
 use serde_json::{Value, json};
 use time::OffsetDateTime;
@@ -374,6 +374,7 @@ async fn hoechstalter_verhindert_abruf() {
         Antwort::FrischGenug {
             abgerufen_am: basis(),
             alter: time::Duration::seconds(3601),
+            parametersatz: json!({}),
         }
     );
     tokio::time::sleep(Duration::from_secs(10)).await;
@@ -409,6 +410,7 @@ async fn anforderung_haengt_an_geplanten_lauf() {
         vec![Planeintrag {
             abrufer: Arc::clone(&a.fake) as Arc<dyn Abrufer>,
             takt: Duration::from_secs(3600),
+            uhrzeiten: Vec::new(),
             parametersatz: json!({}),
         }],
         stopp,
@@ -452,6 +454,7 @@ async fn geplanter_lauf_haengt_an_anforderung() {
         vec![Planeintrag {
             abrufer: Arc::clone(&a.fake) as Arc<dyn Abrufer>,
             takt: Duration::from_secs(3600),
+            uhrzeiten: Vec::new(),
             parametersatz: json!({}),
         }],
         stopp,
@@ -577,4 +580,313 @@ async fn unbekannte_quelle_und_unbekannter_intake() {
         a.planer.stand(42).await,
         Err(IntakeFehler::UnbekannterIntake(42))
     ));
+}
+
+/// Quelle nur auf Anforderung, die den Parametersatz prüft und normalisiert
+/// (wie `advisory_seite`): `{"url": "…"}`, klein geschrieben.
+struct Normalisierend(Arc<FakeAbrufer>);
+
+impl Abrufer for Normalisierend {
+    fn quelle_id(&self) -> &str {
+        "norm"
+    }
+    fn anbieter(&self) -> &str {
+        self.0.anbieter()
+    }
+    fn seiten<'a>(
+        &'a self,
+        auftrag: &'a Auftrag,
+    ) -> Zukunft<'a, Result<Vec<Seitenanfrage>, AbrufFehler>> {
+        self.0.seiten(auftrag)
+    }
+    fn seite_holen<'a>(&'a self, a: &'a Seitenanfrage) -> Zukunft<'a, Result<Seite, AbrufFehler>> {
+        self.0.seite_holen(a)
+    }
+    fn zerlegen(&self, l: &Lieferung) -> Result<Vec<Datensatz>, AbrufFehler> {
+        self.0.zerlegen(l)
+    }
+    fn wiederholung(&self) -> Wiederholung {
+        Wiederholung::KEINE
+    }
+    fn nur_auf_anforderung(&self) -> bool {
+        true
+    }
+    fn standard_hoechstalter(&self) -> Option<time::Duration> {
+        Some(time::Duration::hours(24))
+    }
+    fn parametersatz_pruefen(&self, p: &Value) -> Result<Value, AbrufFehler> {
+        match p.get("url").and_then(Value::as_str) {
+            Some(u) if p.as_object().is_some_and(|o| o.len() == 1) && !u.contains("intern") => {
+                Ok(json!({"url": u.to_lowercase()}))
+            }
+            _ => Err(AbrufFehler::Parametersatz("url ungültig".into())),
+        }
+    }
+    fn max_offen_je_werkzeug(&self) -> Option<usize> {
+        Some(2)
+    }
+    fn parametersatz_fuer_protokoll(&self, p: &Value, abgelehnt: bool) -> Value {
+        if abgelehnt {
+            return json!({"url": "(gekürzt)"});
+        }
+        let u = p["url"].as_str().unwrap_or("");
+        json!({"url": u.split('?').next().unwrap_or("")})
+    }
+}
+
+/// Wie [`Normalisierend`], aber mit knappem Kontingent: höchstens 60 s
+/// Wartezeit auf das Anbieterlimit, dazu ein eigenes, abschaltbares
+/// Kontingent.
+struct Knapp(Normalisierend, std::sync::atomic::AtomicBool);
+
+impl Abrufer for Knapp {
+    fn quelle_id(&self) -> &str {
+        self.0.quelle_id()
+    }
+    fn anbieter(&self) -> &str {
+        self.0.anbieter()
+    }
+    fn seiten<'a>(
+        &'a self,
+        auftrag: &'a Auftrag,
+    ) -> Zukunft<'a, Result<Vec<Seitenanfrage>, AbrufFehler>> {
+        self.0.seiten(auftrag)
+    }
+    fn seite_holen<'a>(&'a self, a: &'a Seitenanfrage) -> Zukunft<'a, Result<Seite, AbrufFehler>> {
+        self.0.seite_holen(a)
+    }
+    fn zerlegen(&self, l: &Lieferung) -> Result<Vec<Datensatz>, AbrufFehler> {
+        self.0.zerlegen(l)
+    }
+    fn nur_auf_anforderung(&self) -> bool {
+        true
+    }
+    fn parametersatz_pruefen(&self, p: &Value) -> Result<Value, AbrufFehler> {
+        self.0.parametersatz_pruefen(p)
+    }
+    fn max_wartezeit(&self) -> Option<Duration> {
+        Some(Duration::from_secs(60))
+    }
+    fn kontingent_pruefen(&self) -> Result<(), String> {
+        if self.1.load(Ordering::SeqCst) {
+            Err("Tagesgrenze erreicht".into())
+        } else {
+            Ok(())
+        }
+    }
+}
+
+/// Anzeige eines Intakes: Parametersatz wie im Protokoll (ohne Abfrage).
+#[tokio::test(start_paused = true)]
+async fn parametersatz_anzeige_wie_protokoll() {
+    let a = aufbau(100, 1, 1);
+    a.planer
+        .anmelden(Arc::new(Normalisierend(Arc::clone(&a.fake))) as Arc<dyn Abrufer>);
+    let p = json!({"url": "https://a.example/x?token=geheim"});
+    assert_eq!(
+        a.planer.parametersatz_anzeige("norm", &p),
+        json!({"url": "https://a.example/x"})
+    );
+    // Unbekannte Quelle: unverändert.
+    assert_eq!(a.planer.parametersatz_anzeige("fremd", &p), p);
+}
+
+/// Erschöpftes Kontingent: die Anforderung wird sofort abgelehnt
+/// (protokolliert), statt bis zum nächsten freien Platz zu warten.
+#[tokio::test(start_paused = true)]
+async fn erschoepftes_kontingent_sofort_abgelehnt() {
+    // Eine Anfrage je Tag beim Anbieter.
+    let a = aufbau(1, 86_400, 1);
+    let knapp = Arc::new(Knapp(
+        Normalisierend(Arc::clone(&a.fake)),
+        std::sync::atomic::AtomicBool::new(false),
+    ));
+    a.planer.anmelden(Arc::clone(&knapp) as Arc<dyn Abrufer>);
+    let s = anfordern_und_warten(&a.planer, &norm("https://a.example/", "w")).await;
+    assert_eq!(s.status, IntakeStatus::Fertig);
+    // Marke verbraucht: der nächste Platz läge einen Tag später.
+    match a.planer.anfordern(&norm("https://b.example/", "w")).await {
+        Err(IntakeFehler::Kontingent(t)) => assert!(t.contains("min"), "{t}"),
+        x => panic!("Kontingent erwartet, bekam {x:?}"),
+    }
+    let letzte = a.buch.anfragen().pop().unwrap();
+    assert_eq!(letzte.ergebnis, AnfrageErgebnis::Abgelehnt);
+    // Nach dem Fenster ist das Anbieterlimit wieder frei, aber das eigene
+    // Kontingent der Quelle erschöpft.
+    tokio::time::advance(Duration::from_secs(86_400)).await;
+    knapp.1.store(true, Ordering::SeqCst);
+    assert!(matches!(
+        a.planer.anfordern(&norm("https://b.example/", "w")).await,
+        Err(IntakeFehler::Kontingent(_))
+    ));
+    knapp.1.store(false, Ordering::SeqCst);
+    intake(
+        a.planer
+            .anfordern(&norm("https://b.example/", "w"))
+            .await
+            .unwrap(),
+    );
+}
+
+/// Parametersatz-Prüfung vor dem Intake: Ablehnung ohne Intake (protokolliert),
+/// Zusammenlegung und Höchstalter über den normalisierten Satz, Standard-
+/// Höchstalter der Quelle ohne eigenes der Anforderung.
+#[tokio::test(start_paused = true)]
+async fn parametersatz_pruefen_normalisiert_und_lehnt_ab() {
+    let a = aufbau(100, 1, 1);
+    a.planer
+        .anmelden(Arc::new(Normalisierend(Arc::clone(&a.fake))) as Arc<dyn Abrufer>);
+    let mut f = anforderung(json!({"url": "https://intern/"}), None);
+    f.quelle = "norm".into();
+    assert!(matches!(
+        a.planer.anfordern(&f).await,
+        Err(IntakeFehler::Parametersatz(_))
+    ));
+    let zeilen = a.buch.anfragen();
+    assert_eq!(zeilen.len(), 1);
+    assert_eq!(zeilen[0].ergebnis, AnfrageErgebnis::Abgelehnt);
+    assert!(a.buch.intakes().is_empty());
+    assert!(a.protokoll.anfragen().is_empty());
+
+    // Zwei Schreibweisen derselben URL: ein Abruf, normalisierter Satz.
+    let mut x = anforderung(json!({"url": "HTTPS://A.example/"}), None);
+    x.quelle = "norm".into();
+    let mut y = x.clone();
+    y.parametersatz = json!({"url": "https://a.example/"});
+    let (s1, _) = intake(a.planer.anfordern(&x).await.unwrap());
+    let (s2, angehaengt) = intake(a.planer.anfordern(&y).await.unwrap());
+    assert_eq!(s1.id, s2.id);
+    assert!(angehaengt);
+    assert_eq!(s1.parametersatz, json!({"url": "https://a.example/"}));
+    let fertig = a
+        .planer
+        .warten(s1.id, Duration::from_secs(600))
+        .await
+        .unwrap();
+    assert_eq!(fertig.status, IntakeStatus::Fertig);
+    assert_eq!(a.protokoll.anfragen().len(), 1);
+
+    // Ohne eigenes Höchstalter gilt das der Quelle (24 h): kein neuer Abruf.
+    tokio::time::sleep(Duration::from_secs(3600)).await;
+    let antwort = a.planer.anfordern(&x).await.unwrap();
+    assert!(
+        matches!(&antwort, Antwort::FrischGenug { parametersatz, .. } if *parametersatz == json!({"url": "https://a.example/"})),
+        "{antwort:?}"
+    );
+    // Eigenes, kürzeres Höchstalter geht vor.
+    let mut z = x.clone();
+    z.hoechstalter = Some(time::Duration::minutes(10));
+    let neu = anfordern_und_warten(&a.planer, &z).await;
+    assert_eq!(neu.status, IntakeStatus::Fertig);
+    assert_eq!(a.protokoll.anfragen().len(), 2);
+}
+
+fn norm(url: &str, werkzeug: &str) -> Anforderung {
+    Anforderung {
+        werkzeug: werkzeug.into(),
+        quelle: "norm".into(),
+        parametersatz: json!({ "url": url }),
+        hoechstalter: None,
+    }
+}
+
+/// Quelle auf Anforderung: ein Fehlschlag steht nur im Intake, die
+/// Fehlerreihe der Quelle (Ampel) bleibt leer.
+#[tokio::test(start_paused = true)]
+async fn auf_anforderung_fehlschlag_ohne_fehlerreihe() {
+    let a = aufbau(100, 1, 1);
+    a.planer
+        .anmelden(Arc::new(Normalisierend(Arc::clone(&a.fake))) as Arc<dyn Abrufer>);
+    a.fake.fehlschlaege.store(1, Ordering::SeqCst);
+    let s = anfordern_und_warten(&a.planer, &norm("https://a.example/", "w")).await;
+    assert_eq!(s.status, IntakeStatus::Fehlgeschlagen);
+    assert!(s.fehler.is_some());
+    assert!(a.ablage.fehler.lock().unwrap().is_empty());
+}
+
+/// Höchstens `max_offen_je_werkzeug` offene Intakes je Werkzeug; Anhängen
+/// und andere Werkzeuge zählen nicht; nach dem Ende wieder frei.
+#[tokio::test(start_paused = true)]
+async fn obergrenze_offener_intakes_je_werkzeug() {
+    let a = aufbau(100, 1, 1);
+    a.planer
+        .anmelden(Arc::new(Normalisierend(Arc::clone(&a.fake))) as Arc<dyn Abrufer>);
+    let (s1, _) = intake(
+        a.planer
+            .anfordern(&norm("https://a.example/", "w"))
+            .await
+            .unwrap(),
+    );
+    intake(
+        a.planer
+            .anfordern(&norm("https://b.example/", "w"))
+            .await
+            .unwrap(),
+    );
+    assert!(matches!(
+        a.planer.anfordern(&norm("https://c.example/", "w")).await,
+        Err(IntakeFehler::ZuVieleOffen(2))
+    ));
+    let letzte = a.buch.anfragen().pop().unwrap();
+    assert_eq!(letzte.ergebnis, AnfrageErgebnis::Abgelehnt);
+    // Anhängen an einen offenen geht.
+    let (s1b, angehaengt) = intake(
+        a.planer
+            .anfordern(&norm("https://a.example/", "w"))
+            .await
+            .unwrap(),
+    );
+    assert!(angehaengt && s1b.id == s1.id);
+    // Anderes Werkzeug hat eigenes Kontingent.
+    intake(
+        a.planer
+            .anfordern(&norm("https://c.example/", "anderes"))
+            .await
+            .unwrap(),
+    );
+    assert_eq!(a.buch.intakes().len(), 3);
+    // Nach dem Ende wieder frei.
+    a.planer
+        .warten(s1.id, Duration::from_secs(600))
+        .await
+        .unwrap();
+    intake(
+        a.planer
+            .anfordern(&norm("https://d.example/", "w"))
+            .await
+            .unwrap(),
+    );
+}
+
+/// Ins Anfrageprotokoll kommt der Parametersatz nur in der Form, die die
+/// Quelle fürs Protokoll vorgibt (erlaubt: ohne Abfrage; abgelehnt: gekürzt).
+#[tokio::test(start_paused = true)]
+async fn anfrageprotokoll_ohne_geheimnisse() {
+    let a = aufbau(100, 1, 1);
+    a.planer
+        .anmelden(Arc::new(Normalisierend(Arc::clone(&a.fake))) as Arc<dyn Abrufer>);
+    assert!(
+        a.planer
+            .anfordern(&norm("https://intern/?token=geheim", "w"))
+            .await
+            .is_err()
+    );
+    intake(
+        a.planer
+            .anfordern(&norm("https://a.example/x?token=geheim", "w"))
+            .await
+            .unwrap(),
+    );
+    let zeilen = a.buch.anfragen();
+    assert_eq!(zeilen.len(), 2);
+    assert_eq!(zeilen[0].parametersatz, json!({"url": "(gekürzt)"}));
+    assert_eq!(
+        zeilen[1].parametersatz,
+        json!({"url": "https://a.example/x"})
+    );
+    // Der Intake selbst behält den vollen Satz (Schlüssel des Abrufs).
+    assert_eq!(
+        a.buch.intakes()[0].parametersatz,
+        json!({"url": "https://a.example/x?token=geheim"})
+    );
 }

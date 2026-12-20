@@ -1,0 +1,110 @@
+{
+ "items": [
+  {
+   "id": "EUVD-2026-161176",
+   "enisaUuid": "a1a28a38-687d-3099-b84e-db22733139c1",
+   "description": "A command injection vulnerability in the Audio, Web and Video Conferencing (AWV) component of Mitel MiCollab through 10.3 (192.0.2.20) could allow an authenticated attacker to execute arbitrary commands within the context of the system due to insufficient parameter sanitization. A successful exploit could allow the attacker to achieve remote code execution, with impacts to the confidentiality, inte",
+   "datePublished": "Dec 18, 2026, 3:21:51 PM",
+   "dateUpdated": "Dec 19, 2026, 4:55:32 AM",
+   "baseScore": 8.8,
+   "baseScoreVersion": "3.1",
+   "baseScoreVector": "CVSS:3.1/AV:N/AC:L/PR:L/UI:N/S:U/C:H/I:H/A:H",
+   "references": "https://www.mitel.com/support/security-advisories/mitel-product-security-advisory-misa-2026-0015\n",
+   "aliases": "GHSA-9gh8-wq94-7xww\nCVE-2026-155112\n",
+   "assigner": "mitre",
+   "epss": 3.22,
+   "exploitedSince": "Dec 2, 2026, 12:00:00 AM",
+   "enisaIdProduct": [
+    {
+     "id": "e453d4bc-81fb-3a47-bc22-a2837fef966c",
+     "product": {
+      "name": "micollab",
+      "vendor": {
+       "name": "Mitel"
+      }
+     },
+     "product_version": "0 <10.3 HF1 (192.0.2.20)"
+    }
+   ],
+   "enisaIdVendor": [
+    {
+     "id": "43633bd4-2a2c-3f2a-8382-802bd8c9e221",
+     "vendor": {
+      "name": "Mitel"
+     }
+    }
+   ]
+  },
+  {
+   "id": "EUVD-2026-161178",
+   "enisaUuid": "29dc736d-96a3-3941-b484-704d1e8b15c9",
+   "description": "A vulnerability in the Audio, Web and Video Conferencing (AWV) component of Mitel MiCollab through 10.3 (192.0.2.20) could allow an unauthenticated attacker to execute pre-staged malicious content due to an insecure web server configuration. A successful exploit could allow the attacker to execute arbitrary code within the context of the web server, potentially allowing access to sensitive informat",
+   "datePublished": "Dec 18, 2026, 3:23:48 PM",
+   "dateUpdated": "Dec 19, 2026, 4:55:31 AM",
+   "baseScore": 8.1,
+   "baseScoreVersion": "3.1",
+   "baseScoreVector": "CVSS:3.1/AV:N/AC:H/PR:N/UI:N/S:U/C:H/I:H/A:H",
+   "references": "https://www.mitel.com/support/security-advisories/mitel-product-security-advisory-misa-2026-0015\n",
+   "aliases": "GHSA-hjfg-6hfj-c293\nCVE-2026-155111\n",
+   "assigner": "mitre",
+   "epss": 1.64,
+   "exploitedSince": "Dec 2, 2026, 12:00:00 AM",
+   "enisaIdProduct": [
+    {
+     "id": "e71fa44e-f5f9-3113-9f14-ddce0abf86fb",
+     "product": {
+      "name": "micollab",
+      "vendor": {
+       "name": "Mitel"
+      }
+     },
+     "product_version": "0 <10.3 HF1 (192.0.2.20)"
+    }
+   ],
+   "enisaIdVendor": [
+    {
+     "id": "e596c328-cc4a-3154-b9ca-dbe362bcb05e",
+     "vendor": {
+      "name": "Mitel"
+     }
+    }
+   ]
+  },
+  {
+   "id": "EUVD-2026-161180",
+   "enisaUuid": "e1f76140-98df-39a6-9355-060c27b92ec6",
+   "description": "A vulnerability in the Audio, Web and Video Conferencing (AWV) component of Mitel MiCollab through 10.3 (192.0.2.20) could allow an authenticated attacker with administrative privileges to conduct a SQL injection attack due to insufficient input validation. A successful exploit could let the attacker run arbitrary operating system commands with potential impacts to the confidentiality, integrity, a",
+   "datePublished": "Dec 18, 2026, 3:26:32 PM",
+   "dateUpdated": "Dec 19, 2026, 4:55:30 AM",
+   "baseScore": 7.2,
+   "baseScoreVersion": "3.1",
+   "baseScoreVector": "CVSS:3.1/AV:N/AC:L/PR:H/UI:N/S:U/C:H/I:H/A:H",
+   "references": "https://www.mitel.com/support/security-advisories/mitel-product-security-advisory-misa-2026-0015\n",
+   "aliases": "GHSA-9m7m-frqj-g3h7\nCVE-2026-146857\n",
+   "assigner": "mitre",
+   "epss": 1.65,
+   "exploitedSince": "Dec 2, 2026, 12:00:00 AM",
+   "enisaIdProduct": [
+    {
+     "id": "bade6ba2-658b-331b-a5bb-e20717790bbd",
+     "product": {
+      "name": "micollab",
+      "vendor": {
+       "name": "Mitel"
+      }
+     },
+     "product_version": "0 <10.3 HF1 (192.0.2.20)"
+    }
+   ],
+   "enisaIdVendor": [
+    {
+     "id": "07259544-7bf3-373d-8488-403b37674ca1",
+     "vendor": {
+      "name": "Mitel"
+     }
+    }
+   ]
+  }
+ ],
+ "total": 1896
+}

@@ -15,7 +15,7 @@ use modell::Recht;
 use time::OffsetDateTime;
 use tokio::io::{AsyncBufReadExt, BufReader, Lines, Stdin};
 
-use super::anzeige::{alter, dauer, groesse, hash_kurz, zahl, zeit, zeit_lang};
+use super::anzeige::{alter, dauer, groesse, hash_kurz, mb, zahl, zeit, zeit_lang};
 use super::{
     Daten, Detail, IntakeAnzeige, NeuerSchluessel, Oberflaeche, QuelleZeile, SchluesselZeile,
     rechte_lesen,
@@ -144,6 +144,8 @@ pub fn uebersicht_text(zeilen: &[QuelleZeile], jetzt: OffsetDateTime) -> String 
                 } else {
                     "–".into()
                 },
+                mb(z.datei_bytes),
+                mb(z.db_bytes),
                 zeit(z.letzte_aenderung),
                 zeit(erfolg),
                 alter(erfolg, jetzt),
@@ -161,6 +163,8 @@ pub fn uebersicht_text(zeilen: &[QuelleZeile], jetzt: OffsetDateTime) -> String 
                 "Quelle",
                 "Stufe",
                 "Datensätze",
+                "Platte MB",
+                "DB MB",
                 "letzte Änderung",
                 "letzter Erfolg",
                 "Alter",
@@ -177,14 +181,17 @@ pub fn detail_text(d: &Detail) -> String {
     let z = &d.zeile;
     let f = z.frische.as_ref();
     let mut t = format!(
-        "\n{} – {} ({})\n  Stufe {} · Datensätze {} · letzte Änderung {}\n  Soll-Takt {}\n  \
+        "\n{} – {} ({})\n  Stufe {} · Datensätze {} · letzte Änderung {}\n  Speicher: Platte {} MB · Datenbank {} MB (gemessen {})\n  Soll-Takt {}\n  \
 letzter Versuch {}\n  letzter Erfolg  {}\n  letzter Fehler  {} · Fehler in Folge {}\n",
         z.id,
         z.name,
         z.status.text(),
-        z.stufe.as_deref().unwrap_or("–"),
+        z.stufe.as_deref().unwrap_or("keine (Kennzahl)"),
         zahl(z.saetze),
         zeit_lang(z.letzte_aenderung),
+        mb(z.datei_bytes),
+        mb(z.db_bytes),
+        zeit_lang(z.speicher_gemessen_am),
         z.takt
             .map(dauer)
             .unwrap_or_else(|| "nicht konfiguriert".into()),

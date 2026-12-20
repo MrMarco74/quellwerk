@@ -216,6 +216,35 @@ async fn post_ohne_gueltiges_csrf_abgewiesen() {
     );
 }
 
+/// Das Recht intake_web lässt sich in der Oberfläche vergeben (Kästchen);
+/// ohne Kästchen bekommt der Schlüssel es nicht.
+#[tokio::test]
+async fn intake_web_ankreuzbar() {
+    let z = zustand();
+    let seite = senden(&z, get("/schluessel")).await;
+    assert!(seite.text.contains("name=\"intake_web\""));
+    for (name, felder, erwartet) in [
+        (
+            "web-werkzeug",
+            "lesen=on&intake=on&intake_web=on",
+            &["lesen", "intake", "intake_web"][..],
+        ),
+        ("ohne-web", "lesen=on&intake=on", &["lesen", "intake"][..]),
+    ] {
+        let r = post(&z, "/schluessel/anlegen")
+            .body(Body::from(formular(
+                &z,
+                &format!("werkzeug={name}&{felder}"),
+            )))
+            .unwrap();
+        let a = senden(&z, r).await;
+        assert_eq!(a.status, StatusCode::OK, "{}", a.text);
+        let l = z.ui.daten.schluessel.lock().unwrap().clone();
+        let k = l.iter().find(|k| k.werkzeug == name).unwrap();
+        assert_eq!(k.rechte, erwartet);
+    }
+}
+
 #[tokio::test]
 async fn neuer_schluessel_genau_einmal() {
     let z = zustand();
@@ -308,13 +337,59 @@ async fn widerruf_mit_rueckfrage() {
 }
 
 #[tokio::test]
+async fn nutzung_als_markierung_mit_text() {
+    let konfig = KonfigAuszug::aus_text(
+        "[quelle.cisa_kev]\ntakt_s = 86400\nnutzung = \"offen\"\n\
+         nutzung_hinweis = \"gemeinfrei <b>\\\"x\\\"</b>\"\n\
+         [quelle.beispiel_b]\ntakt_s = 21600\nnutzung = \"grauzone\"\n\
+         [quelle.nvd]\ntakt_s = 7200\nnutzung = \"kommerziell\"\n",
+    )
+    .unwrap();
+    let ui = Oberflaeche::neu(Testdaten::beispiel(OffsetDateTime::now_utc()), konfig);
+    let z = Arc::new(Zustand::neu(ui, HOST).unwrap());
+    let a = senden(&z, get("/")).await;
+    assert_eq!(a.status, StatusCode::OK);
+    assert!(a.text.contains("<th>Nutzung</th>"));
+    assert!(a.text.contains(
+        "<span class=\"nutzung offen\" title=\"gemeinfrei &lt;b&gt;&quot;x&quot;&lt;/b&gt;\">offen</span>"
+    ));
+    assert!(
+        a.text
+            .contains("<span class=\"nutzung grauzone\">grauzone</span>")
+    );
+    assert!(
+        a.text
+            .contains("<span class=\"nutzung kommerziell\">kommerziell</span>")
+    );
+    // cve_org fehlt in der toml
+    assert!(
+        a.text
+            .contains("<span class=\"nutzung unbekannt\">unbekannt</span>")
+    );
+    assert!(!a.text.contains("<b>\"x"));
+    let d = senden(&z, get("/quelle/cisa_kev")).await;
+    assert!(
+        d.text
+            .contains("<dt>Nutzung</dt><dd><span class=\"nutzung offen\"")
+    );
+    assert!(
+        d.text
+            .contains("<span class=\"klein\">gemeinfrei &lt;b&gt;")
+    );
+}
+
+#[tokio::test]
 async fn fremde_texte_werden_escapt() {
     let jetzt = OffsetDateTime::now_utc();
     let mut d = Testdaten::beispiel(jetzt);
     let boese = "<script>alert(\"x\")</script>";
     d.quellen[0].name = boese.into();
     d.frische[2].fehlertext = Some(format!("\"><img src=x onerror=1>{boese}"));
-    d.intakes.lock().unwrap()[0].parametersatz = serde_json::json!({ "cve": boese });
+    // Auch eine Angreifer-URL als Parametersatz (advisory_seite).
+    d.intakes.lock().unwrap()[0].parametersatz = serde_json::json!({
+        "cve": boese,
+        "url": format!("https://x.example/\"><img src=x onerror=1>{boese}"),
+    });
     d.intakes.lock().unwrap()[0].fehler = Some(boese.into());
     d.schluessel.lock().unwrap()[0].werkzeug = boese.into();
     let z = zustand_mit(d);
@@ -464,6 +539,7 @@ async fn zugaenge_setzen_ersetzen_loeschen_ohne_klartext() {
     let a = senden(&z, get("/zugaenge")).await;
     assert_eq!(a.status, StatusCode::OK);
     assert!(a.text.contains("VulnCheck KEV") && a.text.contains("nicht in Datenbank"));
+    assert!(a.text.contains("GitHub Security Advisories") && a.text.contains("value=\"ghsa\""));
     assert!(a.text.contains("Neustart des Dienstes"));
     assert!(a.text.contains("type=\"password\"") && a.text.contains("autocomplete=\"off\""));
     assert!(!a.text.contains(" disabled"));

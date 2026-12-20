@@ -1,0 +1,42 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<rss
+  version="2.0" xmlns:content="http://purl.org/rss/1.0/modules/content/" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:atom="http://www.w3.org/2005/Atom">
+  <channel>
+    <title>Beispiel Sicherheit</title>
+    <link>https://feed.example/</link>
+    <atom:link href="https://feed.example/rss" rel="self" type="application/rss+xml"/>
+    <description>Kanalbeschreibung CVE-2000-0001 (gehört zu keinem Eintrag)</description>
+    <!-- <item><title>auskommentiert</title></item> -->
+    <item
+      Revision="1.0">
+      <title>Kritische L&#252;cke in Beispiel-Server &amp; Proxy (CVE-2026-10001)</title>
+      <link>https://feed.example/artikel/1?utm_source=rss</link>
+      <guid isPermaLink="false">beispiel-1</guid>
+      <pubDate>Sun, 20 Dec 2026 10:26:44 -0500</pubDate>
+      <dc:creator><![CDATA[Erika Beispiel]]></dc:creator>
+      <category><![CDATA[Schwachstellen]]></category>
+      <category>Server</category>
+      <category>Server</category>
+      <description><![CDATA[<p>Ein <b>Angreifer</b> kann&nbsp;Code ausführen.</p><script>alert(1)</script><img src="x.png"/>]]></description>
+      <content:encoded><![CDATA[<p>Volltext nennt auch cve-2026-10002 und CVE-2026-10001.</p>]]></content:encoded>
+    </item>
+    <item>
+      <title>Zweiter Eintrag ohne GUID</title>
+      <link>https://feed.example/artikel/2</link>
+      <dc:date>Wed, 9 Dec 2026 10:00:00 +0100</dc:date>
+      <description>Escaped &lt;em&gt;HTML&lt;/em&gt; mit CVE-2026-20002.</description>
+    </item>
+    <item>
+      <guid isPermaLink="true">https://feed.example/artikel/3</guid>
+      <title>Dritter: Link nur in der GUID</title>
+      <pubDate>kein Datum</pubDate>
+    </item>
+    <item>
+      <description>Weder Titel noch Link</description>
+    </item>
+    <item>
+      <title>Doppelt</title>
+      <guid>beispiel-1</guid>
+    </item>
+  </channel>
+</rss>

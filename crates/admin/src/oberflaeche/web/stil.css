@@ -6,6 +6,7 @@
   --blass: #6b7075;
   --linie: #dadcd8;
   --akzent: #2457a6;
+  --akzent-grund: #e2eaf7;
   --ok: #1f7a3a;
   --ok-grund: #e3f3e7;
   --warn: #8a5a00;
@@ -24,6 +25,7 @@
     --blass: #9aa0a6;
     --linie: #34383c;
     --akzent: #7aa7ec;
+    --akzent-grund: #1c2a40;
     --ok: #7dd18f;
     --ok-grund: #1d3324;
     --warn: #f0c060;
@@ -42,12 +44,12 @@ body {
   font: 15px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif;
 }
 header { background: var(--flaeche); border-bottom: 1px solid var(--linie); }
-nav { max-width: 1200px; margin: 0 auto; padding: 10px 16px; display: flex; gap: 18px; align-items: baseline; }
+nav { max-width: max(1200px, 80%); margin: 0 auto; padding: 10px 16px; display: flex; gap: 18px; align-items: baseline; }
 nav a { color: var(--text); text-decoration: none; }
 nav a:hover { color: var(--akzent); }
 nav .marke { font-weight: 700; margin-right: 12px; display: inline-flex; align-items: center; gap: 8px; }
 nav .marke img { display: block; }
-main { max-width: 1200px; margin: 0 auto; padding: 16px; }
+main { max-width: max(1200px, 80%); margin: 0 auto; padding: 16px; }
 h1 { font-size: 1.4rem; margin: 8px 0 16px; }
 h2 { font-size: 1.1rem; margin: 28px 0 10px; }
 a { color: var(--akzent); }
@@ -66,6 +68,12 @@ pre.fehler { white-space: pre-wrap; background: var(--fehler-grund); color: var(
 .ampel.veraltet { background: var(--warn-grund); color: var(--warn); }
 .ampel.fehler { background: var(--fehler-grund); color: var(--fehler); }
 .ampel.neutral { background: var(--neutral-grund); color: var(--neutral); }
+.nutzung { display: inline-block; padding: 1px 8px; border-radius: 4px; font-size: 0.85em; font-weight: 600; border: 1px solid currentColor; }
+.nutzung.offen { background: var(--ok-grund); color: var(--ok); }
+.nutzung.kommerziell { background: var(--akzent-grund); color: var(--akzent); }
+.nutzung.grauzone { background: var(--warn-grund); color: var(--warn); border-style: dashed; }
+.nutzung.unbekannt { background: var(--neutral-grund); color: var(--neutral); border-style: dotted; }
+.nutzung[title] { cursor: help; }
 .ergebnis { padding: 10px 12px; border-radius: 6px; background: var(--neutral-grund); }
 .ergebnis.ok { background: var(--ok-grund); color: var(--ok); }
 .ergebnis.fehler { background: var(--fehler-grund); color: var(--fehler); }
@@ -85,3 +93,5 @@ button.gefahr { background: var(--fehler); border-color: var(--fehler); }
 button[disabled] { opacity: 0.5; cursor: not-allowed; }
 .einmal { display: flex; gap: 8px; max-width: 760px; }
 .einmal input { flex: 1; font-family: ui-monospace, Menlo, monospace; }
+tfoot td { border-top: 2px solid var(--linie); border-bottom: none; font-weight: 600; }
+td.alt { color: var(--fehler); background: var(--fehler-grund); font-weight: 600; }

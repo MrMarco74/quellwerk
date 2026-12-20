@@ -1,0 +1,101 @@
+{
+ "aggregator": {
+  "category": "lister",
+  "contact_details": "csaf-lister@cert-bund.de",
+  "issuing_authority": "The content you have accessed or received is provided \"as is\" for informational purposes only. BSI does not provide any warranties of any kind regarding this content, its usefulness for a specific purpose or its completeness.  It is your obligation to carefully check usage and/or implementation of the provided content. BSI does not accept responsibility for such content provided by third-parties. Responsibility for such content lies solely with its respective provider.",
+  "name": "CSAF Lister des Bundesamts für Sicherheit in der Informationstechnik",
+  "namespace": "https://www.bsi.bund.de"
+ },
+ "aggregator_version": "2.0",
+ "canonical_url": "https://wid.cert-bund.de/.well-known/csaf-aggregator/aggregator.json",
+ "csaf_providers": [
+  {
+   "metadata": {
+    "last_updated": "2025-10-10T20:47:18.486+00:00",
+    "publisher": {
+     "category": "vendor",
+     "name": "ABB Product Security Incident Response Team (PSIRT)",
+     "namespace": "https://www.abb.com"
+    },
+    "role": "csaf_trusted_provider",
+    "url": "https://psirt.abb.com/.well-known/csaf/provider-metadata.json"
+   }
+  },
+  {
+   "metadata": {
+    "last_updated": "2024-02-29T15:42:48.541+00:00",
+    "publisher": {
+     "category": "coordinator",
+     "name": "Bundesamt für Sicherheit in der Informationstechnik",
+     "namespace": "https://www.bsi.bund.de"
+    },
+    "role": "csaf_trusted_provider",
+    "url": "https://wid.cert-bund.de/.well-known/csaf/provider-metadata.json"
+   }
+  },
+  {
+   "metadata": {
+    "last_updated": "2025-12-23T20:52:40.183+00:00",
+    "publisher": {
+     "category": "vendor",
+     "name": "Schneider Electric CPCERT",
+     "namespace": "https://www.se.com/ww/en"
+    },
+    "role": "csaf_trusted_provider",
+    "url": "https://www.se.com/.well-known/csaf/provider-metadata.json"
+   }
+  },
+  {
+   "metadata": {
+    "last_updated": "2025-02-14T23:02:13.529+00:00",
+    "publisher": {
+     "category": "vendor",
+     "name": "Siemens ProductCERT",
+     "namespace": "https://www.siemens.com"
+    },
+    "role": "csaf_trusted_provider",
+    "url": "https://cert-portal.siemens.com/productcert/csaf/provider-metadata.json"
+   }
+  },
+  {
+   "metadata": {
+    "last_updated": "2024-12-09T19:53:18.893+00:00",
+    "publisher": {
+     "category": "vendor",
+     "name": "Red Hat Product Security",
+     "namespace": "https://www.redhat.com"
+    },
+    "role": "csaf_trusted_provider",
+    "url": "https://security.access.redhat.com/data/csaf/v2/provider-metadata.json"
+   }
+  },
+  {
+   "metadata": {
+    "last_updated": "2025-10-23T11:11:36.293+00:00",
+    "publisher": {
+     "category": "vendor",
+     "name": "KUNBUS PSIRT",
+     "namespace": "https://www.kunbus.com"
+    },
+    "role": "csaf_trusted_provider",
+    "url": "https://psirt.kunbus.com/.well-known/csaf/provider-metadata.json"
+   }
+  }
+ ],
+ "csaf_publishers": [
+  {
+   "metadata": {
+    "last_updated": "2024-08-21T13:53:55.177+00:00",
+    "publisher": {
+     "category": "vendor",
+     "name": "Hitachi Energy PSIRT",
+     "namespace": "https://www.hitachienergy.com/cybersecurity/alerts-and-notifications"
+    },
+    "role": "csaf_publisher",
+    "url": "https://aggregator.cert-bund.de/.well-known/csaf-aggregator/www_hitachienergy_com_cybersecurity_alerts-and-notifications/provider-metadata.json"
+   },
+   "update_interval": "best effort"
+  }
+ ],
+ "last_updated": "2026-12-20T16:00:39.585+00:00"
+}

@@ -391,6 +391,24 @@ async fn nvd_quartale_und_einzel_cve_mit_schluessel() {
     assert_eq!(q4.param("pubEndDate"), Some("2026-12-31T23:59:59.999"));
     assert_eq!(q4.param("resultsPerPage"), Some("1"));
 
+    let saetze = alles(&l, &a, json!({ "art": "wochen_aktuell", "wochen": 2 }))
+        .await
+        .unwrap();
+    let schluessel: BTreeSet<_> = saetze.iter().map(|s| s.schluessel.as_str()).collect();
+    assert_eq!(
+        schluessel,
+        [
+            "zeitraum:2026-12-07..2026-12-13",
+            "zeitraum:2026-12-14..2026-12-20"
+        ]
+        .into()
+    );
+    assert!(
+        alles(&l, &a, json!({ "art": "wochen_aktuell", "wochen": 0 }))
+            .await
+            .is_err()
+    );
+
     let saetze = alles(&l, &a, json!({ "cve": "CVE-2024-3400" }))
         .await
         .unwrap();

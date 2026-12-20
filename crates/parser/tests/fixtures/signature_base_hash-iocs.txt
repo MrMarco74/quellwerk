@@ -1,0 +1,11 @@
+0c2674c3a97c53082187d930efb645c2;vor jeder Gruppe
+#
+# LOKI CUSTOM EVIL HASHES
+# FORMAT -----------------------------------------------------------------------
+#
+# MD5;COMMENT
+#
+
+# Exploit CVE-2024-3400 Beispiel
+ce583821191345274cd954b2db7da9742c239fe413fc17dcb97ffdd7b51cb072;Beispiel - Dropper
+ba4e063472a2559b4baa82d5272304a1cdae6968145c5ef221295c90e88458e2;Beispiel - Loader

@@ -1,0 +1,67 @@
+<?xml version="1.0" encoding="utf-8" standalone="no"?>
+<rss xmlns:atom="http://www.w3.org/2005/Atom" version="2.0">
+    <channel>
+        <title>Oracle Security Alerts</title>
+        <link>http://www.oracle.com/technetwork/topics/security/alerts-086861.html</link>
+        <description>Security Alerts Issued by Oracle</description>
+        <generator>Feeder 2.3.2(1632); Mac OS X Version 10.7.4 (Build 11E53) http://reinventedsoftware.com/feeder/</generator>
+        <docs>http://blogs.law.harvard.edu/tech/rss</docs>
+        <language>en</language>
+        <copyright>Copyright 2026 Oracle. All Rights Reserved.</copyright>
+        <managingEditor>secalert_us@oracle.com (SecAlerts_us)</managingEditor>
+        <pubDate>Tue, 15 Dec 2026 13:00:00 -0700</pubDate>
+ 	<lastBuildDate>Tue, 15 Dec 2026 13:00:00 -0700</lastBuildDate>
+
+	<item>
+	  <title>Oracle Critical Security Patch Update Advisory - December 2026
+          </title>
+          <link>https://www.oracle.com/security-alerts/cspunov2026.html
+	  </link>
+	  <pubDate>Tue, 15 Dec 2026 13:00:00 -0700</pubDate>
+          <guid isPermaLink="false">CSPUDec2026</guid>
+	</item>
+	<item>
+	  <title>Oracle Critical Security Patch Update Advisory - November 2026
+          </title>
+          <link>https://www.oracle.com/security-alerts/cspunov2026.html
+	  </link>
+	  <pubDate>Tue, 17 Nov 2026 13:00:00 -0700</pubDate>
+          <guid isPermaLink="false">CSPUNov2026</guid>
+	</item>
+	<item>
+	  <title>Oracle Critical Security Patch Update Advisory - October 2026
+          </title>
+          <link>https://www.oracle.com/security-alerts/cpuoct2026.html
+	  </link>
+	  <pubDate>Tue, 20 Oct 2026 13:00:00 -0700</pubDate>
+          <guid isPermaLink="false">CPUOct2026</guid>
+	</item>
+	<item>
+	  <title>Oracle Security Alert Advisory - CVE-2026-35273
+          </title>
+          <link>https://www.oracle.com/security-alerts/alert-cve-2026-35273.html
+	  </link>
+	  <pubDate>Wed, 10 Jun 2026 18:00:00 -0700</pubDate>
+          <guid isPermaLink="false">alertcve202635273</guid>
+	</item>
+	<item> 
+	  <title>Oracle Security Alert for CVE-2025-61882 - 4 October 2025
+          </title>
+          <link>https://www.oracle.com/security-alerts/alert-cve-2025-61882.html
+          </link>
+	  <pubDate>Sat, 4 Oct 2025 12:30:54 -0700</pubDate>
+          <guid isPermaLink="false">alertcve202561882</guid>
+	</item>
+	<item>
+            <title>Oracle Critical Patch Update Advisory - January 2013</title>
+            <link>http://www.oracle.com/technetwork/topics/security/cpujan2013-1515902.html</link>
+            <pubDate>Tue, 15 Jan 2013 12:30:54 -0700</pubDate>
+            <guid isPermaLink="false">cpujan2013</guid>
+        </item>
+	<item>
+            <title>Critical Patch Update - January 2005</title>
+            <link>http://www.oracle.com/technology/deploy/security/pdf/cpu-jan-2005_advisory.pdf</link>
+            <pubDate>Tue, 18 Oct 2005 15:28:22 -0700</pubDate>
+            <guid isPermaLink="false">1129674502</guid>
+        </item>
+</channel></rss>

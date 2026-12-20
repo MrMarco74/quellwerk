@@ -1,0 +1,24 @@
+[
+ {
+  "file": "2023-12-10-blocklist-example-geo.csv",
+  "id": "AuN6n7yZK90sdflkjdlLKTOkspksg?HjgX1lI_hAdsKHmVanG_Og",
+  "report": "example",
+  "timestamp": "2023-12-10",
+  "type": "blocklist",
+  "url": "https://www.shadowserver.org/what-we-do/network-reporting/blocklist-report/"
+ },
+ {
+  "file": "2023-12-10-device_id-example-geo.csv",
+  "id": "3kkOMxJknsfe098yuwek5lnsvdoi0-9uwljIHOFR3ebOyf9YovjQ",
+  "report": "example",
+  "timestamp": "2023-12-10",
+  "type": "device_id",
+  "url": "https://www.shadowserver.org/what-we-do/network-reporting/device-identification-report/"
+ },
+ {
+  "timestamp": "2020-10-27",
+  "report": "example",
+  "file": "2020-10-27-hp_ics_scan-example-geo.csv",
+  "id": "60EL63IKLH90uLKJ3xcmXW93403mnkdsfiuIje-0nmdsseTXNP5EgDog"
+ }
+]

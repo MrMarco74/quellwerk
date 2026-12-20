@@ -1,0 +1,12 @@
+################################################################
+# abuse.ch URLhaus Database Dump (CSV - recent URLs only)      #
+# Last updated: 2026-12-20 10:10:04 (UTC)                      #
+#                                                              #
+# Terms Of Use: https://urlhaus.abuse.ch/api/                  #
+# For questions please contact urlhaus [at] abuse.ch           #
+################################################################
+#
+# id,dateadded,url,url_status,last_online,threat,tags,urlhaus_link,reporter
+"3712345","2026-12-20 10:02:11","http://203.0.113.20:39581/i","online","2026-12-20 10:02:11","malware_download","32-bit,elf,mips,Mozi","https://urlhaus.abuse.ch/url/3712345/","reporter4"
+"3712344","2026-12-20 09:55:00","https://files.example/doc.php?id=1,2","offline","None","malware_download","CVE-2017-11882,doc","https://urlhaus.abuse.ch/url/3712344/","reporter5"
+"3712343","2026-12-20 09:50:00","http://198.51.100.33/x.sh","online","","malware_download","None","","reporter4"

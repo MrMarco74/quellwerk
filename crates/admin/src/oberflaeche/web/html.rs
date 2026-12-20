@@ -4,10 +4,11 @@
 //! `unsafe-inline`).
 
 use std::fmt::Write as _;
+use std::time::Duration;
 
 use time::OffsetDateTime;
 
-use super::super::anzeige::{alter, dauer, groesse, hash_kurz, zahl, zeit, zeit_lang};
+use super::super::anzeige::{alter, dauer, groesse, hash_kurz, mb, zahl, zeit, zeit_lang};
 use super::super::{
     Detail, IntakeAnzeige, NeuerSchluessel, QuelleZeile, SchluesselZeile, ZugangsAnsicht,
 };
@@ -60,6 +61,17 @@ fn ampel(z: &QuelleZeile) -> String {
     )
 }
 
+/// Markierung der Nutzung: Farbe und Text, Begründung als `title`.
+fn nutzung(z: &QuelleZeile) -> String {
+    let titel = z
+        .nutzung_hinweis
+        .as_deref()
+        .map(|h| format!(" title=\"{}\"", e(h)))
+        .unwrap_or_default();
+    let n = z.nutzung.text();
+    format!("<span class=\"nutzung {n}\"{titel}>{n}</span>")
+}
+
 fn hinweis_intake(gesperrt: Option<&str>) -> String {
     match gesperrt {
         Some(g) => format!(
@@ -78,8 +90,16 @@ pub fn uebersicht(
 ) -> String {
     let mut t = String::from(
         "<h1>Datenquellen</h1>\n<div class=\"tabelle\"><table>\n<thead><tr><th>Quelle</th>\
-<th>Stufe</th><th class=\"zahl\">Datensätze</th><th>letzte Änderung</th><th>letzter Erfolg</th>\
-<th>Alter</th><th>Soll</th><th>Status</th><th></th></tr></thead>\n<tbody>\n",
+<th title=\"Quellstufe: A Behörde/Hersteller, B anerkannte Datenbank/Forschung, \
+C News/Blogs, D Social Media/Unbekannte. Kennzahl: liefert Messwerte statt Meldungen, \
+deshalb ohne Stufe.\">Stufe</th><th>Nutzung</th><th class=\"zahl\">Datensätze</th>\
+<th class=\"zahl\" title=\"Rohdateien der Quelle auf der Platte in MB (zstd-komprimiert, \
+so wie abgelegt); gemessen vom Dienst alle paar Stunden\">Platte MB</th>\
+<th class=\"zahl\" title=\"Anteil der Quelle an der Datenbank in MB (komprimierte Chunks, \
+aktueller Stand, Verweise; Indizes anteilig); gemessen vom Dienst alle paar Stunden\">DB MB</th><th>letzte Änderung</th><th>letzter Erfolg</th>\
+<th>Alter</th><th>Soll</th><th title=\"Typische Laufzeit eines Intake-Stücks (Median der fertigen Intakes \
+der letzten 30 Tage); bei offenen Stücken grobe Restzeit, wenn sie nacheinander laufen.\">Intake-Dauer</th>\
+<th>Status</th><th></th></tr></thead>\n<tbody>\n",
     );
     for z in zeilen {
         let erfolg = z.frische.as_ref().and_then(|f| f.letzter_erfolg);
@@ -93,34 +113,58 @@ pub fn uebersicht(
         let _ = writeln!(
             t,
             "<tr><td><a href=\"/quelle/{id}\">{id_t}</a><div class=\"klein\">{name}</div></td>\
-<td>{stufe}</td><td class=\"zahl\">{saetze}</td><td>{aend}</td><td>{erfolg}</td><td>{alter}</td>\
-<td>{soll}</td><td{titel}>{ampel}</td><td><a class=\"knopf\" href=\"/quelle/{id}#intake\">Intake</a></td></tr>",
+<td title=\"{stufe_t}\">{stufe}</td><td>{nutzung}</td><td class=\"zahl\">{saetze}</td><td class=\"zahl\">{platte}</td><td class=\"zahl\">{db}</td><td>{aend}</td><td>{erfolg}</td><td{alt_klasse}>{alter}</td>\
+<td>{soll}</td>{intake}<td{titel}>{ampel}</td><td><a class=\"knopf\" href=\"/quelle/{id}#intake\">Intake</a></td></tr>",
             id = e(&z.id),
             id_t = e(&z.id),
             name = e(&z.name),
-            stufe = e(z.stufe.as_deref().unwrap_or("–")),
+            stufe = e(z.stufe.as_deref().unwrap_or("Kennzahl")),
+            stufe_t = stufe_titel(z.stufe.as_deref()),
+            intake = intake_zelle(z),
+            nutzung = nutzung(z),
             saetze = if z.saetze > 0 {
                 zahl(z.saetze)
             } else {
                 "–".into()
             },
+            platte = mb(z.datei_bytes),
+            db = mb(z.db_bytes),
             aend = zeit(z.letzte_aenderung),
             erfolg = zeit(erfolg),
             alter = alter(erfolg, jetzt),
+            alt_klasse = alter_klasse(erfolg, z.takt, jetzt),
             soll = z.takt.map(dauer).unwrap_or_else(|| "–".into()),
             ampel = ampel(z),
         );
     }
     if zeilen.is_empty() {
-        t.push_str("<tr><td colspan=\"9\">Keine Quellen in der Datenbank.</td></tr>\n");
+        t.push_str("<tr><td colspan=\"13\">Keine Quellen in der Datenbank.</td></tr>\n");
     }
+    t.push_str("</tbody>\n");
+    t.push_str(&summenzeile(zeilen));
     let _ = write!(
         t,
-        "</tbody></table></div>\n{}<p class=\"klein\">Stand {} · lädt alle 30 s neu</p>",
+        "</table></div>\n{}<p class=\"klein\">Nutzung: offen = freie Lizenz oder \
+Behördendaten mit klarer Erlaubnis · kommerziell = Vertrag, Kauf oder nur nicht-kommerzielle \
+Nutzung · grauzone = Bedingungen unklar, Scraping oder Leak-Daten · unbekannt = nicht \
+eingeordnet. Begründung beim Darüberfahren, Einordnung in docs/quellen.md.</p>\n\
+<p class=\"klein\">Stand {} · lädt alle 30 s neu</p>",
         hinweis_intake(intake_gesperrt),
         zeit_lang(Some(jetzt))
     );
     seite("Übersicht", &t, Some(30))
+}
+
+/// Soll-Takt samt festen Abrufzeiten für die Detailansicht.
+fn soll_takt(z: &QuelleZeile) -> String {
+    let mut t = z
+        .takt
+        .map(dauer)
+        .unwrap_or_else(|| "nicht konfiguriert".into());
+    if !z.uhrzeiten.is_empty() {
+        let _ = write!(t, ", zusätzlich täglich {} UTC", e(&z.uhrzeiten.join(", ")));
+    }
+    t
 }
 
 /// Quelle im Detail mit Intake-Formular.
@@ -129,18 +173,22 @@ pub fn detail(d: &Detail, csrf: &str, intake_gesperrt: Option<&str>) -> String {
     let f = z.frische.as_ref();
     let mut t = format!(
         "<h1>{} <span class=\"klein\">{}</span></h1>\n<p>{}</p>\n<dl class=\"felder\">\
-<dt>Stufe</dt><dd>{}</dd><dt>Datensätze</dt><dd>{}</dd><dt>letzte Änderung</dt><dd>{}</dd>\
+<dt>Stufe</dt><dd title=\"{}\">{}</dd><dt>Nutzung</dt><dd>{}{}</dd><dt>Datensätze</dt><dd>{}</dd><dt>letzte Änderung</dt><dd>{}</dd>\
 <dt>Soll-Takt</dt><dd>{}</dd><dt>letzter Versuch</dt><dd>{}</dd><dt>letzter Erfolg</dt><dd>{}</dd>\
 <dt>letzter Fehler</dt><dd>{}</dd><dt>Fehler in Folge</dt><dd>{}</dd></dl>\n",
         e(&z.id),
         e(&z.name),
         ampel(z),
-        e(z.stufe.as_deref().unwrap_or("–")),
+        stufe_titel(z.stufe.as_deref()),
+        e(z.stufe.as_deref().unwrap_or("keine (Kennzahl)")),
+        nutzung(z),
+        z.nutzung_hinweis
+            .as_deref()
+            .map(|h| format!(" <span class=\"klein\">{}</span>", e(h)))
+            .unwrap_or_default(),
         zahl(z.saetze),
         zeit_lang(z.letzte_aenderung),
-        z.takt
-            .map(dauer)
-            .unwrap_or_else(|| "nicht konfiguriert".into()),
+        soll_takt(z),
         zeit_lang(f.and_then(|f| f.letzter_versuch)),
         zeit_lang(f.and_then(|f| f.letzter_erfolg)),
         zeit_lang(f.and_then(|f| f.letzter_fehler)),
@@ -285,7 +333,8 @@ pub fn schluessel(liste: &[SchluesselZeile], csrf: &str) -> String {
 <label for=\"werkzeug_neu\">Werkzeugname</label><input id=\"werkzeug_neu\" name=\"werkzeug\" required maxlength=\"100\">\
 <fieldset><legend>Rechte</legend><label><input type=\"checkbox\" name=\"lesen\" checked> lesen</label>\
 <label><input type=\"checkbox\" name=\"bewerten\"> bewerten</label>\
-<label><input type=\"checkbox\" name=\"intake\"> intake</label></fieldset>\
+<label><input type=\"checkbox\" name=\"intake\"> intake</label>\
+<label><input type=\"checkbox\" name=\"intake_web\"> intake_web (Webadressen abrufen)</label></fieldset>\
 <label for=\"gueltig_tage\">Gültigkeit in Tagen (leer = unbefristet)</label>\
 <input id=\"gueltig_tage\" name=\"gueltig_tage\" inputmode=\"numeric\" pattern=\"[0-9]*\">\
 <button type=\"submit\">Anlegen</button></form>\
@@ -400,9 +449,180 @@ pub fn meldung(titel: &str, text: &str, fehler: bool, zurueck: &str) -> String {
     seite(titel, &t, None)
 }
 
+/// Zelle "Intake-Dauer": Median je Stück, darunter offene Stücke mit grober
+/// Restzeit (Median mal Zahl, also unter der Annahme, dass sie nacheinander laufen).
+fn intake_zelle(z: &QuelleZeile) -> String {
+    let median = z.intake_median.map(dauer);
+    let titel = match &median {
+        Some(_) => format!(
+            "Median aus {} fertigen Intakes der letzten 30 Tage",
+            z.intake_fertig
+        ),
+        None => "noch kein fertiger Intake in den letzten 30 Tagen".to_owned(),
+    };
+    let mut t = format!(
+        "<td title=\"{}\">{}",
+        e(&titel),
+        e(median.as_deref().unwrap_or("–"))
+    );
+    if z.intake_offen > 0 {
+        let rest = z
+            .intake_median
+            .map(|m| {
+                format!(
+                    ", noch ≈ {}",
+                    dauer(m.saturating_mul(z.intake_offen.try_into().unwrap_or(u32::MAX)))
+                )
+            })
+            .unwrap_or_default();
+        t.push_str(&format!(
+            "<div class=\"klein\">{} offen{}</div>",
+            z.intake_offen,
+            e(&rest)
+        ));
+    }
+    t.push_str("</td>");
+    t
+}
+
+/// Grenze für die rote Spalte "Alter".
+const ALTER_ROT: Duration = Duration::from_secs(48 * 3600);
+
+/// Klasse der Zelle "Alter": rot, wenn der letzte Erfolg älter als 48 h ist,
+/// aber nur bei Quellen mit Soll-Takt unter 48 h (seltener abgerufene Quellen
+/// und solche auf Anforderung wären sonst dauerhaft rot).
+fn alter_klasse(
+    erfolg: Option<OffsetDateTime>,
+    takt: Option<Duration>,
+    jetzt: OffsetDateTime,
+) -> &'static str {
+    match (erfolg, takt) {
+        (Some(t), Some(takt)) if takt < ALTER_ROT && jetzt - t > ALTER_ROT => {
+            " class=\"alt\" title=\"letzter Erfolg älter als 48 h\""
+        }
+        _ => "",
+    }
+}
+
+/// Summenzeile unter der Übersicht: Datensätze, Platte, DB und offene
+/// Intake-Stücke. Die Restzeit ist die Summe der Einzel-Restzeiten, also eine
+/// Obergrenze: Quellen mit eigenem Ratenlimit laufen parallel.
+fn summenzeile(zeilen: &[QuelleZeile]) -> String {
+    if zeilen.is_empty() {
+        return String::new();
+    }
+    let saetze: i64 = zeilen.iter().map(|z| z.saetze.max(0)).sum();
+    let platte: i64 = zeilen.iter().map(|z| z.datei_bytes.max(0)).sum();
+    let db: i64 = zeilen.iter().map(|z| z.db_bytes.max(0)).sum();
+    let offen: i64 = zeilen.iter().map(|z| z.intake_offen.max(0)).sum();
+    let rest: Duration = zeilen
+        .iter()
+        .filter_map(|z| {
+            z.intake_median
+                .map(|m| m.saturating_mul(z.intake_offen.max(0).try_into().unwrap_or(u32::MAX)))
+        })
+        .fold(Duration::ZERO, |a, b| a.saturating_add(b));
+    let intake = if offen > 0 {
+        let r = if rest.is_zero() {
+            String::new()
+        } else {
+            format!(", höchstens ≈ {}", dauer(rest))
+        };
+        format!(
+            "<td title=\"Summe der offenen Intake-Stücke; die Restzeit gilt, wenn alle \
+nacheinander liefen (Quellen mit eigenem Ratenlimit laufen parallel)\">{offen} offen{}</td>",
+            e(&r)
+        )
+    } else {
+        "<td>–</td>".to_owned()
+    };
+    format!(
+        "<tfoot><tr class=\"summe\"><td>Summe <span class=\"klein\">({} Quellen)</span></td>\
+<td></td><td></td><td class=\"zahl\">{}</td><td class=\"zahl\">{}</td><td class=\"zahl\">{}</td>\
+<td></td><td></td><td></td><td></td>{intake}<td></td><td></td></tr></tfoot>\n",
+        zeilen.len(),
+        zahl(saetze),
+        mb(platte),
+        mb(db),
+    )
+}
+
+/// Erklärung einer Quellstufe als Tooltip (ohne HTML-Sonderzeichen).
+fn stufe_titel(stufe: Option<&str>) -> &'static str {
+    match stufe {
+        Some("A") => "A: Behörde oder Hersteller",
+        Some("B") => "B: anerkannte Datenbank oder Forschung",
+        Some("C") => "C: News oder Blogs",
+        Some("D") => "D: Social Media oder unbekannte Quelle",
+        None => {
+            "Kennzahl: liefert Messwerte (z. B. Wahrscheinlichkeiten, Statistiken) statt Meldungen, deshalb ohne Quellstufe"
+        }
+        Some(_) => "unbekannte Stufe",
+    }
+}
+
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn stufe_hat_erklaerung() {
+        assert!(super::stufe_titel(None).starts_with("Kennzahl"));
+        assert!(super::stufe_titel(Some("A")).contains("Behörde"));
+    }
+
     use super::*;
+
+    fn zeile_fuer_summe(id: &str, saetze: i64, bytes: i64, offen: i64) -> QuelleZeile {
+        QuelleZeile {
+            id: id.into(),
+            name: id.into(),
+            stufe: Some("A".into()),
+            nutzung: super::super::super::Nutzung::Offen,
+            nutzung_hinweis: None,
+            saetze,
+            datei_bytes: bytes,
+            db_bytes: 2 * bytes,
+            speicher_gemessen_am: None,
+            letzte_aenderung: None,
+            intake_median: Some(Duration::from_secs(600)),
+            intake_fertig: 3,
+            intake_offen: offen,
+            frische: None,
+            takt: None,
+            uhrzeiten: Vec::new(),
+            status: super::super::super::Status::Ok,
+        }
+    }
+
+    #[test]
+    fn alter_rot_nur_bei_kurzem_takt() {
+        let jetzt = OffsetDateTime::UNIX_EPOCH + time::Duration::days(10);
+        let alt = Some(jetzt - time::Duration::hours(49));
+        let frisch = Some(jetzt - time::Duration::hours(47));
+        let h6 = Some(Duration::from_secs(6 * 3600));
+        let woche = Some(Duration::from_secs(7 * 86400));
+        assert!(alter_klasse(alt, h6, jetzt).contains("alt"));
+        assert_eq!(alter_klasse(frisch, h6, jetzt), "");
+        assert_eq!(alter_klasse(alt, woche, jetzt), "");
+        assert_eq!(alter_klasse(alt, None, jetzt), "");
+        assert_eq!(alter_klasse(None, h6, jetzt), "");
+        assert_eq!(alter_klasse(alt, Some(ALTER_ROT), jetzt), "");
+    }
+
+    #[test]
+    fn uebersicht_hat_summenzeile() {
+        let zeilen = vec![
+            zeile_fuer_summe("a", 1_000, 50_000_000, 2),
+            zeile_fuer_summe("b", 2_500, 70_000_000, 1),
+        ];
+        let html = uebersicht(&zeilen, OffsetDateTime::UNIX_EPOCH, None);
+        let fuss = &html[html.find("<tfoot>").expect("Summenzeile fehlt")..];
+        assert!(fuss.contains("(2 Quellen)"));
+        assert!(fuss.contains(&zahl(3_500)), "Datensätze summiert");
+        assert!(fuss.contains(">120<"), "Platte 120 MB");
+        assert!(fuss.contains(">240<"), "DB 240 MB");
+        assert!(fuss.contains("3 offen, höchstens ≈ 30 min"));
+        assert_eq!(fuss.matches("<td").count(), 13, "Spaltenzahl wie Kopf");
+    }
 
     #[test]
     fn escaping() {
@@ -411,6 +631,23 @@ mod tests {
             "&lt;script&gt;alert(&quot;x&quot;)&lt;/script&gt; &amp; &#39;y&#39;"
         );
         assert_eq!(e("ä–ü"), "ä–ü");
+    }
+
+    #[test]
+    fn intake_seite_escapt_url_und_fehler() {
+        // advisory_seite: URL und Fehlertext stammen vom Aufrufer bzw. von
+        // der fremden Seite (gespeichertes XSS über eine Angreifer-URL).
+        let boese = "https://x.example/\"><script>alert(1)</script>?a=<img src=x onerror=1>";
+        let s = intake(&IntakeAnzeige {
+            id: Some(7),
+            quelle: Some("advisory_seite".into()),
+            status: Some("fehlgeschlagen".into()),
+            text: format!("Abruf {boese}: Ziel nicht erlaubt"),
+            ende: true,
+            herkunft: "Dienst",
+        });
+        assert!(!s.contains("<script>alert") && !s.contains("<img src=x"));
+        assert!(s.contains("&lt;script&gt;"));
     }
 
     #[test]

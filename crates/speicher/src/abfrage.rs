@@ -15,6 +15,8 @@ pub struct QuelleInfo {
     /// `None` = keine Stufe.
     pub stufe: Option<String>,
     pub nutzungsbedingungen: String,
+    /// Einordnung `offen`, `kommerziell` oder `grauzone`; `None` = unbekannt.
+    pub nutzung: Option<String>,
 }
 
 /// Metadaten einer gelieferten Datei (Herkunft eines Rohsatzes).
@@ -54,6 +56,20 @@ pub struct Datenstand {
     pub saetze: i64,
     /// Jüngste Rohdatei mit neuem Inhalt (`rohdatei.erstmals_abgerufen`).
     pub letzte_aenderung: Option<OffsetDateTime>,
+    /// Rohdateien auf der Platte (zstd), in Bytes, aus der letzten Messung
+    /// (`quelle_speicher`); `None`, solange nicht gemessen wurde.
+    pub datei_bytes: Option<i64>,
+    /// Anteil der Quelle an der Datenbank samt Indizes, in Bytes, aus der
+    /// letzten Messung; `None`, solange nicht gemessen wurde.
+    pub db_bytes: Option<i64>,
+    /// Zeitpunkt der letzten Messung des Speicherbedarfs.
+    pub speicher_gemessen_am: Option<OffsetDateTime>,
+    /// Median der Laufzeit fertiger Intakes der letzten 30 Tage, in Sekunden.
+    pub intake_median_s: Option<f64>,
+    /// Zahl der fertigen Intakes, aus denen der Median stammt.
+    pub intake_fertig: i64,
+    /// Offene Intakes (wartet oder läuft).
+    pub intake_offen: i64,
 }
 
 /// Spalten von `rohdatei` für [`RohdateiInfo`] (Makro für statische SQL-Texte).
@@ -64,11 +80,25 @@ macro_rules! rohdatei_spalten {
     };
 }
 
+/// Treffer eines Objekts: Sätze mit dem Objekt als Schlüssel (`$1`) und über
+/// `objekt_quelle` verknüpfte Sätze (Objekt `$2`/`$1`). Spalten `quelle_id`,
+/// `schluessel`.
+macro_rules! objekt_treffer {
+    () => {
+        "SELECT quelle_id, schluessel FROM rohsatz_stand WHERE schluessel = $1
+         UNION
+         SELECT oq.quelle_id, oq.schluessel
+           FROM objekt o JOIN objekt_quelle oq ON oq.objekt_id = o.id
+          WHERE o.art = $2 AND o.schluessel = $1"
+    };
+}
+
 impl Speicher {
     /// Alle Quellen.
     pub async fn quellen(&self) -> Ergebnis<Vec<QuelleInfo>> {
         Ok(sqlx::query_as(
-            "SELECT id, name, anbieter, stufe::text AS stufe, nutzungsbedingungen
+            "SELECT id, name, anbieter, stufe::text AS stufe, nutzungsbedingungen,
+                    nutzung
                FROM quelle ORDER BY id",
         )
         .fetch_all(&self.pool)
@@ -105,43 +135,69 @@ impl Speicher {
 
     /// Datenstand aller Quellen (auch ohne Sätze), eine Abfrage für alle.
     /// Gezählt wird `rohsatz_stand` (eine Zeile je Schlüssel), nicht die
-    /// komprimierte Hypertable `rohsatz`.
+    /// komprimierte Hypertable `rohsatz`. Ausnahme EPSS: Zeilen in `epss_aktuell`.
     pub async fn datenstand(&self) -> Ergebnis<Vec<Datenstand>> {
         Ok(sqlx::query_as(
             "SELECT q.id AS quelle_id,
-                    coalesce(s.n, 0) AS saetze,
-                    d.letzte AS letzte_aenderung
+                    coalesce(s.n, e.n, 0) AS saetze,
+                    d.letzte AS letzte_aenderung,
+                    m.datei_bytes, m.db_bytes, m.gemessen_am AS speicher_gemessen_am,
+                    i.median_s AS intake_median_s,
+                    coalesce(i.n, 0) AS intake_fertig,
+                    coalesce(o.n, 0) AS intake_offen
                FROM quelle q
                LEFT JOIN (SELECT quelle_id, count(*) AS n FROM rohsatz_stand
                            GROUP BY quelle_id) s ON s.quelle_id = q.id
-               LEFT JOIN (SELECT quelle_id, max(erstmals_abgerufen) AS letzte FROM rohdatei
-                           GROUP BY quelle_id) d ON d.quelle_id = q.id
+               LEFT JOIN (SELECT quelle_id, max(erstmals_abgerufen) AS letzte
+                            FROM rohdatei GROUP BY quelle_id) d ON d.quelle_id = q.id
+               LEFT JOIN quelle_speicher m ON m.quelle_id = q.id
+               -- EPSS legt keine Rohsätze an, sondern den Tagesstand in
+               -- epss_aktuell (eine Zeile je CVE): den zählen.
+               LEFT JOIN (SELECT 'epss'::text AS quelle_id, count(*) AS n
+                            FROM epss_aktuell) e ON e.quelle_id = q.id
+               LEFT JOIN (SELECT quelle_id,
+                                 percentile_cont(0.5) WITHIN GROUP (ORDER BY
+                                     extract(epoch FROM beendet_am - gestartet_am))::float8
+                                     AS median_s,
+                                 count(*) AS n
+                            FROM intake
+                           WHERE status = 'fertig' AND gestartet_am IS NOT NULL
+                             AND beendet_am > now() - interval '30 days'
+                           GROUP BY quelle_id) i ON i.quelle_id = q.id
+               LEFT JOIN (SELECT quelle_id, count(*) AS n FROM intake
+                           WHERE status IN ('wartet', 'laeuft')
+                           GROUP BY quelle_id) o ON o.quelle_id = q.id
               ORDER BY q.id",
         )
         .fetch_all(&self.pool)
         .await?)
     }
 
-    /// Jüngste Version je Quelle für einen Schlüssel (z. B. eine CVE-ID):
-    /// zusammengeführte Sicht über den eindeutigen Schlüssel, ohne Urteil.
-    pub async fn objekt_aktuell(&self, schluessel: &str) -> Ergebnis<Vec<Rohsatz>> {
+    /// Jüngste Version je Satz für ein Objekt (z. B. eine CVE-ID):
+    /// zusammengeführte Sicht ohne Urteil. Trifft Sätze mit dem Objekt als
+    /// Schlüssel und Sätze, die über `objekt_quelle` damit verknüpft sind
+    /// (z. B. GHSA- oder USN-Sätze zu einer CVE); eine Quelle kann so mehrere
+    /// Sätze beitragen.
+    pub async fn objekt_aktuell(&self, art: &str, schluessel: &str) -> Ergebnis<Vec<Rohsatz>> {
         let sql = concat!(
-            "SELECT ",
+            "WITH t AS (",
+            objekt_treffer!(),
+            ") SELECT ",
             version_spalten!(),
             "
-               FROM rohsatz_stand s
+               FROM t
+               JOIN rohsatz_stand s ON s.quelle_id = t.quelle_id AND s.schluessel = t.schluessel
                JOIN rohsatz r ON r.quelle_id = s.quelle_id AND r.schluessel = s.schluessel
                              AND r.abgerufen_von = s.version_von
-              WHERE s.schluessel = $1
-              ORDER BY r.quelle_id"
+              ORDER BY r.quelle_id, r.schluessel"
         );
         Ok(sqlx::query_as(sql)
             .bind(schluessel)
+            .bind(art)
             .fetch_all(&self.pool)
             .await?)
     }
 
-    /// Version je Quelle, die quellwerk am Stichtag (Abrufzeit) kannte.
     /// Jüngste Versionen vieler Objekte aus den genannten Quellen (Sammelabfrage
     /// für Referenzdaten), sortiert nach Schlüssel und Quelle. Schlüssel ohne
     /// Satz fehlen im Ergebnis.
@@ -170,22 +226,30 @@ impl Speicher {
             .await?)
     }
 
+    /// Wie [`Self::objekt_aktuell`], aber die Version je Satz, die quellwerk
+    /// am Stichtag (Abrufzeit) kannte. Verknüpfungen gelten unabhängig vom
+    /// Stichtag (sie sind nur anhängend).
     pub async fn objekt_am_stichtag(
         &self,
+        art: &str,
         schluessel: &str,
         stichtag: OffsetDateTime,
     ) -> Ergebnis<Vec<Rohsatz>> {
         let sql = concat!(
-            "SELECT DISTINCT ON (r.quelle_id) ",
+            "WITH t AS (",
+            objekt_treffer!(),
+            ") SELECT DISTINCT ON (r.quelle_id, r.schluessel) ",
             version_spalten!(),
             "
-               FROM rohsatz_stand s
+               FROM t
+               JOIN rohsatz_stand s ON s.quelle_id = t.quelle_id AND s.schluessel = t.schluessel
                JOIN rohsatz r ON r.quelle_id = s.quelle_id AND r.schluessel = s.schluessel
-              WHERE s.schluessel = $1 AND r.abgerufen_von <= $2
-              ORDER BY r.quelle_id, r.abgerufen_von DESC"
+              WHERE r.abgerufen_von <= $3
+              ORDER BY r.quelle_id, r.schluessel, r.abgerufen_von DESC"
         );
         Ok(sqlx::query_as(sql)
             .bind(schluessel)
+            .bind(art)
             .bind(stichtag)
             .fetch_all(&self.pool)
             .await?)

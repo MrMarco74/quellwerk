@@ -6,6 +6,10 @@
 //! <Land>"`, `kb-event-title`, `kb-event-lead` (meist „Organisation – Ort“),
 //! `kb-event-text` und Links in `kb-event-source`.
 //!
+//! Seit 2026-12-20 (kompakte Zeitleiste) ist der Vorfall ein `details` mit
+//! derselben Klasse; das Datum steht dann in `span.kb-timeline-compact-date`
+//! im `summary`, das Land weiter als Flagge.
+//!
 //! Schlüssel ist die `id`, Quellzeit nur bei tagesgenauem Datum. Unbrauchbare
 //! Einträge (ohne Titel oder Datum) werden mit Warnung übersprungen. Kein
 //! einziger Vorfall heißt, dass sich der Seitenaufbau geändert hat: Fehler,
@@ -31,7 +35,8 @@ enum Rolle {
 
 fn rolle(klassen: &str) -> Option<Rolle> {
     klassen.split_ascii_whitespace().find_map(|k| match k {
-        "kb-event-date" => Some(Rolle::Datum),
+        // seit 2026-12-20 kompakte Zeitleiste: Datum als <span> im <summary>
+        "kb-event-date" | "kb-timeline-compact-date" => Some(Rolle::Datum),
         "kb-event-title" => Some(Rolle::Titel),
         "kb-event-lead" => Some(Rolle::Lead),
         "kb-event-text" => Some(Rolle::Text),
@@ -121,7 +126,8 @@ pub fn zerlegen(bytes: &[u8], mindestens: usize) -> Ergebnis<Zerlegung> {
                     continue;
                 }
                 let klassen = attr("class").unwrap_or_default();
-                if name == "div"
+                // seit 2026-12-20 ist der Vorfall ein <details> statt <div>
+                if (name == "div" || name == "details")
                     && aktuell.is_none()
                     && klassen
                         .split_ascii_whitespace()

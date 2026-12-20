@@ -2,7 +2,8 @@
 #   QUELLWERK_DB_PASSWORT=... docker compose -f deploy/docker-compose.yml up -d
 # Das TLS-Paar (zertifikat.pem, schluessel.pem) liegt in ./tls und wird nur gelesen.
 # Schluessel der Quellen (QUELLWERK_NVD_API_KEY, QUELLWERK_VULNCHECK_TOKEN,
-# QUELLWERK_CLOUDFLARE_TOKEN) sind optional und kommen aus der Umgebung.
+# QUELLWERK_CLOUDFLARE_TOKEN, QUELLWERK_OTX_API_KEY, QUELLWERK_GREYNOISE_API_KEY,
+# QUELLWERK_SHADOWSERVER_ZUGANG, QUELLWERK_ABUSECH_AUTH_KEY) sind optional und kommen aus der Umgebung.
 name: quellwerk
 
 x-quellwerk: &quellwerk
@@ -13,6 +14,10 @@ x-quellwerk: &quellwerk
     QUELLWERK_NVD_API_KEY: ${QUELLWERK_NVD_API_KEY:-}
     QUELLWERK_VULNCHECK_TOKEN: ${QUELLWERK_VULNCHECK_TOKEN:-}
     QUELLWERK_CLOUDFLARE_TOKEN: ${QUELLWERK_CLOUDFLARE_TOKEN:-}
+    QUELLWERK_OTX_API_KEY: ${QUELLWERK_OTX_API_KEY:-}
+    QUELLWERK_GREYNOISE_API_KEY: ${QUELLWERK_GREYNOISE_API_KEY:-}
+    QUELLWERK_SHADOWSERVER_ZUGANG: ${QUELLWERK_SHADOWSERVER_ZUGANG:-}
+    QUELLWERK_ABUSECH_AUTH_KEY: ${QUELLWERK_ABUSECH_AUTH_KEY:-}
   read_only: true
   tmpfs: [/tmp]
   cap_drop: [ALL]

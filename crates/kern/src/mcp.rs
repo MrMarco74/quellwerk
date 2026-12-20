@@ -39,14 +39,18 @@ use time::OffsetDateTime;
 use time::serde::rfc3339;
 
 use crate::api::{
-    ApiFehler, Berechtigt, Lesen, Liste, QuelleHerkunft, Satz, anmelden, frische_liste,
-    limit_pruefen, objektschluessel, saetze_einhuellen,
+    ApiFehler, Berechtigt, Lesen, Liste, QuelleHerkunft, SUCHTEXT_MAX, SUCHTEXT_MIN, Satz,
+    anmelden, cve_abfrage, cve_ids, cve_quellen, frische_liste, limit_pruefen, objektschluessel,
+    saetze_einhuellen,
 };
 
 /// Standard und Obergrenze von `limit` über MCP (Ergebnisse landen im
 /// Kontext eines Modells).
 pub const LIMIT_STANDARD: i64 = 50;
 pub const LIMIT_MAX: i64 = 500;
+/// Höchstzahl verknüpfter Sätze in `qw_objekt` (Ergebnisse landen im
+/// Modellkontext); weitere über `qw_satz` oder `qw_liste`.
+pub const VERKNUEPFT_MAX: usize = 20;
 
 /// Protokollversionen, die der Server kennt (neueste zuerst).
 const VERSIONEN: &[&str] = &["2025-06-18", "2025-03-26", "2024-11-05"];
@@ -59,6 +63,10 @@ pub struct McpZustand {
     pub uhr: Arc<dyn Uhr>,
     /// Quellen, die über MCP erscheinen dürfen ([`crate::Konfig::mcp_quellen`]).
     pub freigegeben: BTreeSet<String>,
+    /// Quellen mit freigeschalteter Inhaltssuche
+    /// ([`crate::Konfig::suche_quellen`]); `qw_suche` verlangt zusätzlich die
+    /// MCP-Freigabe.
+    pub durchsuchbar: BTreeSet<String>,
 }
 
 /// Eigener Router mit genau einem Pfad, `/mcp`, hinter der Anmeldung.
@@ -198,7 +206,7 @@ pub async fn bearbeiten(z: &McpZustand, nachricht: &[u8]) -> Option<Value> {
                 }
                 Err(e) => {
                     let text = match e {
-                        ApiFehler::Ungueltig(t) => t,
+                        ApiFehler::Ungueltig(t) | ApiFehler::ZuViele(t) => t,
                         ApiFehler::Unbekannt(t) => format!("unbekannt: {t}"),
                         ApiFehler::Intern(t) => {
                             tracing::error!(fehler = %t, werkzeug = name, "MCP: interner Fehler");
@@ -246,7 +254,7 @@ const WERKZEUGE: &[Werkzeug] = &[
     Werkzeug {
         name: "qw_objekt",
         titel: "Objekt",
-        beschreibung: "Zusammengeführte Sicht auf ein Objekt (CVE, Domain, IP, Paket): jüngster Satz je Quelle, mit stichtag der damals bekannte Stand.",
+        beschreibung: "Zusammengeführte Sicht auf ein Objekt (CVE, Domain, IP, Paket): jüngster Satz je Quelle, bei CVEs auch verknüpfte Sätze mit eigener Kennung (GHSA, OSV, EUVD, USN, RHSA, Cisco, VMSA; höchstens 20, jüngste zuerst, sonst abgeschnitten=true); mit stichtag der damals bekannte Stand.",
         schema: || {
             schema(
                 json!({
@@ -255,6 +263,30 @@ const WERKZEUGE: &[Werkzeug] = &[
                     "stichtag": zeit("Stand nach Abrufzeit; ohne Angabe aktuell"),
                 }),
                 &["art", "schluessel"],
+            )
+        },
+    },
+    Werkzeug {
+        name: "qw_cve",
+        titel: "CVEs gesammelt",
+        beschreibung: "Bis zu 100 CVEs auf einmal: je CVE der jüngste Satz je Quelle (Standard: cve_org, nvd, cisa_kev, msrc) und der aktuelle EPSS-Wert, dazu der Abrufstand jeder Quelle.",
+        schema: || {
+            schema(
+                json!({
+                    "ids": {
+                        "type": "array",
+                        "items": { "type": "string" },
+                        "minItems": 1,
+                        "maxItems": crate::api::CVE_MAX,
+                        "description": "CVE-IDs, z. B. [\"CVE-2026-0001\"]",
+                    },
+                    "quellen": {
+                        "type": "array",
+                        "items": { "type": "string" },
+                        "description": "Quellen statt der Standardauswahl; epss für den EPSS-Wert",
+                    },
+                }),
+                &["ids"],
             )
         },
     },
@@ -320,7 +352,28 @@ const WERKZEUGE: &[Werkzeug] = &[
             )
         },
     },
+    Werkzeug {
+        name: "qw_suche",
+        titel: "Inhaltssuche",
+        beschreibung: "Volltextsuche (Teiltext, ohne Groß-/Kleinschreibung) im aktuellen Stand einer durchsuchbaren Quelle, z. B. Regelwerke signature_base (YARA/IOC) und sigmahq (Sigma): Stichwort oder CVE-Nummer (cve-2021-44228 oder cve_2021_44228). Treffer sortiert nach Schlüssel, mit Cursor.",
+        schema: || {
+            schema(
+                json!({
+                    "quelle": { "type": "string", "description": "durchsuchbare Quelle, z. B. sigmahq oder signature_base" },
+                    "text": { "type": "string", "minLength": SUCHTEXT_MIN, "maxLength": SUCHTEXT_MAX },
+                    "cursor": { "type": "string", "description": "naechster_cursor der Vorseite" },
+                    "limit": { "type": "integer", "minimum": 1, "maximum": MCP_SUCHE_LIMIT_MAX, "default": MCP_SUCHE_LIMIT_STANDARD },
+                }),
+                &["quelle", "text"],
+            )
+        },
+    },
 ];
+
+/// `qw_suche`: Standard und Obergrenze von `limit` (ganze Regeltexte, der
+/// Kontext eines Modells ist knapp).
+pub const MCP_SUCHE_LIMIT_STANDARD: i64 = 20;
+pub const MCP_SUCHE_LIMIT_MAX: i64 = 100;
 
 fn schema(eigenschaften: Value, pflicht: &[&str]) -> Value {
     json!({
@@ -386,6 +439,13 @@ struct ObjektArg {
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
+struct CveArg {
+    ids: Vec<String>,
+    quellen: Option<Vec<String>>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
 struct SatzArg {
     quelle: String,
     schluessel: String,
@@ -399,6 +459,15 @@ struct StichtagArg {
     quelle: String,
     #[serde(default, with = "rfc3339::option")]
     stichtag: Option<OffsetDateTime>,
+    limit: Option<i64>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct SucheArg {
+    quelle: String,
+    text: String,
+    cursor: Option<String>,
     limit: Option<i64>,
 }
 
@@ -511,10 +580,50 @@ async fn aufrufen(z: &McpZustand, name: &str, args: Value) -> Ergebnis<Value> {
             let a: ObjektArg = argumente(args)?;
             let schluessel = objektschluessel(&a.art, &a.schluessel)?;
             let saetze = match a.stichtag {
-                Some(t) => s.objekt_am_stichtag(&schluessel, t).await?,
-                None => s.objekt_aktuell(&schluessel).await?,
+                Some(t) => s.objekt_am_stichtag(&a.art, &schluessel, t).await?,
+                None => s.objekt_aktuell(&a.art, &schluessel).await?,
             };
-            z.saetze(saetze, None).await
+            // Erst die Freigabe, dann deckeln: sonst verdrängen nicht
+            // freigegebene Quellen die sichtbaren Sätze, und `abgeschnitten`
+            // verriete, dass es solche Sätze gibt.
+            let saetze: Vec<_> = saetze
+                .into_iter()
+                .filter(|s| z.freigegeben.contains(&s.quelle_id))
+                .collect();
+            let (saetze, abgeschnitten) =
+                crate::api::verknuepfte_deckeln(saetze, &schluessel, VERKNUEPFT_MAX);
+            let mut v = z.saetze(saetze, None).await?;
+            if let Some(o) = v.as_object_mut() {
+                o.insert("abgeschnitten".into(), Value::Bool(abgeschnitten));
+            }
+            Ok(v)
+        }
+        "qw_cve" => {
+            let a: CveArg = argumente(args)?;
+            let ids = cve_ids(&a.ids.join(","))?;
+            // Nur freigegebene Quellen (EPSS hat keine Rohsätze und läuft
+            // nicht durch den Filter in `saetze`, darum hier gesperrt); eine
+            // nicht freigegebene genannte Quelle gilt als unbekannt.
+            let karte = crate::api::quellen_karte(s).await?;
+            let bekannt = |q: &str| z.freigegeben.contains(q) && karte.contains_key(q);
+            let liste = a.quellen.map(|q| q.join(","));
+            let quellen = cve_quellen(liste.as_deref(), bekannt)?;
+            let (stand, daten) = cve_abfrage(s, ids, &quellen).await?;
+            #[derive(serde::Serialize)]
+            struct Antwort {
+                anzahl: usize,
+                #[serde(with = "rfc3339")]
+                abgefragt_am: OffsetDateTime,
+                quellen: Vec<crate::api::CveStand>,
+                daten: Vec<crate::api::CveEintrag>,
+            }
+            serde_json::to_value(Antwort {
+                anzahl: daten.len(),
+                abgefragt_am: z.uhr.jetzt(),
+                quellen: stand,
+                daten,
+            })
+            .map_err(|e| ApiFehler::Intern(e.to_string()))
         }
         "qw_satz" => {
             let a: SatzArg = argumente(args)?;
@@ -561,6 +670,24 @@ async fn aufrufen(z: &McpZustand, name: &str, args: Value) -> Ergebnis<Value> {
             let weiter = crate::api::zeitreihe_weiter(&saetze, l);
             z.saetze_mit_cursor(saetze, Some(l), weiter).await
         }
+        "qw_suche" => {
+            let a: SucheArg = argumente(args)?;
+            // Erst die MCP-Freigabe, dann die Suche: beides antwortet wie
+            // "unbekannt", damit nichts über gesperrte Quellen verraten wird.
+            z.quelle_pruefen(&a.quelle)?;
+            if !z.durchsuchbar.contains(&a.quelle) {
+                return Err(ApiFehler::Unbekannt(format!(
+                    "durchsuchbare Quelle {}",
+                    a.quelle
+                )));
+            }
+            let text = crate::api::suchtext_pruefen(&a.text)?;
+            let l = limit_pruefen(a.limit, MCP_SUCHE_LIMIT_STANDARD, MCP_SUCHE_LIMIT_MAX)?;
+            let nach = crate::api::suche_start(a.cursor.as_deref())?;
+            let saetze = s.suche(&a.quelle, text, nach.as_deref(), l).await?;
+            let weiter = crate::api::suche_weiter(&saetze, l);
+            z.saetze_mit_cursor(saetze, Some(l), weiter).await
+        }
         _ => Err(ApiFehler::Unbekannt(format!("Werkzeug {name}"))),
     }
 }
@@ -572,7 +699,7 @@ mod tests {
     #[test]
     fn werkzeuge_nur_lesend_und_beschrieben() {
         let w = werkzeuge();
-        assert_eq!(w.len(), 7);
+        assert_eq!(w.len(), 9);
         for t in &w {
             assert_eq!(t["annotations"]["readOnlyHint"], json!(true), "{t}");
             assert!(

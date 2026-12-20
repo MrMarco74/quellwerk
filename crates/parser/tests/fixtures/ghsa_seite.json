@@ -1,0 +1,150 @@
+[
+ {
+  "ghsa_id": "GHSA-4j9p-q6f9-vmwg",
+  "cve_id": "CVE-2026-136173",
+  "url": "https://api.github.com/advisories/GHSA-4j9p-q6f9-vmwg",
+  "html_url": "https://github.com/advisories/GHSA-4j9p-q6f9-vmwg",
+  "summary": "Cross-Site Scripting in beispiel Icon via an SVG Loaded Through the src Property",
+  "description": "Cross-site scripting in the icon component: an SVG loaded through the src property is rendered without sanitization.",
+  "type": "reviewed",
+  "severity": "low",
+  "repository_advisory_url": "https://api.github.com/repos/beispiel/web-components/security-advisories/GHSA-4j9p-q6f9-vmwg",
+  "source_code_location": "https://github.com/beispiel/web-components",
+  "identifiers": [
+   {
+    "value": "GHSA-4j9p-q6f9-vmwg",
+    "type": "GHSA"
+   },
+   {
+    "value": "CVE-2026-136173",
+    "type": "CVE"
+   }
+  ],
+  "references": [
+   "https://github.com/beispiel/web-components/security/advisories/GHSA-4j9p-q6f9-vmwg",
+   "https://nvd.nist.gov/vuln/detail/CVE-2026-136173",
+   "https://github.com/advisories/GHSA-4j9p-q6f9-vmwg"
+  ],
+  "published_at": "2026-12-18T23:21:04Z",
+  "updated_at": "2026-12-18T23:21:14Z",
+  "github_reviewed_at": "2026-12-18T23:21:04Z",
+  "nvd_published_at": "2026-12-03T12:18:05Z",
+  "withdrawn_at": null,
+  "vulnerabilities": [
+   {
+    "package": {
+     "ecosystem": "maven",
+     "name": "com.beispiel:beispiel"
+    },
+    "vulnerable_version_range": ">= 24.2.0, <= 24.2.13",
+    "first_patched_version": null,
+    "vulnerable_functions": []
+   },
+   {
+    "package": {
+     "ecosystem": "maven",
+     "name": "com.beispiel:beispiel"
+    },
+    "vulnerable_version_range": ">= 24.3.0, <= 24.3.21",
+    "first_patched_version": null,
+    "vulnerable_functions": []
+   }
+  ],
+  "cvss_severities": {
+   "cvss_v3": {
+    "vector_string": null,
+    "score": 0.0
+   },
+   "cvss_v4": {
+    "vector_string": "CVSS:4.0/AV:N/AC:L/AT:P/PR:N/UI:P/VC:N/VI:N/VA:N/SC:L/SI:L/SA:N",
+    "score": 2.3
+   }
+  },
+  "cwes": [
+   {
+    "cwe_id": "CWE-79",
+    "name": "Improper Neutralization of Input During Web Page Generation"
+   }
+  ],
+  "credits": [
+   {
+    "user": {
+     "login": "beispiel-nutzer",
+     "id": 1,
+     "type": "User"
+    },
+    "type": "reporter"
+   }
+  ],
+  "comments": 0,
+  "cvss": {
+   "vector_string": null,
+   "score": null
+  },
+  "epss": {
+   "percentage": 0.00683,
+   "percentile": 0.53906
+  }
+ },
+ {
+  "ghsa_id": "GHSA-74m8-whmf-rxrq",
+  "cve_id": null,
+  "url": "https://api.github.com/advisories/GHSA-74m8-whmf-rxrq",
+  "html_url": "https://github.com/advisories/GHSA-74m8-whmf-rxrq",
+  "summary": "Duplicate Advisory: beispiel Spreadsheet allows unauthorized cell comment modification on protected sheets",
+  "description": "Duplicate advisory, withdrawn.",
+  "type": "reviewed",
+  "severity": "medium",
+  "repository_advisory_url": null,
+  "source_code_location": "",
+  "identifiers": [
+   {
+    "value": "GHSA-74m8-whmf-rxrq",
+    "type": "GHSA"
+   }
+  ],
+  "references": [
+   "https://nvd.nist.gov/vuln/detail/CVE-2026-93547",
+   "https://github.com/beispiel/flow-components/pull/9905",
+   "https://github.com/advisories/GHSA-74m8-whmf-rxrq"
+  ],
+  "published_at": "2026-09-30T15:31:33Z",
+  "updated_at": "2026-12-18T20:49:50Z",
+  "github_reviewed_at": "2026-12-18T20:49:48Z",
+  "nvd_published_at": "2026-09-30T14:17:34Z",
+  "withdrawn_at": "2026-12-18T20:49:48Z",
+  "vulnerabilities": [
+   {
+    "package": {
+     "ecosystem": "maven",
+     "name": "com.beispiel:beispiel"
+    },
+    "vulnerable_version_range": ">= 23.1.0, < 23.6.14",
+    "first_patched_version": "23.6.14",
+    "vulnerable_functions": []
+   }
+  ],
+  "cvss_severities": {
+   "cvss_v3": {
+    "vector_string": null,
+    "score": 0.0
+   },
+   "cvss_v4": {
+    "vector_string": "CVSS:4.0/AV:N/AC:L/AT:N/PR:L/UI:N/VC:N/VI:L/VA:N/SC:N/SI:N/SA:N/E:X/CR:X/IR:X/AR:X/MAV:X/MAC:X/MAT:X/MPR:X/MUI:X/MVC:X/MVI:X/MVA:X/MSC:X/MSI:X/MSA:X/S:X/AU:X/R:X/V:X/RE:X/U:X",
+    "score": 5.3
+   }
+  },
+  "cwes": [
+   {
+    "cwe_id": "CWE-285",
+    "name": "Improper Authorization"
+   }
+  ],
+  "credits": [],
+  "comments": 0,
+  "cvss": {
+   "vector_string": null,
+   "score": null
+  }
+ }
+]

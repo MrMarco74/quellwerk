@@ -1,8 +1,25 @@
 //! Zusammenbau der echten Abrufer aus der Konfiguration.
 //!
 //! Bekannte Quellkennungen: `cisa_kev`, `vulncheck_kev`, `cve_org`, `nvd`,
+//! `nvd_cpe`, `epss`, `euvd`, `euvd_exploited`,
 //! `ransomware_live`, `ransomlook`, `konbriefing`, `sec_8k`,
-//! `cloudflare_radar`, `news_searxng`. Der Anbieter kommt aus der
+//! `cloudflare_radar`, `news_searxng`, `msrc`, `debian_tracker`, `alpine_secdb`,
+//! `rhel_csaf`, `rhel_vex`, `osv`, `ghsa`, `ubuntu_usn`, `cisco_psirt`,
+//! `broadcom_vmsa`, `exploitdb`, `metasploit`, `poc_github`, `nuclei_templates`,
+//! `threatfox`, `urlhaus`, `malwarebazaar`, `feodo`, `ssvc_certcc`, `cwe`,
+//! `mitre_attack`, `fortinet_psirt`, `oracle_cpu`, `ivanti_advisory`,
+//! `vulnrichment`, `p0_itw`, `endoflife`, `repology`, `rss`,
+//! `cisa_ics_csaf`, `otx`, `greynoise`, `shadowserver`,
+//! `csaf_aggregator`, `bsi_wid`, `signature_base`,
+//! `sigmahq`, `advisory_seite` (nur auf Anforderung, siehe
+//! `abrufer::quellen::advisory_seite`; Grenzen aus `erlaubte_ports`,
+//! `max_antwort_bytes`, `abruf_zeitlimit_s`, `hoechstalter_s`).
+//!
+//! Jede ganz gelesene Antwort ist begrenzt ([`standard_grenze`], je Quelle
+//! über `max_antwort_bytes` überschreibbar): Quellen mit großen Gesamtdateien
+//! (abuse.ch-Volldumps, Archive, große JSON-Kataloge) haben eine eigene,
+//! großzügige Grenze, alle anderen [`abrufer::http::STANDARD_MAX_BYTES`].
+//! Der Anbieter kommt aus der
 //! Konfiguration (so prüft `planeintraege` nichts Doppeltes), ebenso eine
 //! abweichende Basisadresse (`url`) und der User-Agent (`user_agent`, SEC).
 //! Geheimnisse kommen nie aus der Konfigurationsdatei. Quelle ist zuerst die
@@ -15,32 +32,65 @@
 //!   nicht eingeplant.
 //! - `nvd` / `QUELLWERK_NVD_API_KEY`: fehlt er, läuft NVD mit dem Limit ohne
 //!   Schlüssel (5 Anfragen je 30 s, eine gleichzeitig), egal was konfiguriert ist.
+//!   Derselbe Schlüssel gilt für `nvd_cpe` (gleicher Anbieter, gleiches Limit).
 //! - `cloudflare_radar` / `QUELLWERK_CLOUDFLARE_TOKEN`: fehlt es, wird
 //!   Cloudflare Radar nicht eingeplant.
+//! - `ghsa` / `QUELLWERK_GITHUB_TOKEN` (optional): fehlt es, läuft GitHub mit
+//!   dem Limit ohne Token (50 Anfragen je Stunde, eine gleichzeitig; GitHub
+//!   erlaubt 60), egal was konfiguriert ist.
+//! - `abusech` / `QUELLWERK_ABUSECH_AUTH_KEY`: ein Auth-Key für `threatfox`,
+//!   `urlhaus` und `malwarebazaar`; fehlt er, werden die drei nicht
+//!   eingeplant. `feodo` braucht keinen.
+//! - `otx` / `QUELLWERK_OTX_API_KEY`: fehlt er, wird OTX nicht eingeplant.
+//! - `greynoise` / `QUELLWERK_GREYNOISE_API_KEY`: fehlt er, wird GreyNoise
+//!   nicht eingerichtet (die Quelle läuft ohnehin nur auf Anforderung).
+//! - `shadowserver` / `QUELLWERK_SHADOWSERVER_ZUGANG` (`<schlüssel>:<secret>`):
+//!   fehlt er oder hat er kein gültiges Format, wird Shadowserver nicht
+//!   eingeplant.
 //!
-//! SearXNG ohne `url` (Instanz noch offen) wird nicht eingeplant.
+//! SearXNG ohne `url` (Instanz noch offen) wird nicht eingeplant, `rss` mit
+//! fehlerhafter Feedliste (Parametersätze) ebenfalls nicht.
 
 use std::collections::HashMap;
 use std::sync::Arc;
 use std::time::Duration;
 
-use abrufer::http::{Geheimnis, Http, HttpFehler, HttpKonfig};
+use abrufer::http::{Geheimnis, Http, HttpFehler, HttpKonfig, STANDARD_MAX_BYTES};
 use abrufer::quellen::{
-    CisaKev, CloudflareRadar, CveOrg, CveVorrat, KonBriefing, Nvd, RansomLook, RansomwareLive,
-    Searxng, SecEdgar, VulnCheck, cisa_kev, cloudflare_radar, cve_org, konbriefing, leakseiten,
-    nvd, sec_edgar, vulncheck,
+    AbuseCh, AdvisoryKonfig, AdvisorySeite, Alpine, BroadcomVmsa, CisaCsaf, CisaKev, CiscoPsirt,
+    CloudflareRadar, Csaf, CveOrg, CveVorrat, Cwe, Debian, EndOfLife, Epss, Euvd, EuvdAusgenutzt,
+    Feodo, FortinetPsirt, Gesamtdatei, Ghsa, Greynoise, IvantiAdvisory, KonBriefing, MitreAttack,
+    Msrc, Nvd, NvdCpe, OracleCpu, Osv, Otx, P0Itw, RansomLook, RansomwareLive, RedHatCsaf,
+    RegelArchiv, Regelwerk, Repology, Rss, Searxng, SecEdgar, Shadowserver, SsvcCertcc, UbuntuUsn,
+    VulnCheck, Vulnrichment, abusech, alpine, broadcom_vmsa, cisa_csaf, cisa_kev, cisco_psirt,
+    cloudflare_radar, csaf, cve_org, cwe, debian, endoflife, epss, euvd, fortinet_psirt,
+    gesamtdatei, ghsa, greynoise, ivanti_advisory, konbriefing, leakseiten, mitre_attack, msrc,
+    nvd, nvd_cpe, oracle_cpu, osv, otx, p0_itw, redhat_csaf, regelarchiv, repology, rss, sec_edgar,
+    shadowserver, ssvc_certcc, ubuntu_usn, vulncheck, vulnrichment,
 };
+use abrufer::zielpruefung::Zielregeln;
 use abrufer::{AbrufFehler, Abrufer, IntakeBuch, Uhr, Zukunft};
 use speicher::{Klartext, Speicher, UMGEBUNG_ZUGANGSSCHLUESSEL, Zugangsschluessel};
 
 use crate::konfig::{Anbieter, Konfig};
 
-pub use speicher::{UMGEBUNG_CLOUDFLARE, UMGEBUNG_NVD, UMGEBUNG_VULNCHECK};
+pub use speicher::{
+    UMGEBUNG_ABUSECH, UMGEBUNG_CLOUDFLARE, UMGEBUNG_GITHUB, UMGEBUNG_GREYNOISE, UMGEBUNG_NVD,
+    UMGEBUNG_OTX, UMGEBUNG_SHADOWSERVER, UMGEBUNG_VULNCHECK,
+};
 
 /// NVD ohne API-Schlüssel: 5 Anfragen je 30 s.
 pub const NVD_OHNE_SCHLUESSEL: Anbieter = Anbieter {
     anfragen: 5,
     fenster_s: 30,
+    parallel: 1,
+};
+
+/// GitHub ohne Token: 50 Anfragen je Stunde (GitHub erlaubt 60 je Stunde und
+/// Adresse; der Rest bleibt für Wiederholungen).
+pub const GITHUB_OHNE_TOKEN: Anbieter = Anbieter {
+    anfragen: 50,
+    fenster_s: 3600,
     parallel: 1,
 };
 
@@ -50,6 +100,13 @@ pub struct Geheimnisse {
     pub vulncheck: Option<Geheimnis>,
     pub nvd: Option<Geheimnis>,
     pub cloudflare: Option<Geheimnis>,
+    pub github: Option<Geheimnis>,
+    /// abuse.ch Auth-Key (ThreatFox, URLhaus, MalwareBazaar).
+    pub abusech: Option<Geheimnis>,
+    pub otx: Option<Geheimnis>,
+    pub greynoise: Option<Geheimnis>,
+    /// `<schlüssel>:<secret>` in einem Wert.
+    pub shadowserver: Option<Geheimnis>,
 }
 
 impl Geheimnisse {
@@ -58,6 +115,11 @@ impl Geheimnisse {
             vulncheck: Geheimnis::aus_umgebung(UMGEBUNG_VULNCHECK),
             nvd: Geheimnis::aus_umgebung(UMGEBUNG_NVD),
             cloudflare: Geheimnis::aus_umgebung(UMGEBUNG_CLOUDFLARE),
+            github: Geheimnis::aus_umgebung(UMGEBUNG_GITHUB),
+            abusech: Geheimnis::aus_umgebung(UMGEBUNG_ABUSECH),
+            otx: Geheimnis::aus_umgebung(UMGEBUNG_OTX),
+            greynoise: Geheimnis::aus_umgebung(UMGEBUNG_GREYNOISE),
+            shadowserver: Geheimnis::aus_umgebung(UMGEBUNG_SHADOWSERVER),
         }
     }
 
@@ -76,6 +138,11 @@ impl Geheimnisse {
             vulncheck: waehlen("vulncheck_kev", UMGEBUNG_VULNCHECK),
             nvd: waehlen("nvd", UMGEBUNG_NVD),
             cloudflare: waehlen("cloudflare_radar", UMGEBUNG_CLOUDFLARE),
+            github: waehlen("ghsa", UMGEBUNG_GITHUB),
+            abusech: waehlen("abusech", UMGEBUNG_ABUSECH),
+            otx: waehlen("otx", UMGEBUNG_OTX),
+            greynoise: waehlen("greynoise", UMGEBUNG_GREYNOISE),
+            shadowserver: waehlen("shadowserver", UMGEBUNG_SHADOWSERVER),
         }
     }
 
@@ -116,9 +183,19 @@ impl Geheimnisse {
             vulncheck = g.vulncheck.is_some(),
             nvd = g.nvd.is_some(),
             cloudflare = g.cloudflare.is_some(),
+            github = g.github.is_some(),
+            abusech = g.abusech.is_some(),
+            otx = g.otx.is_some(),
+            greynoise = g.greynoise.is_some(),
+            shadowserver = g.shadowserver.is_some(),
             vulncheck_aus_db = aus_db("vulncheck_kev"),
             nvd_aus_db = aus_db("nvd"),
             cloudflare_aus_db = aus_db("cloudflare_radar"),
+            github_aus_db = aus_db("ghsa"),
+            abusech_aus_db = aus_db("abusech"),
+            otx_aus_db = aus_db("otx"),
+            greynoise_aus_db = aus_db("greynoise"),
+            shadowserver_aus_db = aus_db("shadowserver"),
             "Zugänge der Quellen geladen"
         );
         g
@@ -195,6 +272,22 @@ pub struct Bezuege {
     pub buch: Option<Arc<dyn IntakeBuch>>,
 }
 
+/// Standardgrenze einer ganz gelesenen Antwort je Quelle in Bytes. Die
+/// Werte liegen mit Reserve über den heutigen Größen der jeweils größten
+/// Datei (Stand Ende 2026).
+pub fn standard_grenze(id: &str) -> u64 {
+    const MIB: u64 = 1024 * 1024;
+    match id {
+        // Volldumps als ZIP (MalwareBazaar mehrere hundert MiB)
+        "threatfox" | "urlhaus" | "malwarebazaar" => 1024 * MIB,
+        // Repository-Archive und große Kataloge (Zehner-MiB)
+        "exploitdb" | "metasploit" | "poc_github" | "nuclei_templates" | "signature_base"
+        | "sigmahq" | "mitre_attack" | "vulncheck_kev" | "rhel_csaf" | "rhel_vex" | "nvd_cpe"
+        | "msrc" | "debian_tracker" | "cwe" => 256 * MIB,
+        _ => STANDARD_MAX_BYTES,
+    }
+}
+
 /// Baut die Abrufer aller bekannten, konfigurierten Quellen. Ohne NVD-Schlüssel
 /// wird das Limit des NVD-Anbieters in `konfig` herabgesetzt; deshalb vor
 /// `konfig.limits()` aufrufen.
@@ -207,14 +300,28 @@ pub fn abrufer_bauen(
     let http = Http::neu(&HttpKonfig::default())?;
     let mut abrufer: Vec<Arc<dyn Abrufer>> = Vec::new();
     let mut nvd_anbieter = None;
+    let mut github_anbieter = None;
     for (id, q) in &konfig.quelle {
         let anbieter = q.anbieter.as_str();
+        // advisory_seite liest mit eigenem Zugang und deutet
+        // `max_antwort_bytes` selbst.
+        let grenze = match id.as_str() {
+            "advisory_seite" => standard_grenze(id),
+            _ => q.max_antwort_bytes.unwrap_or_else(|| standard_grenze(id)),
+        };
+        let http = http.mit_grenze(grenze);
         let url = |standard: &'static str| q.url.clone().unwrap_or_else(|| standard.to_owned());
         match id.as_str() {
             "cisa_kev" => abrufer.push(Arc::new(CisaKev::neu(
                 id,
                 anbieter,
                 &url(cisa_kev::URL),
+                http.clone(),
+            ))),
+            "epss" => abrufer.push(Arc::new(Epss::neu(
+                id,
+                anbieter,
+                &url(epss::URL),
                 http.clone(),
             ))),
             "vulncheck_kev" => match &geheimnisse.vulncheck {
@@ -246,6 +353,23 @@ pub fn abrufer_bauen(
                     id,
                     anbieter,
                     &url(nvd::URL),
+                    geheimnisse.nvd.clone(),
+                    Arc::clone(&uhr),
+                    http.clone(),
+                );
+                if let Some(b) = &bezuege.buch {
+                    a = a.mit_buch(Arc::clone(b));
+                }
+                abrufer.push(Arc::new(a));
+            }
+            "nvd_cpe" => {
+                if geheimnisse.nvd.is_none() {
+                    nvd_anbieter = Some(q.anbieter.clone());
+                }
+                let mut a = NvdCpe::neu(
+                    id,
+                    anbieter,
+                    &url(nvd_cpe::URL),
                     geheimnisse.nvd.clone(),
                     Arc::clone(&uhr),
                     http.clone(),
@@ -315,11 +439,383 @@ pub fn abrufer_bauen(
                     "kein Cloudflare-Token, Quelle nicht eingeplant"
                 ),
             },
+            "msrc" => abrufer.push(Arc::new(Msrc::neu(
+                id,
+                anbieter,
+                &url(msrc::URL),
+                Arc::clone(&uhr),
+                http.clone(),
+            ))),
+            "debian_tracker" => abrufer.push(Arc::new(Debian::neu(
+                id,
+                anbieter,
+                &url(debian::URL),
+                http.clone(),
+            ))),
+            "alpine_secdb" => abrufer.push(Arc::new(Alpine::neu(
+                id,
+                anbieter,
+                &url(alpine::URL),
+                http.clone(),
+            ))),
+            "cisco_psirt" => abrufer.push(Arc::new(CiscoPsirt::neu(
+                id,
+                anbieter,
+                &url(cisco_psirt::URL),
+                http.clone(),
+            ))),
+            "broadcom_vmsa" => abrufer.push(Arc::new(BroadcomVmsa::neu(
+                id,
+                anbieter,
+                &url(broadcom_vmsa::URL),
+                Arc::clone(&uhr),
+                http.clone(),
+            ))),
+            "exploitdb" | "metasploit" | "poc_github" | "nuclei_templates" => {
+                let format = match id.as_str() {
+                    "exploitdb" => gesamtdatei::Format::ExploitDb,
+                    "metasploit" => gesamtdatei::Format::Metasploit,
+                    "poc_github" => gesamtdatei::Format::PocGithub,
+                    _ => gesamtdatei::Format::NucleiTemplates,
+                };
+                abrufer.push(Arc::new(Gesamtdatei::neu(
+                    id,
+                    anbieter,
+                    &url(format.url()),
+                    format,
+                    http.clone(),
+                )));
+            }
+            "ssvc_certcc" => abrufer.push(Arc::new(SsvcCertcc::neu(
+                id,
+                anbieter,
+                &url(ssvc_certcc::URL),
+                http.clone(),
+            ))),
+            "cwe" => abrufer.push(Arc::new(Cwe::neu(
+                id,
+                anbieter,
+                &url(cwe::URL),
+                http.clone(),
+            ))),
+            "mitre_attack" => abrufer.push(Arc::new(MitreAttack::neu(
+                id,
+                anbieter,
+                &url(mitre_attack::URL),
+                http.clone(),
+            ))),
+            // Die CSAF-Ablagen stehen fest (der Schutz prüft Links dagegen);
+            // `url` ändert nur die Adresse des Feeds.
+            "fortinet_psirt" => abrufer.push(Arc::new(FortinetPsirt::neu(
+                id,
+                anbieter,
+                &url(fortinet_psirt::URL),
+                fortinet_psirt::CSAF_BASIS,
+                Arc::clone(&uhr),
+                http.clone(),
+            ))),
+            "oracle_cpu" => abrufer.push(Arc::new(OracleCpu::neu(
+                id,
+                anbieter,
+                &url(oracle_cpu::URL),
+                oracle_cpu::CSAF_BASIS,
+                Arc::clone(&uhr),
+                http.clone(),
+            ))),
+            "ivanti_advisory" => abrufer.push(Arc::new(IvantiAdvisory::neu(
+                id,
+                anbieter,
+                &url(ivanti_advisory::URL),
+                http.clone(),
+            ))),
+            "vulnrichment" => {
+                let mut a = Vulnrichment::neu(
+                    id,
+                    anbieter,
+                    &url(vulnrichment::URL),
+                    Arc::clone(&uhr),
+                    http.clone(),
+                );
+                if let Some(b) = &bezuege.buch {
+                    a = a.mit_buch(Arc::clone(b));
+                }
+                abrufer.push(Arc::new(a));
+            }
+            "p0_itw" => abrufer.push(Arc::new(P0Itw::neu(
+                id,
+                anbieter,
+                &url(p0_itw::URL),
+                http.clone(),
+            ))),
+            "endoflife" => abrufer.push(Arc::new(EndOfLife::neu(
+                id,
+                anbieter,
+                &url(endoflife::URL),
+                http.clone(),
+            ))),
+            "repology" => abrufer.push(Arc::new(Repology::neu(
+                id,
+                anbieter,
+                &url(repology::URL),
+                Arc::clone(&uhr),
+                http.clone(),
+            ))),
+            "cisa_ics_csaf" => {
+                let mut a = CisaCsaf::neu(
+                    id,
+                    anbieter,
+                    &url(cisa_csaf::URL),
+                    Arc::clone(&uhr),
+                    http.clone(),
+                );
+                if let Some(b) = &bezuege.buch {
+                    a = a.mit_buch(Arc::clone(b));
+                }
+                abrufer.push(Arc::new(a));
+            }
+            "csaf_aggregator" | "bsi_wid" => {
+                let (standard, modus) = if id == "bsi_wid" {
+                    (csaf::BSI_WID_URL, csaf::Modus::Verzeichnis)
+                } else {
+                    (csaf::AGGREGATOR_URL, csaf::Modus::Aggregator)
+                };
+                let mut a = Csaf::neu(
+                    id,
+                    anbieter,
+                    &url(standard),
+                    modus,
+                    Arc::clone(&uhr),
+                    http.clone(),
+                );
+                if let Some(b) = &bezuege.buch {
+                    a = a.mit_buch(Arc::clone(b));
+                }
+                abrufer.push(Arc::new(a));
+            }
+            "signature_base" | "sigmahq" => {
+                let regelwerk = if id == "signature_base" {
+                    Regelwerk::SignatureBase
+                } else {
+                    Regelwerk::Sigma
+                };
+                // Eine abweichende `url` (Spiegel) stellt API und Archiv.
+                abrufer.push(Arc::new(RegelArchiv::neu(
+                    id,
+                    anbieter,
+                    regelwerk,
+                    &url(regelarchiv::API),
+                    &url(regelarchiv::ARCHIV),
+                    http.clone(),
+                )));
+            }
+            "rhel_csaf" | "rhel_vex" => {
+                let verzeichnis = if id == "rhel_csaf" {
+                    redhat_csaf::Verzeichnis::Advisories
+                } else {
+                    redhat_csaf::Verzeichnis::Vex
+                };
+                let mut a = RedHatCsaf::neu(
+                    id,
+                    anbieter,
+                    &url(redhat_csaf::URL),
+                    verzeichnis,
+                    Arc::clone(&uhr),
+                    http.clone(),
+                );
+                if let Some(b) = &bezuege.buch {
+                    a = a.mit_buch(Arc::clone(b));
+                }
+                abrufer.push(Arc::new(a));
+            }
+            "osv" => {
+                let mut a = Osv::neu(id, anbieter, &url(osv::URL), Arc::clone(&uhr), http.clone());
+                if let Some(b) = &bezuege.buch {
+                    a = a.mit_buch(Arc::clone(b));
+                }
+                abrufer.push(Arc::new(a));
+            }
+            "ghsa" => {
+                if geheimnisse.github.is_none() {
+                    github_anbieter = Some(anbieter.to_owned());
+                }
+                let mut a = Ghsa::neu(
+                    id,
+                    anbieter,
+                    &url(ghsa::URL),
+                    geheimnisse.github.clone(),
+                    Arc::clone(&uhr),
+                    http.clone(),
+                );
+                if let Some(b) = &bezuege.buch {
+                    a = a.mit_buch(Arc::clone(b));
+                }
+                abrufer.push(Arc::new(a));
+            }
+            "otx" => match &geheimnisse.otx {
+                Some(s) => {
+                    let mut a = Otx::neu(
+                        id,
+                        anbieter,
+                        &url(otx::URL),
+                        s.clone(),
+                        Arc::clone(&uhr),
+                        http.clone(),
+                    );
+                    if let Some(b) = &bezuege.buch {
+                        a = a.mit_buch(Arc::clone(b));
+                    }
+                    abrufer.push(Arc::new(a));
+                }
+                None => tracing::warn!(
+                    quelle = %id,
+                    umgebung = UMGEBUNG_OTX,
+                    "kein OTX-Schlüssel, Quelle nicht eingeplant"
+                ),
+            },
+            "greynoise" => match &geheimnisse.greynoise {
+                Some(s) => abrufer.push(Arc::new(Greynoise::neu(
+                    id,
+                    anbieter,
+                    &url(greynoise::URL),
+                    s.clone(),
+                    http.clone(),
+                ))),
+                None => tracing::warn!(
+                    quelle = %id,
+                    umgebung = UMGEBUNG_GREYNOISE,
+                    "kein GreyNoise-Schlüssel, Quelle nicht eingerichtet"
+                ),
+            },
+            "shadowserver" => match geheimnisse
+                .shadowserver
+                .as_ref()
+                .map(shadowserver::zugang_teilen)
+            {
+                Some(Some((schluessel, secret))) => abrufer.push(Arc::new(Shadowserver::neu(
+                    id,
+                    anbieter,
+                    &url(shadowserver::API_URL),
+                    shadowserver::DOWNLOAD_URL,
+                    schluessel,
+                    secret,
+                    Arc::clone(&uhr),
+                    http.clone(),
+                ))),
+                Some(None) => tracing::warn!(
+                    quelle = %id,
+                    umgebung = UMGEBUNG_SHADOWSERVER,
+                    "Shadowserver-Zugang nicht im Format <schlüssel>:<secret>, Quelle nicht eingeplant"
+                ),
+                None => tracing::warn!(
+                    quelle = %id,
+                    umgebung = UMGEBUNG_SHADOWSERVER,
+                    "kein Shadowserver-Zugang, Quelle nicht eingeplant"
+                ),
+            },
+            "euvd" => {
+                let mut a = Euvd::neu(
+                    id,
+                    anbieter,
+                    &url(euvd::URL),
+                    Arc::clone(&uhr),
+                    http.clone(),
+                );
+                if let Some(b) = &bezuege.buch {
+                    a = a.mit_buch(Arc::clone(b));
+                }
+                abrufer.push(Arc::new(a));
+            }
+            "euvd_exploited" => abrufer.push(Arc::new(EuvdAusgenutzt::neu(
+                id,
+                anbieter,
+                &url(euvd::URL),
+                http.clone(),
+            ))),
+            "ubuntu_usn" => abrufer.push(Arc::new(UbuntuUsn::neu(
+                id,
+                anbieter,
+                &url(ubuntu_usn::URL),
+                Arc::clone(&uhr),
+                http.clone(),
+            ))),
+            "threatfox" | "urlhaus" | "malwarebazaar" => {
+                let plattform = match id.as_str() {
+                    "threatfox" => abusech::Plattform::ThreatFox,
+                    "urlhaus" => abusech::Plattform::UrlHaus,
+                    _ => abusech::Plattform::MalwareBazaar,
+                };
+                match &geheimnisse.abusech {
+                    Some(schluessel) => abrufer.push(Arc::new(AbuseCh::neu(
+                        id,
+                        anbieter,
+                        plattform,
+                        &url(abusech::url(plattform)),
+                        schluessel.clone(),
+                        Arc::clone(&uhr),
+                        http.clone(),
+                    ))),
+                    None => tracing::warn!(
+                        quelle = %id,
+                        umgebung = UMGEBUNG_ABUSECH,
+                        "kein abuse.ch Auth-Key (Zugang \"abusech\"), Quelle nicht eingeplant"
+                    ),
+                }
+            }
+            "feodo" => abrufer.push(Arc::new(Feodo::neu(
+                id,
+                anbieter,
+                &url(abusech::URL_FEODO),
+                http.clone(),
+            ))),
+            "advisory_seite" => {
+                let standard = AdvisoryKonfig::default();
+                let k = AdvisoryKonfig {
+                    regeln: Zielregeln {
+                        ports: q
+                            .erlaubte_ports
+                            .clone()
+                            .unwrap_or_else(|| standard.regeln.ports.clone()),
+                        ausnahmen: Vec::new(),
+                        ipv6: q.ipv6.unwrap_or(false),
+                        // In Konfig::pruefen schon geprüft.
+                        gesperrte_netze: q
+                            .gesperrte_netze
+                            .iter()
+                            .flatten()
+                            .filter_map(|n| n.parse().ok())
+                            .collect(),
+                    },
+                    max_offen_je_werkzeug: q
+                        .max_offen_je_schluessel
+                        .unwrap_or(standard.max_offen_je_werkzeug),
+                    max_bytes: q
+                        .max_antwort_bytes
+                        .map_or(standard.max_bytes, |b| b as usize),
+                    zeitlimit: q
+                        .abruf_zeitlimit_s
+                        .map_or(standard.zeitlimit, Duration::from_secs),
+                    hoechstalter: q.hoechstalter_s.map_or(standard.hoechstalter, |s| {
+                        time::Duration::seconds(s.min(i64::MAX as u64) as i64)
+                    }),
+                    ..standard
+                };
+                abrufer.push(Arc::new(AdvisorySeite::neu(id, anbieter, k)?));
+            }
             "news_searxng" => match &q.url {
                 Some(u) => abrufer.push(Arc::new(Searxng::neu(id, anbieter, u, http.clone()))),
                 None => tracing::warn!(
                     quelle = %id,
                     "keine SearXNG-Instanz (url), Quelle nicht eingeplant"
+                ),
+            },
+            "rss" => match rss::feeds_lesen(id, &q.parametersaetze) {
+                Ok(feeds) => {
+                    abrufer.push(Arc::new(Rss::neu(id, anbieter, feeds, http.clone())));
+                }
+                Err(e) => tracing::error!(
+                    quelle = %id,
+                    fehler = %e,
+                    "Feedliste fehlerhaft, Quelle nicht eingeplant"
                 ),
             },
             _ => {}
@@ -339,6 +835,23 @@ pub fn abrufer_bauen(
             anfragen = gedrosselt.anfragen,
             fenster_s = gedrosselt.fenster_s,
             "kein NVD-API-Schlüssel, Limit ohne Schlüssel"
+        );
+        *a = gedrosselt;
+    }
+    if let Some(name) = github_anbieter
+        && let Some(a) = konfig.anbieter.get_mut(&name)
+    {
+        let gedrosselt = Anbieter {
+            anfragen: a.anfragen.min(GITHUB_OHNE_TOKEN.anfragen),
+            fenster_s: a.fenster_s.max(GITHUB_OHNE_TOKEN.fenster_s),
+            parallel: a.parallel.min(GITHUB_OHNE_TOKEN.parallel),
+        };
+        tracing::warn!(
+            anbieter = %name,
+            umgebung = UMGEBUNG_GITHUB,
+            anfragen = gedrosselt.anfragen,
+            fenster_s = gedrosselt.fenster_s,
+            "kein GitHub-Token, Limit ohne Token"
         );
         *a = gedrosselt;
     }
@@ -372,33 +885,47 @@ mod tests {
     #[test]
     fn datenbank_hat_vorrang_vor_umgebung() {
         let g = Geheimnisse::zusammenfuehren(
-            &db(&[("nvd", "db-nvd"), ("vulncheck_kev", "db-vc")]),
+            &db(&[
+                ("nvd", "db-nvd"),
+                ("vulncheck_kev", "db-vc"),
+                ("ghsa", "db-gh"),
+                ("abusech", "db-ac"),
+            ]),
             umgebung(&[
                 (UMGEBUNG_NVD, "env-nvd"),
                 (UMGEBUNG_VULNCHECK, "env-vc"),
                 (UMGEBUNG_CLOUDFLARE, "env-cf"),
+                (UMGEBUNG_GITHUB, "env-gh"),
+                (UMGEBUNG_ABUSECH, "env-ac"),
             ]),
         );
         assert_eq!(g.nvd, Geheimnis::neu("db-nvd"));
         assert_eq!(g.vulncheck, Geheimnis::neu("db-vc"));
+        assert_eq!(g.github, Geheimnis::neu("db-gh"));
+        assert_eq!(g.abusech, Geheimnis::neu("db-ac"));
         // Cloudflare nicht in der Datenbank: Rückfall auf die Umgebung.
         assert_eq!(g.cloudflare, Geheimnis::neu("env-cf"));
     }
 
     #[test]
     fn rueckfall_auf_umgebung_und_leer() {
-        let g =
-            Geheimnisse::zusammenfuehren(&HashMap::new(), umgebung(&[(UMGEBUNG_NVD, "env-nvd")]));
+        let g = Geheimnisse::zusammenfuehren(
+            &HashMap::new(),
+            umgebung(&[(UMGEBUNG_NVD, "env-nvd"), (UMGEBUNG_GITHUB, "env-gh")]),
+        );
         assert_eq!(g.nvd, Geheimnis::neu("env-nvd"));
+        assert_eq!(g.github, Geheimnis::neu("env-gh"));
         assert!(g.vulncheck.is_none() && g.cloudflare.is_none());
         let leer = Geheimnisse::zusammenfuehren(&HashMap::new(), umgebung(&[]));
         assert!(leer.nvd.is_none() && leer.vulncheck.is_none() && leer.cloudflare.is_none());
+        assert!(leer.github.is_none() && leer.abusech.is_none());
     }
 
     #[test]
     fn unbekannte_kennung_in_datenbank_wirkt_nicht() {
         let g = Geheimnisse::zusammenfuehren(&db(&[("cisa_kev", "x")]), umgebung(&[]));
         assert!(g.nvd.is_none() && g.vulncheck.is_none() && g.cloudflare.is_none());
+        assert!(g.github.is_none());
     }
 
     #[test]
@@ -408,9 +935,17 @@ mod tests {
             ("nvd", "a"),
             ("vulncheck_kev", "b"),
             ("cloudflare_radar", "c"),
+            ("ghsa", "d"),
+            ("abusech", "e"),
+            ("otx", "e"),
+            ("greynoise", "f"),
+            ("shadowserver", "g:h"),
         ]);
         let g = Geheimnisse::zusammenfuehren(&alle, umgebung(&[]));
         assert!(g.nvd.is_some() && g.vulncheck.is_some() && g.cloudflare.is_some());
+        assert!(g.github.is_some() && g.abusech.is_some());
+        assert!(g.github.is_some() && g.otx.is_some() && g.greynoise.is_some());
+        assert!(g.shadowserver.is_some());
         for d in speicher::ZUGAENGE {
             assert!(alle.contains_key(d.quelle), "{}", d.quelle);
         }
@@ -434,14 +969,50 @@ mod tests {
             .join("\n")
     }
 
-    const OHNE_GEHEIMNISSE: [&str; 7] = [
+    const OHNE_GEHEIMNISSE: [&str; 43] = [
+        "advisory_seite",
+        "alpine_secdb",
+        "broadcom_vmsa",
+        "bsi_wid",
+        "cisa_ics_csaf",
         "cisa_kev",
+        "cisco_psirt",
+        "csaf_aggregator",
         "cve_org",
+        "cwe",
+        "debian_tracker",
+        "endoflife",
+        "epss",
+        "euvd",
+        "euvd_exploited",
+        "exploitdb",
+        "feodo",
+        "fortinet_psirt",
+        "ghsa",
+        "ivanti_advisory",
         "konbriefing",
+        "metasploit",
+        "mitre_attack",
+        "msrc",
+        "nuclei_templates",
         "nvd",
+        "nvd_cpe",
+        "oracle_cpu",
+        "osv",
+        "p0_itw",
+        "poc_github",
         "ransomlook",
         "ransomware_live",
+        "repology",
+        "rhel_csaf",
+        "rhel_vex",
+        "rss",
         "sec_8k",
+        "sigmahq",
+        "signature_base",
+        "ssvc_certcc",
+        "ubuntu_usn",
+        "vulnrichment",
     ];
 
     fn ids(a: &[Arc<dyn Abrufer>]) -> Vec<&str> {
@@ -462,9 +1033,26 @@ mod tests {
         assert_eq!(ids(&a), OHNE_GEHEIMNISSE);
         let nist = &k.anbieter["nist"];
         assert_eq!((nist.anfragen, nist.fenster_s, nist.parallel), (5, 30, 1));
+        // GHSA läuft auch ohne Token, aber gedrosselt.
+        let github = &k.anbieter["github"];
+        assert_eq!(
+            (github.anfragen, github.fenster_s, github.parallel),
+            (50, 3600, 1)
+        );
         // Alle eingebauten Quellen passen zu ihrer Konfiguration: KEV 1, CVE.org
-        // 1, NVD 2, ransomware.live 1, RansomLook 1, KonBriefing 1, SEC 6.
-        assert_eq!(k.planeintraege(&a).unwrap().len(), 13);
+        // 1, EPSS 1, NVD 3, NVD-CPE 1, ransomware.live 1, RansomLook 1, KonBriefing 1,
+        // SEC 6, MSRC 1, Debian 5 Teile, Alpine 5 Zweige, Red Hat CSAF 1, Red Hat VEX 1,
+        // OSV 8 (je Ökosystem), GHSA 1, Ubuntu USN 1, EUVD 1, EUVD ausgenutzt 1,
+        // Cisco 1, Broadcom 4 (je Segment), Exploit-DB, Metasploit, PoC-in-GitHub,
+        // nuclei-templates je 1, Feodo 1 (ohne Schlüssel). ThreatFox, URLhaus und
+        // MalwareBazaar fehlen ohne abuse.ch Auth-Key. SSVC 1, CWE 1, ATT&CK 3
+        // (je Domäne). Fortinet 1, Oracle 1, Ivanti 1. Vulnrichment 1, Project
+        // Zero 1, endoflife.date 1. Repology und die Advisory-Seite nur auf
+        // Anforderung: kein Planeintrag, aber angemeldet.
+        // RSS 22 (je Feed), CISA-ICS-CSAF 1. BSI WID 1, CSAF-Aggregator 4 (je
+        // Herausgeber). signature-base 1, Sigma 1.
+        assert_eq!(k.planeintraege(&a).unwrap().len(), 92);
+        assert_eq!(ids(&k.auf_anforderung(&a)), ["advisory_seite", "repology"]);
     }
 
     #[test]
@@ -474,25 +1062,79 @@ mod tests {
             vulncheck: Geheimnis::neu("vc"),
             nvd: Geheimnis::neu("nvd"),
             cloudflare: Geheimnis::neu("cf"),
+            github: Geheimnis::neu("gh"),
+            abusech: Geheimnis::neu("ac"),
+            otx: Geheimnis::neu("otx"),
+            greynoise: Geheimnis::neu("gn"),
+            shadowserver: Geheimnis::neu("ss-schluessel:ss-secret"),
         };
         let a = abrufer_bauen(&mut k, g, Arc::new(Systemuhr), Bezuege::default()).unwrap();
         assert_eq!(
             ids(&a),
             [
+                "advisory_seite",
+                "alpine_secdb",
+                "broadcom_vmsa",
+                "bsi_wid",
+                "cisa_ics_csaf",
                 "cisa_kev",
+                "cisco_psirt",
                 "cloudflare_radar",
+                "csaf_aggregator",
                 "cve_org",
+                "cwe",
+                "debian_tracker",
+                "endoflife",
+                "epss",
+                "euvd",
+                "euvd_exploited",
+                "exploitdb",
+                "feodo",
+                "fortinet_psirt",
+                "ghsa",
+                "greynoise",
+                "ivanti_advisory",
                 "konbriefing",
+                "malwarebazaar",
+                "metasploit",
+                "mitre_attack",
+                "msrc",
+                "nuclei_templates",
                 "nvd",
+                "nvd_cpe",
+                "oracle_cpu",
+                "osv",
+                "otx",
+                "p0_itw",
+                "poc_github",
                 "ransomlook",
                 "ransomware_live",
+                "repology",
+                "rhel_csaf",
+                "rhel_vex",
+                "rss",
                 "sec_8k",
-                "vulncheck_kev"
+                "shadowserver",
+                "sigmahq",
+                "signature_base",
+                "ssvc_certcc",
+                "threatfox",
+                "ubuntu_usn",
+                "urlhaus",
+                "vulncheck_kev",
+                "vulnrichment"
             ]
         );
         assert_eq!(k.anbieter["nist"].anfragen, 50);
-        // Cloudflare mit 8 festen Abfragen dazu.
-        assert_eq!(k.planeintraege(&a).unwrap().len(), 22);
+        assert_eq!(k.anbieter["github"].anfragen, 4000);
+        // Cloudflare mit 8 festen Abfragen, ThreatFox, URLhaus, MalwareBazaar,
+        // OTX und Shadowserver dazu; GreyNoise (nur auf Anforderung) hat
+        // keinen Planeintrag, wird aber angemeldet.
+        assert_eq!(k.planeintraege(&a).unwrap().len(), 106);
+        assert_eq!(
+            ids(&k.auf_anforderung(&a)),
+            ["advisory_seite", "greynoise", "repology"]
+        );
     }
 
     #[test]
@@ -510,8 +1152,29 @@ mod tests {
         )
         .unwrap();
         assert!(ids(&a).contains(&"news_searxng"));
-        // Die drei Beispiel-Suchbegriffe kommen zu den 13 Einträgen dazu.
-        assert_eq!(k.planeintraege(&a).unwrap().len(), 16);
+        // Die drei Beispiel-Suchbegriffe kommen zu den 92 Einträgen dazu.
+        assert_eq!(k.planeintraege(&a).unwrap().len(), 95);
+    }
+
+    #[test]
+    fn rss_nur_mit_gueltiger_feedliste() {
+        // Eine kaputte Feedliste (doppelte Kennung) plant die Quelle nicht ein.
+        let text = beispiel().replace("{ id = \"bsi_presse\",", "{ id = \"bsi_csw\",");
+        assert_ne!(text, beispiel());
+        let mut k = Konfig::aus_text(&text).unwrap();
+        let a = abrufer_bauen(
+            &mut k,
+            Geheimnisse::default(),
+            Arc::new(Systemuhr),
+            Bezuege::default(),
+        )
+        .unwrap();
+        assert!(!ids(&a).contains(&"rss"));
+        // Die Beispielliste selbst ist gültig, Kennungen eindeutig.
+        let k = Konfig::aus_text(&beispiel()).unwrap();
+        let feeds =
+            abrufer::quellen::rss::feeds_lesen("rss", &k.quelle["rss"].parametersaetze).unwrap();
+        assert_eq!(feeds.len(), 22);
     }
 
     #[test]
@@ -520,9 +1183,17 @@ mod tests {
             vulncheck: Geheimnis::neu("vc-geheim"),
             nvd: Geheimnis::neu("nvd-geheim"),
             cloudflare: Geheimnis::neu("cf-geheim"),
+            github: Geheimnis::neu("gh-geheim"),
+            abusech: Geheimnis::neu("ac-geheim"),
+            otx: Geheimnis::neu("otx-geheim"),
+            greynoise: Geheimnis::neu("gn-geheim"),
+            shadowserver: Geheimnis::neu("ss:ss-geheim"),
         };
         let text = format!("{g:?}");
         assert!(!text.contains("vc-geheim") && !text.contains("nvd-geheim"));
-        assert!(!text.contains("cf-geheim"));
+        assert!(!text.contains("cf-geheim") && !text.contains("gh-geheim"));
+        assert!(!text.contains("ac-geheim"));
+        assert!(!text.contains("otx-geheim") && !text.contains("gn-geheim"));
+        assert!(!text.contains("ss-geheim"));
     }
 }

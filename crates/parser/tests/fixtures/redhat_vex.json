@@ -1,0 +1,751 @@
+{
+  "document": {
+    "aggregate_severity": {
+      "namespace": "https://access.redhat.com/security/updates/classification/",
+      "text": "Important"
+    },
+    "category": "csaf_vex",
+    "csaf_version": "2.0",
+    "distribution": {
+      "text": "Copyright © Red Hat, Inc. All rights reserved.",
+      "tlp": {
+        "label": "WHITE",
+        "url": "https://www.first.org/tlp/"
+      }
+    },
+    "lang": "en",
+    "notes": [
+      {
+        "category": "legal_disclaimer",
+        "text": "This content is licensed under the Creative Commons Attribution 4.0 International License (https://creativecommons.org/licenses/by/4.0/). If you distribute this content, or a modified version of it, you must provide attribution to Red Hat Inc. and provide a link to the original.",
+        "title": "Terms of Use"
+      }
+    ],
+    "publisher": {
+      "category": "vendor",
+      "contact_details": "https://access.redhat.com/security/team/contact/",
+      "issuing_authority": "Red Hat Product Security is responsible for vulnerability handling across all Red Hat products and services.",
+      "name": "Red Hat Product Security",
+      "namespace": "https://www.redhat.com"
+    },
+    "references": [
+      {
+        "category": "self",
+        "summary": "Canonical URL",
+        "url": "https://security.access.redhat.com/data/csaf/v2/vex/2026/cve-2026-33818.json"
+      }
+    ],
+    "title": "encoding/asn1: golang: Go encoding/asn1: Denial of Service via excessive recursion in Unmarshal",
+    "tracking": {
+      "current_release_date": "2026-12-20T06:39:33+00:00",
+      "generator": {
+        "date": "2026-12-20T06:39:33+00:00",
+        "engine": {
+          "name": "Red Hat SDEngine",
+          "version": "5.6.0"
+        }
+      },
+      "id": "CVE-2026-33818",
+      "initial_release_date": "2026-08-13T21:58:52.821000+00:00",
+      "revision_history": [
+        {
+          "date": "2026-08-13T21:58:52.821000+00:00",
+          "number": "1",
+          "summary": "Initial version"
+        },
+        {
+          "date": "2026-12-04T10:02:27+00:00",
+          "number": "2",
+          "summary": "Current version"
+        },
+        {
+          "date": "2026-12-20T06:39:33+00:00",
+          "number": "3",
+          "summary": "Last generated version"
+        }
+      ],
+      "status": "final",
+      "version": "3"
+    }
+  },
+  "product_tree": {
+    "branches": [
+      {
+        "branches": [
+          {
+            "branches": [
+              {
+                "category": "product_name",
+                "name": "Assisted Installer for Red Hat OpenShift Container Platform 2",
+                "product": {
+                  "name": "Assisted Installer for Red Hat OpenShift Container Platform 2",
+                  "product_id": "assisted_installer_for_red_hat_openshift_container_platform_2",
+                  "product_identification_helper": {
+                    "cpe": "cpe:/a:redhat:assisted_installer:2"
+                  }
+                }
+              }
+            ],
+            "category": "product_family",
+            "name": "Assisted Installer for Red Hat OpenShift Container Platform 2"
+          },
+          {
+            "branches": [
+              {
+                "category": "product_name",
+                "name": "Confidential Compute Attestation",
+                "product": {
+                  "name": "Confidential Compute Attestation",
+                  "product_id": "confidential_compute_attestation",
+                  "product_identification_helper": {
+                    "cpe": "cpe:/a:redhat:confidential_compute_attestation:1"
+                  }
+                }
+              }
+            ],
+            "category": "product_family",
+            "name": "Confidential Compute Attestation"
+          },
+          {
+            "branches": [
+              {
+                "category": "product_name",
+                "name": "Red Hat Enterprise Linux Server (v. 7 ELS)",
+                "product": {
+                  "name": "Red Hat Enterprise Linux Server (v. 7 ELS)",
+                  "product_id": "7Server-ELS",
+                  "product_identification_helper": {
+                    "cpe": "cpe:/o:redhat:rhel_els:7"
+                  }
+                }
+              }
+            ],
+            "category": "product_family",
+            "name": "Red Hat Enterprise Linux"
+          },
+          {
+            "branches": [
+              {
+                "category": "product_name",
+                "name": "Cryostat 4 on RHEL 9",
+                "product": {
+                  "name": "Cryostat 4 on RHEL 9",
+                  "product_id": "9Base-Cryostat-4",
+                  "product_identification_helper": {
+                    "cpe": "cpe:/a:redhat:cryostat:4::el9"
+                  }
+                }
+              }
+            ],
+            "category": "product_family",
+            "name": "Cryostat"
+          },
+          {
+            "branches": [
+              {
+                "category": "product_name",
+                "name": "Red Hat Ansible Automation Platform 2.6 for RHEL 10",
+                "product": {
+                  "name": "Red Hat Ansible Automation Platform 2.6 for RHEL 10",
+                  "product_id": "10Base-Ansible-Automation-Platform-2.6-Developer-1.3",
+                  "product_identification_helper": {
+                    "cpe": "cpe:/a:redhat:ansible_automation_platform_developer:2.6::el10"
+                  }
+                }
+              }
+            ],
+            "category": "product_family",
+            "name": "Red Hat Ansible Automation Platform"
+          },
+          {
+            "category": "product_version",
+            "name": "rhai/assisted-installer-rhel9",
+            "product": {
+              "name": "rhai/assisted-installer-rhel9",
+              "product_id": "rhai/assisted-installer-rhel9",
+              "product_identification_helper": {
+                "purl": "pkg:oci/assisted-installer-rhel9?repository_url=registry.redhat.io/rhai/assisted-installer-rhel9"
+              }
+            }
+          },
+          {
+            "category": "product_version",
+            "name": "build-of-trustee/trustee-rhel9-operator",
+            "product": {
+              "name": "build-of-trustee/trustee-rhel9-operator",
+              "product_id": "build-of-trustee/trustee-rhel9-operator",
+              "product_identification_helper": {
+                "purl": "pkg:oci/trustee-rhel9-operator?repository_url=registry.redhat.io/build-of-trustee/trustee-rhel9-operator"
+              }
+            }
+          },
+          {
+            "category": "product_version",
+            "name": "openshift-sandboxed-containers/osc-cloud-api-adaptor-rhel9",
+            "product": {
+              "name": "openshift-sandboxed-containers/osc-cloud-api-adaptor-rhel9",
+              "product_id": "openshift-sandboxed-containers/osc-cloud-api-adaptor-rhel9",
+              "product_identification_helper": {
+                "purl": "pkg:oci/osc-cloud-api-adaptor-rhel9@sha256:610fbca3180f28576fce107df2dab8e59a609db2e93250d5e72ea1672affad93?arch=x86_64&repository_url=registry.redhat.io/openshift-sandboxed-containers/osc-cloud-api-adaptor-rhel9"
+              }
+            }
+          },
+          {
+            "branches": [
+              {
+                "category": "product_version",
+                "name": "rhc-1:0.2.4-5.el7_9.1.src",
+                "product": {
+                  "name": "rhc-1:0.2.4-5.el7_9.1.src",
+                  "product_id": "rhc-1:0.2.4-5.el7_9.1.src",
+                  "product_identification_helper": {
+                    "purl": "pkg:rpm/redhat/rhc@0.2.4-5.el7_9.1?arch=src&epoch=1"
+                  }
+                }
+              },
+              {
+                "category": "product_version",
+                "name": "rhc-docker-host-script-0:0.12-1.el7_9.src",
+                "product": {
+                  "name": "rhc-docker-host-script-0:0.12-1.el7_9.src",
+                  "product_id": "rhc-docker-host-script-0:0.12-1.el7_9.src",
+                  "product_identification_helper": {
+                    "purl": "pkg:rpm/redhat/rhc-docker-host-script@0.12-1.el7_9?arch=src"
+                  }
+                }
+              },
+              {
+                "category": "product_version",
+                "name": "python-sqlparse-0:0.6.0-1.el10ap.src",
+                "product": {
+                  "name": "python-sqlparse-0:0.6.0-1.el10ap.src",
+                  "product_id": "python-sqlparse-0:0.6.0-1.el10ap.src",
+                  "product_identification_helper": {
+                    "purl": "pkg:rpm/redhat/python-sqlparse@0.6.0-1.el10ap?arch=src"
+                  }
+                }
+              },
+              {
+                "category": "product_version",
+                "name": "python-sqlparse-0:0.6.0-1.el10ap.src",
+                "product": {
+                  "name": "python-sqlparse-0:0.6.0-1.el10ap.src",
+                  "product_id": "python-sqlparse-0:0.6.0-1.el10ap.src",
+                  "product_identification_helper": {
+                    "purl": "pkg:rpm/redhat/python-sqlparse@0.6.0-1.el10ap?arch=src"
+                  }
+                }
+              }
+            ],
+            "category": "architecture",
+            "name": "src"
+          },
+          {
+            "branches": [
+              {
+                "category": "product_version",
+                "name": "rhc-1:0.2.4-5.el7_9.1.x86_64",
+                "product": {
+                  "name": "rhc-1:0.2.4-5.el7_9.1.x86_64",
+                  "product_id": "rhc-1:0.2.4-5.el7_9.1.x86_64",
+                  "product_identification_helper": {
+                    "purl": "pkg:rpm/redhat/rhc@0.2.4-5.el7_9.1?arch=x86_64&epoch=1"
+                  }
+                }
+              },
+              {
+                "category": "product_version",
+                "name": "rhc-docker-host-script-0:0.12-1.el7_9.x86_64",
+                "product": {
+                  "name": "rhc-docker-host-script-0:0.12-1.el7_9.x86_64",
+                  "product_id": "rhc-docker-host-script-0:0.12-1.el7_9.x86_64",
+                  "product_identification_helper": {
+                    "purl": "pkg:rpm/redhat/rhc-docker-host-script@0.12-1.el7_9?arch=x86_64"
+                  }
+                }
+              }
+            ],
+            "category": "architecture",
+            "name": "x86_64"
+          },
+          {
+            "branches": [
+              {
+                "category": "product_version",
+                "name": "rhc-1:0.2.4-5.el7_9.1.s390x",
+                "product": {
+                  "name": "rhc-1:0.2.4-5.el7_9.1.s390x",
+                  "product_id": "rhc-1:0.2.4-5.el7_9.1.s390x",
+                  "product_identification_helper": {
+                    "purl": "pkg:rpm/redhat/rhc@0.2.4-5.el7_9.1?arch=s390x&epoch=1"
+                  }
+                }
+              }
+            ],
+            "category": "architecture",
+            "name": "s390x"
+          },
+          {
+            "branches": [
+              {
+                "category": "product_version",
+                "name": "rhc-1:0.2.4-5.el7_9.1.ppc64le",
+                "product": {
+                  "name": "rhc-1:0.2.4-5.el7_9.1.ppc64le",
+                  "product_id": "rhc-1:0.2.4-5.el7_9.1.ppc64le",
+                  "product_identification_helper": {
+                    "purl": "pkg:rpm/redhat/rhc@0.2.4-5.el7_9.1?arch=ppc64le&epoch=1"
+                  }
+                }
+              }
+            ],
+            "category": "architecture",
+            "name": "ppc64le"
+          },
+          {
+            "branches": [
+              {
+                "category": "product_version",
+                "name": "python3-sqlparse-0:0.6.0-1.el10ap.noarch",
+                "product": {
+                  "name": "python3-sqlparse-0:0.6.0-1.el10ap.noarch",
+                  "product_id": "python3-sqlparse-0:0.6.0-1.el10ap.noarch",
+                  "product_identification_helper": {
+                    "purl": "pkg:rpm/redhat/python3-sqlparse@0.6.0-1.el10ap?arch=noarch"
+                  }
+                }
+              },
+              {
+                "category": "product_version",
+                "name": "python3-sqlparse-0:0.6.0-1.el10ap.noarch",
+                "product": {
+                  "name": "python3-sqlparse-0:0.6.0-1.el10ap.noarch",
+                  "product_id": "python3-sqlparse-0:0.6.0-1.el10ap.noarch",
+                  "product_identification_helper": {
+                    "purl": "pkg:rpm/redhat/python3-sqlparse@0.6.0-1.el10ap?arch=noarch"
+                  }
+                }
+              }
+            ],
+            "category": "architecture",
+            "name": "noarch"
+          },
+          {
+            "branches": [
+              {
+                "category": "product_version",
+                "name": "cryostat/cryostat-storage-rhel9@sha256:f694d48d0ce96693e87760c26436c5f60888002aeb4c9cb8276a70cc87aa42f2_arm64",
+                "product": {
+                  "name": "cryostat/cryostat-storage-rhel9@sha256:f694d48d0ce96693e87760c26436c5f60888002aeb4c9cb8276a70cc87aa42f2_arm64",
+                  "product_id": "cryostat/cryostat-storage-rhel9@sha256:f694d48d0ce96693e87760c26436c5f60888002aeb4c9cb8276a70cc87aa42f2_arm64",
+                  "product_identification_helper": {
+                    "purl": "pkg:oci/cryostat-storage-rhel9@sha256:f694d48d0ce96693e87760c26436c5f60888002aeb4c9cb8276a70cc87aa42f2?arch=arm64&repository_url=registry.redhat.io/cryostat/cryostat-storage-rhel9&tag=4.2.0-28"
+                  }
+                }
+              },
+              {
+                "category": "product_version",
+                "name": "cryostat/cryostat-storage-rhel9@sha256:66f8afe0cebac9600554636ec0493a15634e6af6e94875b65bbdfb39ae92b4b3_arm64",
+                "product": {
+                  "name": "cryostat/cryostat-storage-rhel9@sha256:66f8afe0cebac9600554636ec0493a15634e6af6e94875b65bbdfb39ae92b4b3_arm64",
+                  "product_id": "cryostat/cryostat-storage-rhel9@sha256:66f8afe0cebac9600554636ec0493a15634e6af6e94875b65bbdfb39ae92b4b3_arm64",
+                  "product_identification_helper": {
+                    "purl": "pkg:oci/cryostat-storage-rhel9@sha256:66f8afe0cebac9600554636ec0493a15634e6af6e94875b65bbdfb39ae92b4b3?arch=arm64&repository_url=registry.redhat.io/cryostat/cryostat-storage-rhel9&tag=4.2.0-22"
+                  }
+                }
+              }
+            ],
+            "category": "architecture",
+            "name": "arm64"
+          },
+          {
+            "branches": [
+              {
+                "category": "product_version",
+                "name": "cryostat/cryostat-storage-rhel9@sha256:5be66a00286e1733b91ea407788843a4123ff8bdcb830ec031bcd41b1e337255_amd64",
+                "product": {
+                  "name": "cryostat/cryostat-storage-rhel9@sha256:5be66a00286e1733b91ea407788843a4123ff8bdcb830ec031bcd41b1e337255_amd64",
+                  "product_id": "cryostat/cryostat-storage-rhel9@sha256:5be66a00286e1733b91ea407788843a4123ff8bdcb830ec031bcd41b1e337255_amd64",
+                  "product_identification_helper": {
+                    "purl": "pkg:oci/cryostat-storage-rhel9@sha256:5be66a00286e1733b91ea407788843a4123ff8bdcb830ec031bcd41b1e337255?arch=amd64&repository_url=registry.redhat.io/cryostat/cryostat-storage-rhel9&tag=4.2.0-22"
+                  }
+                }
+              }
+            ],
+            "category": "architecture",
+            "name": "amd64"
+          }
+        ],
+        "category": "vendor",
+        "name": "Red Hat"
+      }
+    ],
+    "relationships": [
+      {
+        "category": "default_component_of",
+        "full_product_name": {
+          "name": "python-sqlparse-0:0.6.0-1.el10ap.src as a component of Red Hat Ansible Automation Platform 2.6 for RHEL 10",
+          "product_id": "10Base-Ansible-Automation-Platform-2.6-Developer-1.3:python-sqlparse-0:0.6.0-1.el10ap.src"
+        },
+        "product_reference": "python-sqlparse-0:0.6.0-1.el10ap.src",
+        "relates_to_product_reference": "10Base-Ansible-Automation-Platform-2.6-Developer-1.3"
+      },
+      {
+        "category": "default_component_of",
+        "full_product_name": {
+          "name": "python3-sqlparse-0:0.6.0-1.el10ap.noarch as a component of Red Hat Ansible Automation Platform 2.6 for RHEL 10",
+          "product_id": "10Base-Ansible-Automation-Platform-2.6-Developer-1.3:python3-sqlparse-0:0.6.0-1.el10ap.noarch"
+        },
+        "product_reference": "python3-sqlparse-0:0.6.0-1.el10ap.noarch",
+        "relates_to_product_reference": "10Base-Ansible-Automation-Platform-2.6-Developer-1.3"
+      },
+      {
+        "category": "default_component_of",
+        "full_product_name": {
+          "name": "rhc-1:0.2.4-5.el7_9.1.ppc64le as a component of Red Hat Enterprise Linux Server (v. 7 ELS)",
+          "product_id": "7Server-ELS:rhc-1:0.2.4-5.el7_9.1.ppc64le"
+        },
+        "product_reference": "rhc-1:0.2.4-5.el7_9.1.ppc64le",
+        "relates_to_product_reference": "7Server-ELS"
+      },
+      {
+        "category": "default_component_of",
+        "full_product_name": {
+          "name": "rhc-1:0.2.4-5.el7_9.1.s390x as a component of Red Hat Enterprise Linux Server (v. 7 ELS)",
+          "product_id": "7Server-ELS:rhc-1:0.2.4-5.el7_9.1.s390x"
+        },
+        "product_reference": "rhc-1:0.2.4-5.el7_9.1.s390x",
+        "relates_to_product_reference": "7Server-ELS"
+      },
+      {
+        "category": "default_component_of",
+        "full_product_name": {
+          "name": "rhc-1:0.2.4-5.el7_9.1.src as a component of Red Hat Enterprise Linux Server (v. 7 ELS)",
+          "product_id": "7Server-ELS:rhc-1:0.2.4-5.el7_9.1.src"
+        },
+        "product_reference": "rhc-1:0.2.4-5.el7_9.1.src",
+        "relates_to_product_reference": "7Server-ELS"
+      },
+      {
+        "category": "default_component_of",
+        "full_product_name": {
+          "name": "rhc-1:0.2.4-5.el7_9.1.x86_64 as a component of Red Hat Enterprise Linux Server (v. 7 ELS)",
+          "product_id": "7Server-ELS:rhc-1:0.2.4-5.el7_9.1.x86_64"
+        },
+        "product_reference": "rhc-1:0.2.4-5.el7_9.1.x86_64",
+        "relates_to_product_reference": "7Server-ELS"
+      },
+      {
+        "category": "default_component_of",
+        "full_product_name": {
+          "name": "rhc-docker-host-script-0:0.12-1.el7_9.src as a component of Red Hat Enterprise Linux Server (v. 7 ELS)",
+          "product_id": "7Server-ELS:rhc-docker-host-script-0:0.12-1.el7_9.src"
+        },
+        "product_reference": "rhc-docker-host-script-0:0.12-1.el7_9.src",
+        "relates_to_product_reference": "7Server-ELS"
+      },
+      {
+        "category": "default_component_of",
+        "full_product_name": {
+          "name": "rhc-docker-host-script-0:0.12-1.el7_9.x86_64 as a component of Red Hat Enterprise Linux Server (v. 7 ELS)",
+          "product_id": "7Server-ELS:rhc-docker-host-script-0:0.12-1.el7_9.x86_64"
+        },
+        "product_reference": "rhc-docker-host-script-0:0.12-1.el7_9.x86_64",
+        "relates_to_product_reference": "7Server-ELS"
+      },
+      {
+        "category": "default_component_of",
+        "full_product_name": {
+          "name": "cryostat/cryostat-storage-rhel9@sha256:5be66a00286e1733b91ea407788843a4123ff8bdcb830ec031bcd41b1e337255_amd64 as a component of Cryostat 4 on RHEL 9",
+          "product_id": "9Base-Cryostat-4:cryostat/cryostat-storage-rhel9@sha256:5be66a00286e1733b91ea407788843a4123ff8bdcb830ec031bcd41b1e337255_amd64"
+        },
+        "product_reference": "cryostat/cryostat-storage-rhel9@sha256:5be66a00286e1733b91ea407788843a4123ff8bdcb830ec031bcd41b1e337255_amd64",
+        "relates_to_product_reference": "9Base-Cryostat-4"
+      },
+      {
+        "category": "default_component_of",
+        "full_product_name": {
+          "name": "cryostat/cryostat-storage-rhel9@sha256:66f8afe0cebac9600554636ec0493a15634e6af6e94875b65bbdfb39ae92b4b3_arm64 as a component of Cryostat 4 on RHEL 9",
+          "product_id": "9Base-Cryostat-4:cryostat/cryostat-storage-rhel9@sha256:66f8afe0cebac9600554636ec0493a15634e6af6e94875b65bbdfb39ae92b4b3_arm64"
+        },
+        "product_reference": "cryostat/cryostat-storage-rhel9@sha256:66f8afe0cebac9600554636ec0493a15634e6af6e94875b65bbdfb39ae92b4b3_arm64",
+        "relates_to_product_reference": "9Base-Cryostat-4"
+      },
+      {
+        "category": "default_component_of",
+        "full_product_name": {
+          "name": "cryostat/cryostat-storage-rhel9@sha256:f694d48d0ce96693e87760c26436c5f60888002aeb4c9cb8276a70cc87aa42f2_arm64 as a component of Cryostat 4 on RHEL 9",
+          "product_id": "9Base-Cryostat-4:cryostat/cryostat-storage-rhel9@sha256:f694d48d0ce96693e87760c26436c5f60888002aeb4c9cb8276a70cc87aa42f2_arm64"
+        },
+        "product_reference": "cryostat/cryostat-storage-rhel9@sha256:f694d48d0ce96693e87760c26436c5f60888002aeb4c9cb8276a70cc87aa42f2_arm64",
+        "relates_to_product_reference": "9Base-Cryostat-4"
+      },
+      {
+        "category": "default_component_of",
+        "full_product_name": {
+          "name": "rhai/assisted-installer-rhel9 as a component of Assisted Installer for Red Hat OpenShift Container Platform 2",
+          "product_id": "assisted_installer_for_red_hat_openshift_container_platform_2:rhai/assisted-installer-rhel9"
+        },
+        "product_reference": "rhai/assisted-installer-rhel9",
+        "relates_to_product_reference": "assisted_installer_for_red_hat_openshift_container_platform_2"
+      },
+      {
+        "category": "default_component_of",
+        "full_product_name": {
+          "name": "build-of-trustee/trustee-rhel9-operator as a component of Confidential Compute Attestation",
+          "product_id": "confidential_compute_attestation:build-of-trustee/trustee-rhel9-operator"
+        },
+        "product_reference": "build-of-trustee/trustee-rhel9-operator",
+        "relates_to_product_reference": "confidential_compute_attestation"
+      },
+      {
+        "category": "default_component_of",
+        "full_product_name": {
+          "name": "openshift-sandboxed-containers/osc-cloud-api-adaptor-rhel9 as a component of Confidential Compute Attestation",
+          "product_id": "confidential_compute_attestation:openshift-sandboxed-containers/osc-cloud-api-adaptor-rhel9"
+        },
+        "product_reference": "openshift-sandboxed-containers/osc-cloud-api-adaptor-rhel9",
+        "relates_to_product_reference": "confidential_compute_attestation"
+      }
+    ]
+  },
+  "vulnerabilities": [
+    {
+      "cve": "CVE-2026-33818",
+      "cwe": {
+        "id": "CWE-776",
+        "name": "Improper Restriction of Recursive Entity References in DTDs"
+      },
+      "discovery_date": "2026-08-13T22:12:37.151735+00:00",
+      "flags": [
+        {
+          "label": "vulnerable_code_not_present",
+          "product_ids": [
+            "10Base-Ansible-Automation-Platform-2.6-Developer-1.3:python-sqlparse-0:0.6.0-1.el10ap.src",
+            "10Base-Ansible-Automation-Platform-2.6-Developer-1.3:python3-sqlparse-0:0.6.0-1.el10ap.noarch"
+          ]
+        }
+      ],
+      "ids": [
+        {
+          "system_name": "Red Hat Bugzilla ID",
+          "text": "2515815"
+        }
+      ],
+      "notes": [
+        {
+          "category": "description",
+          "text": "A flaw was found in the `encoding/asn1` package in Go. An attacker could provide a specially crafted, deeply-nested Abstract Syntax Notation One (ASN.1) structure, leading to excessive recursion during the `Unmarshal` operation. This could result in stack exhaustion and a Denial of Service (DoS) condition.",
+          "title": "Vulnerability description"
+        },
+        {
+          "category": "summary",
+          "text": "encoding/asn1: golang: Go encoding/asn1: Denial of Service via excessive recursion in Unmarshal",
+          "title": "Vulnerability summary"
+        },
+        {
+          "category": "other",
+          "text": "This is an Important denial of service flaw in the Go encoding/asn1 package, as it can be triggered remotely without authentication. An attacker can provide a malformed ASN.1 structure, causing excessive recursion during unmarshalling and leading to stack exhaustion, which can render the service unavailable.",
+          "title": "Statement"
+        },
+        {
+          "category": "general",
+          "text": "The CVSS score(s) listed for this vulnerability do not reflect the associated product's status, and are included for informational purposes to better understand the severity of this vulnerability.",
+          "title": "CVSS score applicability"
+        }
+      ],
+      "product_status": {
+        "fixed": [
+          "7Server-ELS:rhc-1:0.2.4-5.el7_9.1.ppc64le",
+          "7Server-ELS:rhc-1:0.2.4-5.el7_9.1.s390x",
+          "7Server-ELS:rhc-1:0.2.4-5.el7_9.1.src",
+          "7Server-ELS:rhc-1:0.2.4-5.el7_9.1.x86_64",
+          "7Server-ELS:rhc-docker-host-script-0:0.12-1.el7_9.src",
+          "7Server-ELS:rhc-docker-host-script-0:0.12-1.el7_9.x86_64",
+          "9Base-Cryostat-4:cryostat/cryostat-storage-rhel9@sha256:5be66a00286e1733b91ea407788843a4123ff8bdcb830ec031bcd41b1e337255_amd64",
+          "9Base-Cryostat-4:cryostat/cryostat-storage-rhel9@sha256:66f8afe0cebac9600554636ec0493a15634e6af6e94875b65bbdfb39ae92b4b3_arm64",
+          "9Base-Cryostat-4:cryostat/cryostat-storage-rhel9@sha256:f694d48d0ce96693e87760c26436c5f60888002aeb4c9cb8276a70cc87aa42f2_arm64"
+        ],
+        "known_affected": [
+          "assisted_installer_for_red_hat_openshift_container_platform_2:rhai/assisted-installer-rhel9",
+          "confidential_compute_attestation:build-of-trustee/trustee-rhel9-operator",
+          "confidential_compute_attestation:openshift-sandboxed-containers/osc-cloud-api-adaptor-rhel9"
+        ],
+        "known_not_affected": [
+          "10Base-Ansible-Automation-Platform-2.6-Developer-1.3:python-sqlparse-0:0.6.0-1.el10ap.src",
+          "10Base-Ansible-Automation-Platform-2.6-Developer-1.3:python3-sqlparse-0:0.6.0-1.el10ap.noarch"
+        ]
+      },
+      "references": [
+        {
+          "category": "self",
+          "summary": "Canonical URL",
+          "url": "https://access.redhat.com/security/cve/CVE-2026-33818"
+        },
+        {
+          "category": "external",
+          "summary": "RHBZ#2515815",
+          "url": "https://bugzilla.redhat.com/show_bug.cgi?id=2515815"
+        },
+        {
+          "category": "external",
+          "summary": "https://www.cve.org/CVERecord?id=CVE-2026-33818",
+          "url": "https://www.cve.org/CVERecord?id=CVE-2026-33818"
+        },
+        {
+          "category": "external",
+          "summary": "https://nvd.nist.gov/vuln/detail/CVE-2026-33818",
+          "url": "https://nvd.nist.gov/vuln/detail/CVE-2026-33818"
+        },
+        {
+          "category": "external",
+          "summary": "https://go.dev/cl/814980",
+          "url": "https://go.dev/cl/814980"
+        },
+        {
+          "category": "external",
+          "summary": "https://go.dev/issue/80405",
+          "url": "https://go.dev/issue/80405"
+        },
+        {
+          "category": "external",
+          "summary": "https://groups.google.com/g/golang-announce/c/94pEornpRlI",
+          "url": "https://groups.google.com/g/golang-announce/c/94pEornpRlI"
+        },
+        {
+          "category": "external",
+          "summary": "https://pkg.go.dev/vuln/GO-2026-5972",
+          "url": "https://pkg.go.dev/vuln/GO-2026-5972"
+        }
+      ],
+      "release_date": "2026-08-13T21:58:52.821000+00:00",
+      "remediations": [
+        {
+          "category": "vendor_fix",
+          "date": "2026-11-11T12:40:00+00:00",
+          "details": "For details on how to apply this update, which includes the changes described in this advisory, refer to:\n\nhttps://access.redhat.com/articles/11258",
+          "product_ids": [
+            "7Server-ELS:rhc-1:0.2.4-5.el7_9.1.ppc64le",
+            "7Server-ELS:rhc-1:0.2.4-5.el7_9.1.s390x",
+            "7Server-ELS:rhc-1:0.2.4-5.el7_9.1.src",
+            "7Server-ELS:rhc-1:0.2.4-5.el7_9.1.x86_64"
+          ],
+          "url": "https://access.redhat.com/errata/RHSA-2026:98794"
+        },
+        {
+          "category": "vendor_fix",
+          "date": "2026-10-05T09:03:19+00:00",
+          "details": "For details on how to apply this update, which includes the changes described in this advisory, refer to:\n\nhttps://access.redhat.com/articles/11258",
+          "product_ids": [
+            "7Server-ELS:rhc-docker-host-script-0:0.12-1.el7_9.src",
+            "7Server-ELS:rhc-docker-host-script-0:0.12-1.el7_9.x86_64"
+          ],
+          "url": "https://access.redhat.com/errata/RHSA-2026:75689"
+        },
+        {
+          "category": "vendor_fix",
+          "date": "2026-09-16T17:16:26+00:00",
+          "details": "Before applying this update, make sure all previously released errata relevant to your system have been applied.\n\nFor details on how to apply this update, refer to:\n\nhttps://access.redhat.com/articles/11258",
+          "product_ids": [
+            "9Base-Cryostat-4:cryostat/cryostat-storage-rhel9@sha256:5be66a00286e1733b91ea407788843a4123ff8bdcb830ec031bcd41b1e337255_amd64",
+            "9Base-Cryostat-4:cryostat/cryostat-storage-rhel9@sha256:66f8afe0cebac9600554636ec0493a15634e6af6e94875b65bbdfb39ae92b4b3_arm64"
+          ],
+          "url": "https://access.redhat.com/errata/RHSA-2026:68333"
+        },
+        {
+          "category": "vendor_fix",
+          "date": "2026-11-04T21:45:54+00:00",
+          "details": "Before applying this update, make sure all previously released errata relevant to your system have been applied.\n\nFor details on how to apply this update, refer to:\n\nhttps://access.redhat.com/articles/11258",
+          "product_ids": [
+            "9Base-Cryostat-4:cryostat/cryostat-storage-rhel9@sha256:f694d48d0ce96693e87760c26436c5f60888002aeb4c9cb8276a70cc87aa42f2_arm64"
+          ],
+          "url": "https://access.redhat.com/errata/RHSA-2026:95360"
+        },
+        {
+          "category": "workaround",
+          "details": "Mitigation for this issue is either not available or the currently available options do not meet the Red Hat Product Security criteria comprising ease of use and deployment, applicability to widespread installation base, or stability.",
+          "product_ids": [
+            "7Server-ELS:rhc-1:0.2.4-5.el7_9.1.ppc64le",
+            "7Server-ELS:rhc-1:0.2.4-5.el7_9.1.s390x",
+            "7Server-ELS:rhc-1:0.2.4-5.el7_9.1.src",
+            "7Server-ELS:rhc-1:0.2.4-5.el7_9.1.x86_64",
+            "7Server-ELS:rhc-docker-host-script-0:0.12-1.el7_9.src",
+            "7Server-ELS:rhc-docker-host-script-0:0.12-1.el7_9.x86_64",
+            "9Base-Cryostat-4:cryostat/cryostat-storage-rhel9@sha256:5be66a00286e1733b91ea407788843a4123ff8bdcb830ec031bcd41b1e337255_amd64",
+            "9Base-Cryostat-4:cryostat/cryostat-storage-rhel9@sha256:66f8afe0cebac9600554636ec0493a15634e6af6e94875b65bbdfb39ae92b4b3_arm64",
+            "9Base-Cryostat-4:cryostat/cryostat-storage-rhel9@sha256:f694d48d0ce96693e87760c26436c5f60888002aeb4c9cb8276a70cc87aa42f2_arm64",
+            "assisted_installer_for_red_hat_openshift_container_platform_2:rhai/assisted-installer-rhel9",
+            "confidential_compute_attestation:build-of-trustee/trustee-rhel9-operator",
+            "confidential_compute_attestation:openshift-sandboxed-containers/osc-cloud-api-adaptor-rhel9"
+          ]
+        },
+        {
+          "category": "none_available",
+          "details": "Affected",
+          "product_ids": [
+            "assisted_installer_for_red_hat_openshift_container_platform_2:rhai/assisted-installer-rhel9",
+            "confidential_compute_attestation:build-of-trustee/trustee-rhel9-operator",
+            "confidential_compute_attestation:openshift-sandboxed-containers/osc-cloud-api-adaptor-rhel9"
+          ]
+        }
+      ],
+      "scores": [
+        {
+          "cvss_v3": {
+            "attackComplexity": "LOW",
+            "attackVector": "NETWORK",
+            "availabilityImpact": "HIGH",
+            "baseScore": 7.5,
+            "baseSeverity": "HIGH",
+            "confidentialityImpact": "NONE",
+            "integrityImpact": "NONE",
+            "privilegesRequired": "NONE",
+            "scope": "UNCHANGED",
+            "userInteraction": "NONE",
+            "vectorString": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:H",
+            "version": "3.1"
+          },
+          "products": [
+            "10Base-Ansible-Automation-Platform-2.6-Developer-1.3:python-sqlparse-0:0.6.0-1.el10ap.src",
+            "10Base-Ansible-Automation-Platform-2.6-Developer-1.3:python3-sqlparse-0:0.6.0-1.el10ap.noarch",
+            "7Server-ELS:rhc-1:0.2.4-5.el7_9.1.ppc64le",
+            "7Server-ELS:rhc-1:0.2.4-5.el7_9.1.s390x",
+            "7Server-ELS:rhc-1:0.2.4-5.el7_9.1.src",
+            "7Server-ELS:rhc-1:0.2.4-5.el7_9.1.x86_64",
+            "7Server-ELS:rhc-docker-host-script-0:0.12-1.el7_9.src",
+            "7Server-ELS:rhc-docker-host-script-0:0.12-1.el7_9.x86_64",
+            "9Base-Cryostat-4:cryostat/cryostat-storage-rhel9@sha256:5be66a00286e1733b91ea407788843a4123ff8bdcb830ec031bcd41b1e337255_amd64",
+            "9Base-Cryostat-4:cryostat/cryostat-storage-rhel9@sha256:66f8afe0cebac9600554636ec0493a15634e6af6e94875b65bbdfb39ae92b4b3_arm64",
+            "9Base-Cryostat-4:cryostat/cryostat-storage-rhel9@sha256:f694d48d0ce96693e87760c26436c5f60888002aeb4c9cb8276a70cc87aa42f2_arm64",
+            "assisted_installer_for_red_hat_openshift_container_platform_2:rhai/assisted-installer-rhel9",
+            "confidential_compute_attestation:build-of-trustee/trustee-rhel9-operator",
+            "confidential_compute_attestation:openshift-sandboxed-containers/osc-cloud-api-adaptor-rhel9"
+          ]
+        }
+      ],
+      "threats": [
+        {
+          "category": "impact",
+          "details": "Important",
+          "product_ids": [
+            "10Base-Ansible-Automation-Platform-2.6-Developer-1.3:python-sqlparse-0:0.6.0-1.el10ap.src",
+            "10Base-Ansible-Automation-Platform-2.6-Developer-1.3:python3-sqlparse-0:0.6.0-1.el10ap.noarch",
+            "7Server-ELS:rhc-1:0.2.4-5.el7_9.1.ppc64le",
+            "7Server-ELS:rhc-1:0.2.4-5.el7_9.1.s390x",
+            "7Server-ELS:rhc-1:0.2.4-5.el7_9.1.src",
+            "7Server-ELS:rhc-1:0.2.4-5.el7_9.1.x86_64",
+            "7Server-ELS:rhc-docker-host-script-0:0.12-1.el7_9.src",
+            "7Server-ELS:rhc-docker-host-script-0:0.12-1.el7_9.x86_64",
+            "9Base-Cryostat-4:cryostat/cryostat-storage-rhel9@sha256:5be66a00286e1733b91ea407788843a4123ff8bdcb830ec031bcd41b1e337255_amd64",
+            "9Base-Cryostat-4:cryostat/cryostat-storage-rhel9@sha256:66f8afe0cebac9600554636ec0493a15634e6af6e94875b65bbdfb39ae92b4b3_arm64",
+            "9Base-Cryostat-4:cryostat/cryostat-storage-rhel9@sha256:f694d48d0ce96693e87760c26436c5f60888002aeb4c9cb8276a70cc87aa42f2_arm64",
+            "assisted_installer_for_red_hat_openshift_container_platform_2:rhai/assisted-installer-rhel9",
+            "confidential_compute_attestation:build-of-trustee/trustee-rhel9-operator",
+            "confidential_compute_attestation:openshift-sandboxed-containers/osc-cloud-api-adaptor-rhel9"
+          ]
+        }
+      ],
+      "title": "encoding/asn1: golang: Go encoding/asn1: Denial of Service via excessive recursion in Unmarshal"
+    }
+  ]
+}

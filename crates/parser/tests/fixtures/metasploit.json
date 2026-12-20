@@ -1,0 +1,162 @@
+{
+ "exploit_windows/smb/ms17_010_eternalblue": {
+  "name": "MS17-010 EternalBlue SMB Remote Windows Kernel Pool Corruption",
+  "fullname": "exploit/windows/smb/ms17_010_eternalblue",
+  "aliases": [
+   "exploit/windows/smb/ms17_010_eternalblue_win8"
+  ],
+  "rank": 200,
+  "disclosure_date": "2017-03-14",
+  "type": "exploit",
+  "author": [
+   "Autor A"
+  ],
+  "description": "This module is a port of the Equation Group ETERNALBLUE exploit, part of\n          the FuzzBunch toolkit released by Shadow Brokers.\n\n          There is a buffer overflow memmove operation in Srv!SrvOs2FeaToNt. The size\n          is calculated in Srv!SrvOs2FeaListSizeToNt, with mathematical error where a\n          DWORD is subtracted into a WORD. The kernel pool is groomed so that overflow\n          is well laid-out to overwrite an SMBv1 buffer. Actual RIP hijack is later\n          completed in srvnet!SrvNetWskReceiveComplete.\n\n          This exploit, like the original may not trigger 100% of the time, and should be\n          run continuously until triggered. It seems like the pool will get hot streaks\n          and need a cool down period before the shells rain in again.\n\n          The module will attempt to use Anonymous login, by default, to authenticate to perform the\n          exploit. If the user supplies credentials in the SMBUser, SMBPass, and SMBDomain options it will use\n          those instead.\n\n          On some systems, this module may cause system instability and crashes, such as a BSOD or\n          a reboot. This may be more likely with some payloads.",
+  "references": [
+   "MSB-MS17-010",
+   "CVE-2017-0143",
+   "CVE-2017-0144",
+   "CVE-2017-0145",
+   "CVE-2017-0146",
+   "CVE-2017-0147",
+   "CVE-2017-0148",
+   "URL-https://example.invalid/ms17-010",
+   "URL-https://example.invalid/whitepaper.pdf",
+   "EDB-42030",
+   "ATT&CK-T1059",
+   "ATT&CK-T1068",
+   "ATT&CK-T1210"
+  ],
+  "platform": "Windows",
+  "arch": "x64",
+  "rport": 445,
+  "autofilter_ports": [],
+  "autofilter_services": [],
+  "targets": [
+   "Automatic Target",
+   "Windows 7",
+   "Windows Embedded Standard 7",
+   "Windows Server 2008 R2",
+   "Windows 8",
+   "Windows 8.1",
+   "Windows Server 2012",
+   "Windows 10 Pro",
+   "Windows 10 Enterprise Evaluation"
+  ],
+  "mod_time": "2025-06-06 12:39:33 +0000",
+  "path": "/modules/exploits/windows/smb/ms17_010_eternalblue.rb",
+  "is_install_path": true,
+  "ref_name": "windows/smb/ms17_010_eternalblue",
+  "check": true,
+  "post_auth": false,
+  "default_credential": false,
+  "notes": {
+   "AKA": [
+    "ETERNALBLUE"
+   ],
+   "Stability": [
+    "unknown-stability"
+   ],
+   "Reliability": [
+    "unknown-reliability"
+   ],
+   "SideEffects": [
+    "unknown-side-effects"
+   ]
+  },
+  "session_types": false,
+  "needs_cleanup": null
+ },
+ "auxiliary_admin/2wire/xslt_password_reset": {
+  "name": "2Wire Cross-Site Request Forgery Password Reset Vulnerability",
+  "fullname": "auxiliary/admin/2wire/xslt_password_reset",
+  "aliases": [],
+  "rank": 300,
+  "disclosure_date": "2007-08-15",
+  "type": "auxiliary",
+  "author": [
+   "Autor A",
+   "Autor B <autor@example.invalid>"
+  ],
+  "description": "This module will reset the admin password on a 2Wire wireless router.  This is\n          done by using the /xslt page where authentication is not required, thus allowing\n          configuration changes (such as resetting the password) as administrators.",
+  "references": [
+   "CVE-2007-4387",
+   "OSVDB-37667",
+   "BID-36075",
+   "URL-https://seclists.org/bugtraq/2007/Aug/225"
+  ],
+  "platform": "",
+  "arch": "",
+  "rport": 80,
+  "autofilter_ports": [
+   80,
+   8080,
+   443,
+   8000,
+   8888,
+   8880,
+   8008,
+   3000,
+   8443
+  ],
+  "autofilter_services": [
+   "http",
+   "https"
+  ],
+  "targets": null,
+  "mod_time": "2025-05-21 08:32:40 +0000",
+  "path": "/modules/auxiliary/admin/2wire/xslt_password_reset.rb",
+  "is_install_path": true,
+  "ref_name": "admin/2wire/xslt_password_reset",
+  "check": false,
+  "post_auth": false,
+  "default_credential": false,
+  "notes": {
+   "Stability": [
+    "crash-safe"
+   ],
+   "SideEffects": [
+    "ioc-in-logs",
+    "config-changes"
+   ],
+   "Reliability": []
+  },
+  "session_types": false,
+  "needs_cleanup": false,
+  "actions": []
+ },
+ "encoder_cmd/generic_sh": {
+  "name": "Generic Shell Variable Substitution Command Encoder",
+  "fullname": "encoder/cmd/generic_sh",
+  "aliases": [],
+  "rank": 0,
+  "disclosure_date": null,
+  "type": "encoder",
+  "author": [
+   "Autor A"
+  ],
+  "description": "This encoder uses standard Bourne shell variable substitution\n      tricks to avoid commonly restricted characters.",
+  "references": [],
+  "platform": "Unix",
+  "arch": "cmd",
+  "rport": null,
+  "autofilter_ports": null,
+  "autofilter_services": null,
+  "targets": null,
+  "mod_time": "2025-04-14 00:10:31 +0000",
+  "path": "/modules/encoders/cmd/generic_sh.rb",
+  "is_install_path": true,
+  "ref_name": "cmd/generic_sh",
+  "check": false,
+  "post_auth": false,
+  "default_credential": false,
+  "notes": {},
+  "session_types": false,
+  "needs_cleanup": false
+ },
+ "kaputt_ohne_fullname": {
+  "name": "ohne",
+  "rank": 300
+ },
+ "kaputt_kein_objekt": 7
+}

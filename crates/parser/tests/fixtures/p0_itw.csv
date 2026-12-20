@@ -1,0 +1,14 @@
+CVE,Vendor,Product,Type,Description,Date Discovered,Date Patched,Advisory,Analysis URL,Root Cause Analysis,Reported By
+CVE-2026-125350,Google,Chrome,Memory Corruption,Use after free in XML,???,2026-11-09,https://chromereleases.googleblog.com/2026/11/stable-channel-update-for-desktop_018223192.html,???,,Melder A
+CVE-2026-96951,Microsoft,Windows,Feature Bypass,Windows Shell Security Feature Bypass Vulnerability,???,2026-10-13,https://msrc.microsoft.com/update-guide/vulnerability/CVE-2026-96951,???,,Melder B
+CVE-2026-86950,Apple,iOS,Memory Corruption,Out-of-bounds write in CoreGraphics,???,2026-09-29,https://support.apple.com/en-us/149226,???,,Melder C
+CVE-2026-85880,Microsoft,Windows,Memory Corruption,Windows Heap-Based Buffer Overflow Vulnerability,???,2026-09-09,https://msrc.microsoft.com/update-guide/vulnerability/CVE-2026-85880,???,,Melder D
+CVE-2024-30051,Microsoft,Windows,Memory Corruption,Heap overflow in DWM Core,???,2024-05-14,https://msrc.microsoft.com/update-guide/en-US/advisory/CVE-2024-30051,???,???,"Melder E
+zweite Zeile, mit Komma"
+CVE-2024-53197,Google,Android,Memory Corruption,OOB free in ALSA USB,2024-11-20,2025-04-01,https://source.android.com/docs/security/bulletin/2025-04-01,https://securitylab.amnesty.org/latest/2025/02/cellebrite-zero-day-exploit-used-to-target-phone-of-serbian-student-activist/,???,Melder F
+CVE-2024-53150,Google,Android,Memory Corruption,OOB read in ALSA USB,2024-11-25,2025-04-01,https://source.android.com/docs/security/bulletin/2025-04-01,???,???,Melder G
+CVE-2024-7262,Kingsoft,WPS Office,Logic Error,Improper path validation,2024-02-29,,https://www.wps.com/whatsnew/pc/20240422/,https://www.welivesecurity.com/en/eset-research/analysis-of-two-arbitrary-code-execution-vulnerabilities-affecting-wps-office/,,Melder H
+-,,,,,,,,,,
+,,,,,,,,,
+,,,,,,,,,
+,,,,,,,,,

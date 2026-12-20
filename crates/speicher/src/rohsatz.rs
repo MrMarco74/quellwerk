@@ -7,7 +7,7 @@ use time::OffsetDateTime;
 use std::collections::HashMap;
 use std::collections::hash_map::Entry;
 
-use sqlx::{Postgres, Transaction};
+use sqlx::{PgPool, Postgres, Transaction};
 
 use crate::{Ergebnis, Fehler, Speicher, pruefsumme};
 
@@ -114,6 +114,7 @@ impl Speicher {
             doppelt,
             ..Default::default()
         };
+        objekte_vorab_anlegen(&self.pool, saetze.iter().copied()).await?;
         let mut tx = self.pool.begin().await?;
         for stapel in saetze.chunks(STAPEL) {
             let e = stapel_schreiben(&mut tx, abgerufen_am, stapel).await?;
@@ -122,6 +123,49 @@ impl Speicher {
         }
         tx.commit().await?;
         Ok(ergebnis)
+    }
+
+    /// Nachtrag der CVE-Verweise für vorhandene Sätze einer Quelle: liest bis
+    /// zu `stapel` aktuelle Fassungen mit Schlüssel nach `nach` (sortiert) und
+    /// verknüpft sie wie beim laufenden Schreiben. Liefert gelesene Sätze, neue
+    /// Verknüpfungen und den letzten Schlüssel (`None`: Quelle fertig).
+    pub async fn verweise_nachtragen(
+        &self,
+        quelle: &str,
+        nach: Option<&str>,
+        stapel: i64,
+    ) -> Ergebnis<(u64, u64, Option<String>)> {
+        let zeilen: Vec<(String, Value)> = sqlx::query_as(
+            "SELECT s.schluessel, r.inhalt
+               FROM rohsatz_stand s
+               JOIN rohsatz r ON r.quelle_id = s.quelle_id AND r.schluessel = s.schluessel
+                             AND r.abgerufen_von = s.version_von
+              WHERE s.quelle_id = $1 AND ($2::text IS NULL OR s.schluessel > $2)
+              ORDER BY s.schluessel
+              LIMIT $3",
+        )
+        .bind(quelle)
+        .bind(nach)
+        .bind(stapel)
+        .fetch_all(&self.pool)
+        .await?;
+        let mut cves = Vec::new();
+        let mut k: Vec<&str> = Vec::new();
+        for (schluessel, inhalt) in &zeilen {
+            for c in crate::verweise::cve_verweise(quelle, schluessel, inhalt) {
+                cves.push(c);
+                k.push(schluessel);
+            }
+        }
+        let q = vec![quelle; k.len()];
+        objekte_anlegen(&self.pool, &cves).await?;
+        let mut tx = self.pool.begin().await?;
+        let neu = verweise_schreiben(&mut tx, &cves, &q, &k).await?;
+        tx.commit().await?;
+        let letzter = (zeilen.len() as i64 >= stapel)
+            .then(|| zeilen.last().map(|(s, _)| s.clone()))
+            .flatten();
+        Ok((zeilen.len() as u64, neu, letzter))
     }
 
     /// Jüngste Version eines Datensatzes.
@@ -275,6 +319,60 @@ impl Speicher {
             .fetch_all(&self.pool)
             .await?)
     }
+
+    /// Inhaltssuche: aktuelle Fassungen einer Quelle, deren Feld `text` (sonst
+    /// der ganze Inhalt als JSON-Text) `text` enthält, ohne Rücksicht auf
+    /// Groß-/Kleinschreibung; sortiert nach Schlüssel, nach `nach_schluessel`,
+    /// höchstens `limit`. `text` wird als Teiltext gesucht (Platzhalter
+    /// maskiert, [`like_teiltext`]) und nur gebunden übergeben.
+    ///
+    /// Kosten: geht den Stand der Quelle in Schlüsselreihenfolge durch und
+    /// liest je Schlüssel nur die aktuelle Version (Primärschlüssel), bis
+    /// `limit` Treffer da sind; ohne Treffer also einmal den ganzen Stand.
+    /// Deshalb nur für Quellen mit überschaubarem Bestand freischalten.
+    pub async fn suche(
+        &self,
+        quelle: &str,
+        text: &str,
+        nach_schluessel: Option<&str>,
+        limit: i64,
+    ) -> Ergebnis<Vec<Rohsatz>> {
+        let sql = concat!(
+            "SELECT ",
+            version_spalten!(),
+            "
+               FROM rohsatz_stand s
+               JOIN rohsatz r ON r.quelle_id = s.quelle_id AND r.schluessel = s.schluessel
+                             AND r.abgerufen_von = s.version_von
+              WHERE s.quelle_id = $1
+                AND ($3::text IS NULL OR s.schluessel > $3)
+                AND COALESCE(r.inhalt->>'text', r.inhalt::text) ILIKE $2 ESCAPE '\\'
+              ORDER BY s.schluessel
+              LIMIT $4"
+        );
+        Ok(sqlx::query_as(sql)
+            .bind(quelle)
+            .bind(like_teiltext(text))
+            .bind(nach_schluessel)
+            .bind(limit)
+            .fetch_all(&self.pool)
+            .await?)
+    }
+}
+
+/// Muster für `ILIKE … ESCAPE '\\'`, das `text` als Teilzeichenkette sucht:
+/// `\\`, `%` und `_` werden maskiert, damit Eingaben keine Platzhalter sind.
+pub fn like_teiltext(text: &str) -> String {
+    let mut m = String::with_capacity(text.len() + 2);
+    m.push('%');
+    for c in text.chars() {
+        if matches!(c, '\\' | '%' | '_') {
+            m.push('\\');
+        }
+        m.push(c);
+    }
+    m.push('%');
+    m
 }
 
 /// Filter auf Schlüssel für Listenabfragen.
@@ -445,9 +543,116 @@ pub(crate) async fn stapel_schreiben(
         .await?;
     }
 
+    // CVE-Verweise neuer Fassungen (Sätze mit eigener Kennung, z. B. GHSA).
+    let mut v_cve: Vec<String> = Vec::new();
+    let mut v_q: Vec<&str> = Vec::new();
+    let mut v_k: Vec<&str> = Vec::new();
+    for (s, _) in &neu {
+        for cve in crate::verweise::cve_verweise(&s.quelle_id, &s.schluessel, &s.inhalt) {
+            v_cve.push(cve);
+            v_q.push(&s.quelle_id);
+            v_k.push(&s.schluessel);
+        }
+    }
+    verweise_schreiben(tx, &v_cve, &v_q, &v_k).await?;
+
     Ok(SchreibErgebnis {
         neu: neu.len() as u64,
         unveraendert: gleich_q.len() as u64,
         doppelt: 0,
     })
+}
+
+/// Verknüpft Sätze mit CVE-Objekten (`objekt` art `cve`, `objekt_quelle`);
+/// vorhandene Objekte und Verknüpfungen bleiben, wie sie sind. Die Stände der
+/// Sätze müssen schon geschrieben sein (Fremdschlüssel auf `rohsatz_stand`).
+/// Legt die CVE-Objekte aller Verweise in `saetze` an, in einer eigenen
+/// kurzen Anweisung (sortiert, sofort festgeschrieben) vor der Transaktion
+/// des Abrufs. So fügt die lange Transaktion in `objekt` nur noch vorhandene
+/// Schlüssel ein: Sie wartet nicht auf andere Abrufe, und zwei Abrufe mit
+/// überkreuzten neuen CVEs können sich nicht verhaken (Deadlock). Ein Objekt
+/// ohne Verknüpfung (Abruf danach gescheitert) ist harmlos.
+pub(crate) async fn objekte_vorab_anlegen<'a>(
+    pool: &PgPool,
+    saetze: impl Iterator<Item = &'a NeuerRohsatz>,
+) -> Ergebnis<()> {
+    let cves: Vec<String> = saetze
+        .flat_map(|s| crate::verweise::cve_verweise(&s.quelle_id, &s.schluessel, &s.inhalt))
+        .collect();
+    objekte_anlegen(pool, &cves).await
+}
+
+/// Siehe [`objekte_vorab_anlegen`]; außerhalb jeder Transaktion aufrufen.
+pub(crate) async fn objekte_anlegen(pool: &PgPool, cves: &[String]) -> Ergebnis<()> {
+    if cves.is_empty() {
+        return Ok(());
+    }
+    let mut eindeutig: Vec<&str> = cves.iter().map(String::as_str).collect();
+    eindeutig.sort_unstable();
+    eindeutig.dedup();
+    sqlx::query(
+        "INSERT INTO objekt (art, schluessel)
+         SELECT 'cve', u.k FROM UNNEST($1::text[]) WITH ORDINALITY AS u(k, n)
+          ORDER BY n
+         ON CONFLICT (art, schluessel) DO NOTHING",
+    )
+    .bind(&eindeutig)
+    .execute(pool)
+    .await?;
+    Ok(())
+}
+
+pub(crate) async fn verweise_schreiben(
+    tx: &mut Transaction<'static, Postgres>,
+    cves: &[String],
+    quellen: &[&str],
+    schluessel: &[&str],
+) -> Ergebnis<u64> {
+    if cves.is_empty() {
+        return Ok(0);
+    }
+    let mut eindeutig: Vec<&str> = cves.iter().map(String::as_str).collect();
+    eindeutig.sort_unstable();
+    eindeutig.dedup();
+    sqlx::query(
+        "INSERT INTO objekt (art, schluessel)
+         SELECT 'cve', u.k FROM UNNEST($1::text[]) AS u(k)
+         ON CONFLICT (art, schluessel) DO NOTHING",
+    )
+    .bind(&eindeutig)
+    .execute(&mut **tx)
+    .await?;
+    let n = sqlx::query(
+        "INSERT INTO objekt_quelle (objekt_id, quelle_id, schluessel)
+         SELECT o.id, u.quelle_id, u.schluessel
+           FROM UNNEST($1::text[], $2::text[], $3::text[]) AS u(cve, quelle_id, schluessel)
+           JOIN objekt o ON o.art = 'cve' AND o.schluessel = u.cve
+         ON CONFLICT DO NOTHING",
+    )
+    .bind(cves)
+    .bind(quellen)
+    .bind(schluessel)
+    .execute(&mut **tx)
+    .await?
+    .rows_affected();
+    Ok(n)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::like_teiltext;
+
+    #[test]
+    fn platzhalter_werden_maskiert() {
+        assert_eq!(like_teiltext("log4j"), "%log4j%");
+        assert_eq!(like_teiltext("100%"), r"%100\%%");
+        assert_eq!(like_teiltext("cve_2021"), r"%cve\_2021%");
+        assert_eq!(like_teiltext(r"C:\Temp"), r"%C:\\Temp%");
+        assert_eq!(like_teiltext(r"%_\"), r"%\%\_\\%");
+        // SQL-Zeichen bleiben unverändert (gebunden, nie eingesetzt).
+        assert_eq!(
+            like_teiltext("'; DROP TABLE x; --"),
+            "%'; DROP TABLE x; --%"
+        );
+    }
 }

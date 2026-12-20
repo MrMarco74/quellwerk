@@ -8,7 +8,7 @@
 //!   Parametersatz, Warteschlange je Quelle, `fruehestens`, Höchstalter.
 //! - [`fake`]: Fake-Abrufer für Tests.
 //! - [`http`]: gemeinsamer HTTP-Zugang (reqwest, nur rustls), Geheimnisse.
-//! - [`quellen`]: echte Abrufer (CISA KEV, VulnCheck, CVE.org, NVD).
+//! - [`quellen`]: echte Abrufer (CISA KEV, VulnCheck, CVE.org, NVD, EPSS, Lage).
 //!
 //! Limits werden ausschließlich in [`abrufen`] eingeholt, nie im Abrufer selbst.
 //! Das gilt auch für Wiederholungen nach 429/5xx: jeder Versuch holt eine neue
@@ -21,6 +21,7 @@ mod limits;
 mod planer;
 pub mod quellen;
 mod uhr;
+pub mod zielpruefung;
 
 use std::collections::BTreeMap;
 use std::future::Future;
@@ -37,7 +38,10 @@ pub use intake::{
     IntakeId, IntakeStand, IntakeStatus,
 };
 pub use limits::{AnbieterKonfig, Anbieterlimit, Erlaubnis, Limits};
-pub use planer::{Ablage, AblageFehler, Planeintrag, Planer, PlanerKonfig, rueckoff};
+pub use planer::{
+    Ablage, AblageFehler, Planeintrag, Planer, PlanerKonfig, UHRZEIT_TOLERANZ, naechste_uhrzeit,
+    rueckoff, termin_nach_erfolg, termin_nach_fehler, uhrzeit_lesen,
+};
 pub use uhr::{Simuhr, Systemuhr, Uhr};
 
 /// Geboxte Zukunft; hält den Trait objektsicher (`Arc<dyn Abrufer>`).
@@ -143,6 +147,15 @@ pub struct Datensatz {
     pub inhalt: Value,
 }
 
+/// Daten für eine eigene Tabelle statt der Rohsätze (Rohschicht (b)). Die
+/// gelieferte Datei kommt trotzdem in die Rohablage.
+#[derive(Debug, Clone, PartialEq)]
+pub enum Sonderdaten {
+    /// EPSS: nur der aktuelle Stand je CVE, je Abruf als Ganzes ersetzt (keine
+    /// Historie, eine Version je CVE und Tag wäre zu viel).
+    Epss(parser::epss::EpssDatei),
+}
+
 /// Abrufer einer Quelle.
 pub trait Abrufer: Send + Sync {
     /// Kennung der Quelle (`quelle.id`).
@@ -167,6 +180,16 @@ pub trait Abrufer: Send + Sync {
     ) -> Zukunft<'a, Result<Seite, AbrufFehler>>;
     /// Zerlegt eine Lieferung in Datensätze mit stabilem Schlüssel.
     fn zerlegen(&self, lieferung: &Lieferung) -> Result<Vec<Datensatz>, AbrufFehler>;
+    /// Quellen mit eigener Tabelle liefern hier ihre Daten; die Ablage
+    /// schreibt dann keine Rohsätze, [`Abrufer::zerlegen`] bleibt ungenutzt.
+    /// Standard: `None` (Rohsätze aus [`Abrufer::zerlegen`]).
+    fn sonderdaten(&self, _lieferung: &Lieferung) -> Option<Result<Sonderdaten, AbrufFehler>> {
+        None
+    }
+    /// Wird nach erfolgreicher Ablage aller Lieferungen eines Laufs gerufen
+    /// (nicht nach Fehlern). Für Zustand, der erst gelten darf, wenn die
+    /// Daten geschrieben sind (z. B. „Archiv unverändert“). Standard: nichts.
+    fn nach_ablage(&self) {}
     /// Wiederholungen nach vorübergehenden Fehlern.
     fn wiederholung(&self) -> Wiederholung {
         Wiederholung::KEINE
@@ -176,6 +199,52 @@ pub trait Abrufer: Send + Sync {
     /// je Seite nur ihr Element, statt die ganze Liste an jede Datei zu hängen.
     fn parametersatz_der_seite(&self, auftrag: &Auftrag, _anfrage: &Seitenanfrage) -> Value {
         auftrag.parametersatz.clone()
+    }
+    /// Nur auf Anforderung (Intake), nie nach Takt (z. B. `advisory_seite`).
+    /// Solche Quellen bekommen keinen Planeintrag, werden aber für
+    /// Anforderungen angemeldet.
+    fn nur_auf_anforderung(&self) -> bool {
+        false
+    }
+    /// Höchstalter für Anforderungen ohne eigenes `hoechstalter`: ist der
+    /// Bestand für den Parametersatz jünger, startet kein Intake.
+    fn standard_hoechstalter(&self) -> Option<time::Duration> {
+        None
+    }
+    /// Prüft und normalisiert den Parametersatz einer Anforderung, bevor
+    /// Höchstalter und Zusammenlegung ihn als Schlüssel nutzen. Ein Fehler
+    /// lehnt die Anforderung ab (kein Intake). Standard: unverändert.
+    fn parametersatz_pruefen(&self, parametersatz: &Value) -> Result<Value, AbrufFehler> {
+        Ok(parametersatz.clone())
+    }
+    /// Ruft die Quelle vom Aufrufer genannte Webadressen ab? Dann braucht ein
+    /// Intake das Recht `intake_web`, `intake` allein reicht nicht.
+    fn braucht_web_recht(&self) -> bool {
+        false
+    }
+    /// Höchstzahl offener (wartender oder laufender) Intakes, die ein
+    /// Werkzeug für diese Quelle neu anlegen darf; `None` = unbegrenzt.
+    /// Anhängen an einen offenen Intake zählt nicht.
+    fn max_offen_je_werkzeug(&self) -> Option<usize> {
+        None
+    }
+    /// Längste Wartezeit auf einen freien Platz im Anbieterlimit, die eine
+    /// Anforderung hinnimmt. Läge der früheste Abruf später (Kontingent
+    /// erschöpft), wird sie sofort abgelehnt (429), statt tagelang zu warten.
+    /// `None` = beliebig lange warten.
+    fn max_wartezeit(&self) -> Option<Duration> {
+        None
+    }
+    /// Prüft ein eigenes Kontingent der Quelle (z. B. Anfragen je Tag), bevor
+    /// eine Anforderung einen Intake anlegt. `Err(grund)` lehnt sie sofort ab
+    /// (429). Standard: kein eigenes Kontingent.
+    fn kontingent_pruefen(&self) -> Result<(), String> {
+        Ok(())
+    }
+    /// Parametersatz für das Anfrageprotokoll. `abgelehnt`: die Anforderung
+    /// wurde abgewiesen, der Satz ist ungeprüft. Standard: unverändert.
+    fn parametersatz_fuer_protokoll(&self, parametersatz: &Value, _abgelehnt: bool) -> Value {
+        parametersatz.clone()
     }
 }
 

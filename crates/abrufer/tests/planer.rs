@@ -113,6 +113,7 @@ fn eintrag(abrufer: &Arc<FakeAbrufer>, takt_s: u64) -> Planeintrag {
     Planeintrag {
         abrufer: Arc::clone(abrufer) as Arc<dyn Abrufer>,
         takt: Duration::from_secs(takt_s),
+        uhrzeiten: Vec::new(),
         parametersatz: json!({}),
     }
 }
@@ -220,6 +221,84 @@ async fn schreib_obergrenze_haelt() {
     tokio::time::sleep(Duration::from_secs(60)).await;
     assert_eq!(ablage.erfolge.lock().unwrap().len(), 6);
     assert_eq!(ablage.schreib_spitze.load(Ordering::SeqCst), 2);
+    stopp_tx.send(true).unwrap();
+    while set.join_next().await.is_some() {}
+}
+
+fn eintrag_mit_uhrzeit(abrufer: &Arc<FakeAbrufer>, takt_s: u64, uhrzeit: &str) -> Planeintrag {
+    Planeintrag {
+        uhrzeiten: vec![abrufer::uhrzeit_lesen(uhrzeit).unwrap()],
+        ..eintrag(abrufer, takt_s)
+    }
+}
+
+/// Feste Uhrzeit zusätzlich zum Takt: Lauf um 07:00 trotz 24-h-Takt; scheitert
+/// er, greift der Rückoff (kein Dauerfeuer auf die verstrichene Uhrzeit).
+#[tokio::test(start_paused = true)]
+async fn feste_uhrzeit_zusaetzlich_zum_takt_mit_rueckoff() {
+    let p = Protokoll::neu();
+    let ablage = Arc::new(RamAblage::default());
+    let pl = planer(&ablage, 1);
+    let fake = Arc::new(FakeAbrufer::neu("q", "anb", 1, &p));
+    let (stopp_tx, stopp) = watch::channel(false);
+    // basis = 06:00 UTC; erster Lauf sofort, dann 07:00 (t = 3600).
+    let mut set = pl.starten(vec![eintrag_mit_uhrzeit(&fake, 86_400, "07:00")], stopp);
+    tokio::time::sleep(Duration::from_secs(10)).await;
+    fake.fehlschlaege.store(2, Ordering::SeqCst);
+    // 07:00 scheitert, Rückoff 60 s, 120 s, dann Erfolg; danach bis zum
+    // nächsten Tag Ruhe.
+    tokio::time::sleep(Duration::from_secs(7 * 3600)).await;
+
+    let fehler: Vec<i64> = ablage
+        .fehler
+        .lock()
+        .unwrap()
+        .iter()
+        .map(|f| sekunden(f.1))
+        .collect();
+    assert_eq!(fehler, vec![3601, 3662]);
+    let erfolge: Vec<i64> = ablage
+        .erfolge
+        .lock()
+        .unwrap()
+        .iter()
+        .map(|e| sekunden(e.1))
+        .collect();
+    assert_eq!(erfolge, vec![0, 3782]);
+
+    stopp_tx.send(true).unwrap();
+    while set.join_next().await.is_some() {}
+}
+
+/// Nach Neustart: ist seit dem letzten Erfolg eine feste Uhrzeit verstrichen,
+/// läuft die Quelle sofort, auch wenn der Takt noch nicht um ist.
+#[tokio::test(start_paused = true)]
+async fn neustart_nach_verstrichener_uhrzeit_laeuft_sofort() {
+    let p = Protokoll::neu();
+    let ablage = Arc::new(RamAblage::default());
+    // letzter Erfolg 04:00, Uhrzeit 05:00, jetzt 06:00.
+    *ablage.letzter_erfolg.lock().unwrap() = Some(basis() - Duration::from_secs(7200));
+    let pl = planer(&ablage, 1);
+    let fake = Arc::new(FakeAbrufer::neu("q", "anb", 1, &p));
+    let (stopp_tx, stopp) = watch::channel(false);
+    let mut set = pl.starten(vec![eintrag_mit_uhrzeit(&fake, 86_400, "05:00")], stopp);
+    tokio::time::sleep(Duration::from_secs(5)).await;
+    assert_eq!(p.anfragen().len(), 1);
+    // Uhrzeit noch nicht erreicht (07:00): wartet.
+    stopp_tx.send(true).unwrap();
+    while set.join_next().await.is_some() {}
+
+    let p = Protokoll::neu();
+    let ablage = Arc::new(RamAblage::default());
+    *ablage.letzter_erfolg.lock().unwrap() = Some(basis() - Duration::from_secs(7200));
+    let pl = planer(&ablage, 1);
+    let fake = Arc::new(FakeAbrufer::neu("q", "anb", 1, &p));
+    let (stopp_tx, stopp) = watch::channel(false);
+    let mut set = pl.starten(vec![eintrag_mit_uhrzeit(&fake, 86_400, "07:00")], stopp);
+    tokio::time::sleep(Duration::from_secs(3590)).await;
+    assert!(p.anfragen().is_empty());
+    tokio::time::sleep(Duration::from_secs(20)).await;
+    assert_eq!(p.anfragen().len(), 1);
     stopp_tx.send(true).unwrap();
     while set.join_next().await.is_some() {}
 }

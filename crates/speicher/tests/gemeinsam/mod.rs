@@ -59,6 +59,7 @@ impl TestDb {
                 anbieter: "test".into(),
                 stufe: Some(modell::Quellstufe::A),
                 nutzungsbedingungen: "intern".into(),
+                nutzung: None,
             })
             .await
             .unwrap();

@@ -228,6 +228,46 @@ impl Speicher {
         }
         Ok(entfernt.len() as u64)
     }
+
+    /// Kurze Aufbewahrung einer einzelnen Quelle (z. B. EPSS, 7 Tage): Dateien
+    /// der Quelle, die seit mehr als `aufbewahrung` nicht mehr geliefert wurden,
+    /// löschen, ohne die Wochendatei des allgemeinen Aufräumens. Die jüngste
+    /// Datei der Quelle bleibt immer (auch nach langem Ausfall). Die Zeilen
+    /// bleiben mit `datei_entfernt_am`. Liefert die Zahl der gelöschten Dateien.
+    pub async fn rohdateien_aufraeumen_quelle(
+        &self,
+        ablage: &Rohablage,
+        quelle: &str,
+        jetzt: OffsetDateTime,
+        aufbewahrung: time::Duration,
+    ) -> Ergebnis<u64> {
+        let _sperre = ablage.sperre.lock().await;
+        let entfernt: Vec<(Vec<u8>,)> = sqlx::query_as(
+            "WITH juengste AS (
+                SELECT id FROM rohdatei
+                 WHERE quelle_id = $1
+                 ORDER BY zuletzt_abgerufen DESC, id DESC
+                 LIMIT 1
+             )
+             UPDATE rohdatei r SET datei_entfernt_am = $3
+              WHERE r.quelle_id = $1
+                AND r.datei_entfernt_am IS NULL
+                AND r.zuletzt_abgerufen < $2
+                AND r.id NOT IN (SELECT id FROM juengste)
+             RETURNING r.sha256",
+        )
+        .bind(quelle)
+        .bind(jetzt - aufbewahrung)
+        .bind(jetzt)
+        .fetch_all(&self.pool)
+        .await?;
+        for (sha,) in &entfernt {
+            if let Ok(sha) = <[u8; 32]>::try_from(sha.as_slice()) {
+                ablage.entfernen(&sha)?;
+            }
+        }
+        Ok(entfernt.len() as u64)
+    }
 }
 
 #[cfg(test)]

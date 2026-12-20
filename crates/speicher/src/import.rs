@@ -122,6 +122,7 @@ impl Speicher {
             doppelt,
             ..Default::default()
         };
+        crate::rohsatz::objekte_vorab_anlegen(&self.pool, saetze.iter().copied()).await?;
         let mut tx = self.pool.begin().await?;
         for stapel in saetze.chunks(STAPEL) {
             let q: Vec<&str> = stapel.iter().map(|s| s.quelle_id.as_str()).collect();

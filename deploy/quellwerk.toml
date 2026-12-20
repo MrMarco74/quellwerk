@@ -11,10 +11,23 @@
 # Geheimnisse in die Umgebung des Dienstes: QUELLWERK_VULNCHECK_TOKEN (fehlt er,
 # wird VulnCheck nicht eingeplant), QUELLWERK_NVD_API_KEY (fehlt er, gilt für
 # NVD 5 Anfragen je 30 s statt des Werts unten), QUELLWERK_CLOUDFLARE_TOKEN
-# (fehlt es, wird Cloudflare Radar nicht eingeplant).
+# (fehlt es, wird Cloudflare Radar nicht eingeplant), QUELLWERK_GITHUB_TOKEN
+# (optional; fehlt es, gelten für GitHub 50 Anfragen je Stunde statt des Werts
+# unten), QUELLWERK_ABUSECH_AUTH_KEY (ein Auth-Key für ThreatFox, URLhaus und
+# MalwareBazaar, Zugang "abusech"; fehlt er, werden die drei nicht eingeplant),
+# QUELLWERK_OTX_API_KEY (fehlt er, wird OTX nicht eingeplant),
+# QUELLWERK_GREYNOISE_API_KEY (fehlt er, wird GreyNoise nicht eingerichtet),
+# QUELLWERK_SHADOWSERVER_ZUGANG (Form "<schlüssel>:<secret>"; fehlt er, wird
+# Shadowserver nicht eingeplant). Vorrang haben die verschlüsselten Zugänge
+# aus der Datenbank (Seite
+# "Zugänge" der Web-Oberfläche von quellwerk-admin); die Umgebung ist Rückfall.
 #
 # Je Quelle optional: url (Basisadresse statt der eingebauten; Pflicht für
 # SearXNG) und user_agent (SEC verlangt eine Kontaktangabe des Betreibers).
+# Je Quelle optional (nur Anzeige in quellwerk-admin): nutzung = "offen" |
+# "kommerziell" | "grauzone" und nutzung_hinweis (kurze Begründung, höchstens
+# 300 Zeichen); fehlt nutzung, zeigt die Übersicht "unbekannt". Bedeutung und
+# Begründung je Quelle: docs/quellen.md, Abschnitt "Nutzung".
 
 [allgemein]
 rohablage = "/var/lib/quellwerk/roh"
@@ -23,13 +36,22 @@ max_abrufe = 8
 max_schreiben = 2
 # Rückoff nach Fehlern: 60 s, 120 s, 240 s, ... höchstens der Takt der Quelle.
 rueckoff_start_s = 60
-# Rohdateien 90 Tage vollständig, danach eine Datei je Woche.
+# Rohdateien 90 Tage vollständig, danach eine Datei je Woche (je Quelle
+# abweichend über rohdatei_aufbewahrung_tage, z. B. EPSS 7 Tage ohne Wochendatei).
 rohdatei_aufbewahrung_tage = 90
 # Beendete Intakes 30 Tage, Protokoll der Anforderungen 180 Tage (offene
 # Intakes nie; ein Intake mit Protokollzeile bleibt, bis diese gelöscht ist).
 intake_aufbewahrung_tage = 30
 anfrage_aufbewahrung_tage = 180
 aufraeumen_takt_s = 86400
+# Messung des Speicherbedarfs je Quelle (Platte, Datenbank) für die Übersicht.
+vermessen_takt_s = 21600
+# Lokaler Eigenbetrieb: alle Quellen über MCP und (mit suche = true) die
+# Inhaltssuche, auch grauzone/kommerziell mit mcp = false. nutzung,
+# nutzung_hinweis und mcp bleiben Kennzeichen; jede Antwort nennt in der
+# Herkunft die nutzung. vulncheck_kev und shadowserver bleiben fest gesperrt.
+# Nur für den eigenen Betrieb, nie bei Weitergabe an Dritte.
+eigenbetrieb = true
 
 # --- API ----------------------------------------------------------------------
 # Werkzeuge melden sich mit "Authorization: Bearer <Schlüssel>" an (Schlüssel
@@ -59,6 +81,11 @@ anfragen = 1
 fenster_s = 60
 
 [anbieter.vulncheck]
+anfragen = 1
+fenster_s = 60
+
+[anbieter.first]
+# EPSS-Tagesdatei: ein Abruf je Tag, keine dokumentierte Grenze.
 anfragen = 1
 fenster_s = 60
 
@@ -103,21 +130,260 @@ parallel = 2
 anfragen = 1
 fenster_s = 5
 
+[anbieter.microsoft]
+# MSRC CVRF-API: keine dokumentierte Grenze. Ein Monatsdokument ist etwa 25 MB
+# JSON, deshalb nacheinander (Speicher beim Zerlegen).
+anfragen = 1
+fenster_s = 10
+parallel = 1
+
+[anbieter.debian]
+# Debian Security Tracker: keine dokumentierte Grenze. Die Gesamtdatei (gzip
+# knapp 18 MB) wird je Teil einmal geholt; höchstens eine Anfrage je Minute,
+# so liegen die Teile zeitlich auseinander.
+anfragen = 1
+fenster_s = 60
+parallel = 1
+
+[anbieter.alpine]
+# Alpine secdb: statische Dateien (100-200 KB), keine dokumentierte Grenze.
+anfragen = 10
+fenster_s = 10
+parallel = 2
+
+[anbieter.redhat]
+# Red Hat CSAF (security.access.redhat.com, CDN): keine dokumentierte Grenze.
+# Defensiv 2 Anfragen je Sekunde (die alte CyberPulse-Anbindung holte alle
+# 0,15 s). parallel = 1 ist Pflicht: die Byte-Grenze je Abruf zählt nur bei
+# nacheinander geholten Dokumenten (VEX-Dokumente bis über 40 MB).
+anfragen = 2
+fenster_s = 1
+parallel = 1
+
+[anbieter.osv]
+# OSV-Bucket (Google Cloud Storage, statische Dateien): keine dokumentierte
+# Grenze. Der Erstbestand sind viele kleine Dateien (je Eintrag eine).
+anfragen = 20
+fenster_s = 1
+parallel = 4
+
+[anbieter.github]
+# GitHub-REST-API: mit Token 5000 Anfragen je Stunde, ohne 60 je Stunde und
+# Adresse (dann gilt fest 50 je Stunde, eine gleichzeitig). Unten mit Abstand
+# zur Grenze, der Token kann auch anderswo im Einsatz sein.
+anfragen = 4000
+fenster_s = 3600
+parallel = 2
+
+[anbieter.enisa]
+# ENISA EUVD (euvdservices.enisa.europa.eu): keine Grenze und keine
+# Nutzungsbedingungen veröffentlicht (Stand Dezember 2026), die API gilt als
+# langsam. Am 20.12.2026 sperrte ENISA nach rund 220 Anfragen im Sekundentakt
+# vorübergehend (HTTP 403). Deshalb: höchstens 1 Anfrage je 4 Sekunden.
+anfragen = 1
+fenster_s = 4
+parallel = 1
+
+[anbieter.canonical]
+# Ubuntu Security Notices (ubuntu.com): keine Grenze dokumentiert, Antworten
+# kommen aus einem Cache (max-age 600). Vorsichtig: höchstens 1 Anfrage je
+# Sekunde, eine gleichzeitig (Vollbestand rund 625 Seiten zu 20).
+anfragen = 10
+fenster_s = 10
+parallel = 1
+
+[anbieter.cisco]
+# Cisco PSIRT (sec.cloudapps.cisco.com, RSS): keine Grenze dokumentiert. Cisco
+# sperrt automatische Abrufe auf Teilen von cisco.com (CSAF, security.txt: 403);
+# der RSS-Feed antwortet dem normalen User-Agent (geprüft 20.12.2026). Nicht
+# umgehen. Vorsichtig: höchstens 1 Anfrage je Sekunde, eine gleichzeitig.
+anfragen = 10
+fenster_s = 10
+parallel = 1
+
+[anbieter.broadcom]
+# Broadcom-Support-Portal (support.broadcom.com, JSON-API ohne Anmeldung laut
+# KB 408302): keine Grenze dokumentiert. Vorsichtig: höchstens 1 Anfrage je
+# Sekunde, eine gleichzeitig.
+anfragen = 10
+fenster_s = 10
+parallel = 1
+
+[anbieter.gitlab_com]
+# gitlab.com, Rohdateien öffentlicher Repos (Exploit-DB): keine Grenze für
+# solche Abrufe dokumentiert; ein Abruf je Tag. Vorsichtig: höchstens 1 Anfrage
+# je Sekunde, eine gleichzeitig.
+anfragen = 10
+fenster_s = 10
+parallel = 1
+
+[anbieter.github_raw]
+# Rohdateien öffentlicher GitHub-Repos (raw.githubusercontent.com; Metasploit,
+# nuclei-templates, SSVC-Register, ATT&CK-Bundles, CISA-ICS-CSAF), ohne CSAF
+# rund 6 Abrufe am Tag; CISA-ICS-CSAF höchstens 300 Dokumente je Lauf (ein
+# voller Lauf dauert damit rund 10 Minuten). Nicht die REST-API (Anbieter
+# github, eigenes Kontingent mit Token) und nicht die Archive
+# (codeload.github.com, Anbieter github_archiv): kein Token nötig, keine feste
+# Grenze dokumentiert. Höchstens 30 Anfragen je Minute (eine alle 2 s), eine
+# gleichzeitig (parallel = 1 ist für CSAF Pflicht: Byte-Grenze je Abruf).
+anfragen = 30
+fenster_s = 60
+parallel = 1
+
+[anbieter.abusech]
+# abuse.ch (ThreatFox, URLhaus, MalwareBazaar, Feodo Tracker): Kontingente für
+# Abfragen und Exporte sind nicht beziffert; die Exporte werden alle 5 Minuten
+# (Gesamtexporte stündlich) erzeugt und sollen nicht öfter geholt werden. Wir
+# holen wenige Dateien am Tag; vorsichtig eine Anfrage je 10 s, eine
+# gleichzeitig.
+anfragen = 6
+fenster_s = 60
+parallel = 1
+
+[anbieter.fortinet]
+# FortiGuard PSIRT (www.fortiguard.com RSS, CSAF-Dokumente auf
+# filestore.fortinet.com): keine Grenze dokumentiert. Vorsichtig: höchstens
+# 1 Anfrage je Sekunde, eine gleichzeitig.
+anfragen = 10
+fenster_s = 10
+parallel = 1
+
+[anbieter.oracle]
+# Oracle Security Alerts (www.oracle.com, RSS + CSAF je Critical Patch
+# Update): keine Grenze dokumentiert, robots.txt erlaubt die Pfade (geprüft
+# 20.12.2026). Vorsichtig: höchstens 1 Anfrage je Sekunde, eine gleichzeitig.
+anfragen = 10
+fenster_s = 10
+parallel = 1
+
+[anbieter.ivanti]
+# Ivanti-Blog (www.ivanti.com, RSS der Rubrik Security Advisory): keine
+# Grenze dokumentiert. Vorsichtig: höchstens 1 Anfrage je Sekunde, eine
+# gleichzeitig.
+anfragen = 10
+fenster_s = 10
+parallel = 1
+
+[anbieter.github_archiv]
+# Repo-Archive über codeload.github.com (Vulnrichment rund 125 MB je Abruf,
+# PoC-in-GitHub rund 14 MB, signature-base etwa 2 MB, Sigma etwa 10 MB), ohne
+# Token und ohne API-Kontingent. Die Regelwerke (signature-base, Sigma) fragen
+# je Abruf zuerst die Commit-SHA bei der REST-API ab (api.github.com, ohne
+# Token 60 je Stunde und Adresse) und holen das Archiv nur bei neuem Commit;
+# diese Anfrage zählt hier mit, nicht beim Anbieter github (GHSA mit Token).
+# Höchstens 10 Anfragen je Stunde (Takt plus Wiederholungen plus Erstbestand),
+# eine gleichzeitig.
+anfragen = 10
+fenster_s = 3600
+parallel = 1
+
+[anbieter.project_zero]
+# Google-Sheets-CSV-Export der Project-Zero-Tabelle: keine Grenze
+# dokumentiert. Eine Anfrage je Lauf; vorsichtig höchstens 10 je Minute.
+anfragen = 10
+fenster_s = 60
+parallel = 1
+
+[anbieter.endoflife]
+# endoflife.date: keine harte Grenze dokumentiert, die Doku bittet um
+# sparsame Nutzung (Antworten sind gecacht). Eine Anfrage je Lauf.
+anfragen = 10
+fenster_s = 60
+parallel = 1
+
+[anbieter.repology]
+# Repology-API-Regeln (repology.org/api): höchstens 1 Anfrage je Sekunde,
+# keine Massenabrufe (über 1000 Anfragen am Tag nur mit User-Agent samt
+# Kontaktlink, besser den Datenbank-Dump nehmen). Darum 1 Anfrage je 2 s,
+# eine gleichzeitig, dazu die Tagesgrenze im Abrufer (500 je UTC-Tag).
+anfragen = 1
+fenster_s = 2
+parallel = 1
+
+[anbieter.rss]
+# RSS-/Atom-Feeds verschiedener Betreiber (Quelle rss, je Feed ein Abruf je
+# Takt). Eine Anfrage je Feed und Stunde; das gemeinsame Limit verteilt nur
+# die Läufe zur vollen Stunde.
+anfragen = 2
+fenster_s = 1
+parallel = 2
+
+[anbieter.alienvault]
+# AlienVault OTX (otx.alienvault.com): Grenze nicht verbindlich dokumentiert
+# (genannt werden rund 10 000 Anfragen je Stunde und Schlüssel). Vorsichtig:
+# höchstens 1 Anfrage je Sekunde, eine gleichzeitig.
+anfragen = 10
+fenster_s = 10
+parallel = 1
+
+[anbieter.greynoise]
+# GreyNoise Community-API: rund 50 Abfragen je Woche und Schlüssel (Stand
+# Dezember 2026). Hier 7 je Tag. Ist der Tag verbraucht, lehnt quellwerk
+# neue Anforderungen sofort mit 429 ab (höchstens 60 s Wartezeit), statt sie
+# bis zu einem Tag warten zu lassen; dazu höchstens 3 offene Intakes je
+# Werkzeug und 7 Tage Standard-Höchstalter.
+anfragen = 7
+fenster_s = 86400
+parallel = 1
+
+[anbieter.shadowserver]
+# Shadowserver Reports-API (transform.shadowserver.org, dl.shadowserver.org):
+# keine Grenze dokumentiert. Eine Liste und die Berichte des Zeitraums je
+# Tag; vorsichtig höchstens 1 Anfrage je Sekunde, eine gleichzeitig.
+anfragen = 10
+fenster_s = 10
+parallel = 1
+
+[anbieter.bsi]
+# BSI CERT-Bund (wid.cert-bund.de, statische CSAF-Dateien): keine Grenze
+# dokumentiert. Vorsichtig: höchstens 1 Anfrage je Sekunde, eine gleichzeitig
+# (Pflicht wegen der Byte-Grenze des CSAF-Abrufers).
+anfragen = 10
+fenster_s = 10
+parallel = 1
+
+[anbieter.csaf]
+# Alle Hersteller des CSAF-Aggregators teilen sich diese Gruppe (ein Abruf zur
+# Zeit, nacheinander über alle Hersteller): höchstens 1 Anfrage je Sekunde,
+# eine gleichzeitig (Pflicht wegen der Byte-Grenze).
+anfragen = 10
+fenster_s = 10
+parallel = 1
+
+[anbieter.advisory]
+# Advisory-Seiten auf Anforderung (beliebige Hersteller- und Drittseiten, die
+# der Aufrufer nennt): ein Anbieter für alle Seiten, vorsichtig, eine Anfrage
+# gleichzeitig. Höchstens 30 Abrufe je Minute.
+anfragen = 30
+fenster_s = 60
+parallel = 1
+
 # --- Quellen ------------------------------------------------------------------
 # Kennung = quelle.id in der Datenbank. stufe fehlt = keine Stufe (Kennzahl).
 # parametersaetze: feste Sätze, die im Takt geholt werden (je Satz ein Abruf).
+# uhrzeiten_utc: feste Abrufzeiten (HH:MM, UTC) zusätzlich zum Takt; fällig,
+#   sobald seit dem letzten Erfolg eine davon verstrichen ist. "01:00" bei den
+#   Quellen mit langem Takt, die der Wochenbericht von Cyberlage braucht (Bau
+#   Mo 04:30 UTC, Fenster bis Mo 00:00 UTC): so sind sie dann in der
+#   Regel nur wenige Stunden alt statt zufällig bis zu einem Takt.
 
 [quelle.cisa_kev]
 name = "CISA KEV"
 anbieter = "cisa"
 stufe = "A"
+nutzung = "offen"
+nutzung_hinweis = "CC0 1.0 (license.txt der CISA, geprüft 20.12.2026)"
 takt_s = 86400
+uhrzeiten_utc = ["01:00"]
 
 [quelle.vulncheck_kev]
 name = "VulnCheck KEV/XDB"
 anbieter = "vulncheck"
 stufe = "B"
+nutzung = "kommerziell"
+nutzung_hinweis = "Lizenzierte Quelle mit Konto; Weitergabe und MCP-Nutzung bis zur Entscheidung vor Phase C ausgeschlossen"
 takt_s = 86400
+uhrzeiten_utc = ["01:00"]
 # Lizenzierte Quelle: nie über MCP (fest im Code, mcp = true wird abgelehnt).
 mcp = false
 
@@ -125,6 +391,8 @@ mcp = false
 name = "CVE.org"
 anbieter = "mitre"
 stufe = "B"
+nutzung = "offen"
+nutzung_hinweis = "CVE Terms of Use: kostenlose, unwiderrufliche Lizenz von MITRE; Copyright-Hinweis mitführen (über SPDX geprüft)"
 # Einzelabrufe auf Anforderung ({ cve = "CVE-..." }). Im Takt: alle KEV-CVEs,
 # die noch fehlen oder deren Stand älter als nachpruefen_tage ist (bekannte
 # wöchentlich nachprüfen). Stündlich, damit neue KEV-CVEs höchstens eine Stunde
@@ -139,6 +407,8 @@ parametersaetze = [{ art = "kev", nachpruefen_tage = 7 }]
 name = "NVD"
 anbieter = "nist"
 stufe = "B"
+nutzung = "offen"
+nutzung_hinweis = "NIST, US-Behördendaten; Pflichthinweis 'uses the NVD API but is not endorsed or certified by the NVD'"
 # Einzel-CVE auf Anforderung ({ cve = "CVE-..." }). Im Takt (alle 2 h, die
 # kürzeste Abfragefolge, die NVD für Änderungsabfragen empfiehlt): alle seit
 # dem letzten erfolgreichen Lauf (minus 1 h Überlappung) geänderten CVEs, also
@@ -153,13 +423,50 @@ stufe = "B"
 takt_s = 7200
 parametersaetze = [
     { art = "quartale_aktuell", nachlauf_monate = 6 },
+    # NVDs Wochenzahlen als Vergleich für GET /v1/nvd/wochen (12 Abfragen).
+    { art = "wochen_aktuell", wochen = 12 },
     { art = "geaendert", tage = 8 },
 ]
+
+[quelle.nvd_cpe]
+name = "NVD CPE-Wörterbuch"
+anbieter = "nist"
+stufe = "B"
+nutzung = "offen"
+nutzung_hinweis = "wie NVD: US-Behördendaten mit Pflichthinweis auf die NVD-Herkunft"
+# Ein Satz je CPE-Name (Schlüssel cpeName, Quellzeit lastModified). Gleicher
+# Anbieter und API-Schlüssel wie NVD. Im Takt (täglich): alle seit dem letzten
+# erfolgreichen Lauf (minus 1 h Überlappung) geänderten CPE-Namen, ohne
+# bisherigen Erfolg 2 Tage zurück; Rückblick höchstens 30 Tage (Speicher: gut
+# 40 MB je Seite zu 10 000, sonst etwa 700 Namen am Tag). Nach längerem Ausfall
+# die Lücke per Vollbestand schließen.
+# Erstbestand einmalig auf Anforderung über POST /v1/intake in Stücken zu
+# 4 Seiten (40 000 Namen, etwa 20 MB roh + 130 MB zerlegt, 4 Anfragen):
+# { art = "voll", start = 0 }, { art = "voll", start = 40000 }, … bis
+# totalResults (Dezember 2026: 1 900 544, also 48 Stücke, 191 Anfragen,
+# rund 930 MB Rohdaten; die Stücke laufen nacheinander in der Warteschlange der
+# Quelle). seiten höchstens 5. Siehe README, Erstbestand NVD-CPE.
+takt_s = 86400
+parametersaetze = [{ art = "geaendert", tage = 2 }]
+
+[quelle.epss]
+name = "FIRST EPSS"
+anbieter = "first"
+nutzung = "offen"
+nutzung_hinweis = "kostenlos ohne Anmeldung, Namensnennung erbeten; förmliche Lizenz fehlt (unsicher)"
+# Keine Quellstufe (Kennzahl). Täglich die ganze Tagesdatei (~300.000 CVEs);
+# gespeichert wird nur der aktuelle Stand je CVE (Tabelle epss_aktuell, keine
+# Historie, keine Rohsätze), die Datei selbst nur 7 Tage (zur Fehlersuche).
+takt_s = 86400
+uhrzeiten_utc = ["01:00"]
+rohdatei_aufbewahrung_tage = 7
 
 [quelle.ransomware_live]
 name = "ransomware.live"
 anbieter = "ransomware_live"
 stufe = "C"
+nutzung = "kommerziell"
+nutzung_hinweis = "intern frei; kommerzielle Nutzung nur mit schriftlicher Erlaubnis, Bedingungen teils widersprüchlich"
 # Gesamtdatei (über 20 MB); höchstens ein Abruf je 30 min, keine Wiederholung
 # innerhalb eines Abrufs.
 takt_s = 3600
@@ -168,13 +475,19 @@ takt_s = 3600
 name = "RansomLook"
 anbieter = "ransomlook"
 stufe = "C"
+nutzung = "grauzone"
+nutzung_hinweis = "Zusammenstellung unter CC BY 4.0 (README), die Inhalte selbst stammen aber von Leak-Seiten (Daten Dritter)"
 takt_s = 21600
-parametersaetze = [{ tage = 7 }]
+# Nur 2 Tage: /api/last/3 und länger bricht seit 2026-12-20 serverseitig bei
+# 81654 Bytes ab (Content-Length stimmt nicht). Bei takt_s 6 h reicht 2 Tage als Überlappung.
+parametersaetze = [{ tage = 2 }]
 
 [quelle.konbriefing]
 name = "KonBriefing"
 anbieter = "konbriefing"
 stufe = "C"
+nutzung = "grauzone"
+nutzung_hinweis = "Webseite ohne API, keine Nutzungsbedingungen gefunden; Abruf der Seite"
 # Weniger als 100 Vorfälle auf der Seite: Warnung (Seitenaufbau prüfen),
 # keiner: Fehler.
 takt_s = 86400
@@ -184,6 +497,8 @@ parametersaetze = [{ mindestens = 100 }]
 name = "SEC EDGAR 8-K Item 1.05"
 anbieter = "sec"
 stufe = "A"
+nutzung = "offen"
+nutzung_hinweis = "US-Behördenportal; Bedingungen noch nicht nachgelesen, Meldungen verfassen die Unternehmen; Fair-Access-Regeln einhalten"
 takt_s = 86400
 # Die SEC verlangt einen User-Agent mit Firmenname und Kontakt-Adresse des
 # Betreibers; ohne Eintrag geht ein Standard ohne Kontaktangabe hinaus.
@@ -204,6 +519,8 @@ parametersaetze = [
 [quelle.cloudflare_radar]
 name = "Cloudflare Radar"
 anbieter = "cloudflare"
+nutzung = "kommerziell"
+nutzung_hinweis = "Daten unter CC BY-NC 4.0: nur nicht-kommerziell mit Namensnennung"
 takt_s = 86400
 # Die acht Abfragen der Cyberlage-Seite. Fenster enden heute 00:00 UTC:
 # woche = 7 Tage, vorwoche = die 7 Tage davor, jahr = 52 Wochen.
@@ -222,14 +539,978 @@ parametersaetze = [
 name = "News über SearXNG"
 anbieter = "searxng"
 stufe = "C"
+nutzung = "grauzone"
+nutzung_hinweis = "Inhalte gehören den Medien; nur Titel, Datum und Link speichern"
 takt_s = 21600
 # Nur für eigene Werkzeuge, keine Weitergabe der Rohdaten.
 nutzungsbedingungen = "intern"
-# SearXNG-Instanz auf docker-host (über den Reverse-Proxy). Ohne url wird die
-# Quelle nicht eingeplant.
-url = "https://searxng.internal.example.org"
+# Eigene SearXNG-Instanz (über den Reverse-Proxy). Ohne url wird die
+# Quelle nicht eingeplant. Die echte Adresse setzt die Deploy-Konfiguration
+# (das Repo ist öffentlich), etwa:
+# url = "https://searxng.intern.example"
 parametersaetze = [
     { q = "Cyberangriff", zeitraum = "day", sprache = "de" },
     { q = "Ransomware", zeitraum = "day" },
     { q = "cyber attack", zeitraum = "day", sprache = "en" },
 ]
+
+[quelle.msrc]
+name = "Microsoft MSRC (CVRF)"
+anbieter = "microsoft"
+stufe = "A"
+nutzung = "grauzone"
+nutzung_hinweis = "frei abrufbar, eigene Datenlizenz nicht gefunden; allgemeine Microsoft-Bedingungen noch nicht nachgelesen"
+# Ein Satz je CVE (Schlüssel CVE-ID, Quellzeit = jüngste Revision der CVE).
+# Im Takt: Übersicht /updates, dann alle Dokumente, die im laufenden oder
+# vorigen Monat erstmals erschienen sind (Patchday und seine Revisionen, auch
+# Sonderdokumente wie "Dec-2026"); je Lauf etwa 3-4 Anfragen.
+# Erstbestand einmalig auf Anforderung über POST /v1/intake, je Quartal
+# { quartal = "2025-Q1" } oder je Dokument { monat = "2025-Mar" }.
+takt_s = 86400
+uhrzeiten_utc = ["01:00"]
+parametersaetze = [{ art = "aktuell", monate = 2 }]
+
+[quelle.debian_tracker]
+name = "Debian Security Tracker"
+anbieter = "debian"
+stufe = "A"
+nutzung = "grauzone"
+nutzung_hinweis = "Debian-Projekt, frei abrufbar; Lizenz der Tracker-Daten noch nicht nachgelesen (wie msrc)"
+# Ein Satz je CVE bzw. Tracker-Kennung TEMP-… (Schlüssel = Kennung, keine
+# Quellzeit): description, scope und je Quellpaket die Releases (alle, nicht
+# nur bookworm) mit status, urgency, fixed_version, nodsa …. Das Feld
+# repositories (Paketversion je Suite) bleibt draußen: Paket-Eigenschaft, je
+# CVE vervielfacht, jeder linux-Upload ergäbe ~24 000 neue Satzversionen.
+# Eine Gesamtdatei, aber in Teilen zerlegt: alle ~75 000 Sätze auf einmal
+# sprengen den Speicherrahmen, ein Fünftel braucht ~130 MB Spitze. Jeder Teil
+# holt die ganze Datei (gzip, ~18 MB) und behält nur seine Kennungen (feste
+# Zuordnung per Prüfwert); die fünf Sätze zusammen sind der tägliche
+# Vollabruf. "teile" überall gleich lassen (4-64), sonst wandern Kennungen
+# zwischen den Teilen. Achtung: schlägt ein Teil fehl, gilt die Quelle
+# trotzdem als frisch (Teilerfolg); fehlende Teile zeigt nur das Intake-Protokoll.
+takt_s = 86400
+parametersaetze = [
+    { teil = 1, teile = 5 },
+    { teil = 2, teile = 5 },
+    { teil = 3, teile = 5 },
+    { teil = 4, teile = 5 },
+    { teil = 5, teile = 5 },
+]
+
+[quelle.alpine_secdb]
+name = "Alpine secdb"
+anbieter = "alpine"
+stufe = "A"
+nutzung = "offen"
+nutzung_hinweis = "CC BY-SA 4.0 (license.txt im Index): Namensnennung, Weitergabe unter gleicher Lizenz"
+# Ein Satz je Paket, Schlüssel "<zweig>/<repo>/<paket>" (z. B.
+# "v3.22/main/openssl"): secfixes (behebende Version -> Kennungen, unverändert,
+# auch XSA/GHSA/ALPINE-…) und der Dateikopf (archs, urlprefix, apkurl …).
+# Je Zweig ein Satz, der main und community holt ({ zweig = "…", repo = "main" }
+# für nur ein Repo). Unterstützt laut alpinelinux.org/releases.json (Stand
+# 20.12.2026): edge, v3.25 (bis 11/2028), v3.24 (06/2028), v3.23 (11/2027),
+# v3.22 (05/2027). v3.21 ist seit 01.11.2026
+# ohne Unterstützung. Neue Zweige (Mai/Nov) hier ergänzen, alte streichen.
+# Einmalig alle Zweige der Index-Seite (auch alte) über POST /v1/intake mit
+# { art = "alle" } (gut 50 Dateien).
+takt_s = 86400
+parametersaetze = [
+    { zweig = "edge" },
+    { zweig = "v3.25" },
+    { zweig = "v3.24" },
+    { zweig = "v3.23" },
+    { zweig = "v3.22" },
+]
+
+[quelle.rhel_csaf]
+name = "Red Hat CSAF Advisories"
+anbieter = "redhat"
+stufe = "A"
+nutzung = "offen"
+nutzung_hinweis = "CC BY 4.0 laut access.redhat.com/security/data (Namensnennung)"
+# Ein Satz je Advisory (RHSA/RHBA/RHEA, Schlüssel Advisory-ID wie
+# "RHSA-2026:1234", Quellzeit = jüngste inhaltliche Revision), Inhalt
+# reduziert (Produkt-IDs je Plattform zusammengefasst, siehe docs/quellen.md).
+# Im Takt: changes.csv (etwa 1,9 MB), dann alle seit dem letzten Erfolg
+# geänderten Dokumente (höchstens 500 bzw. 128 MiB je Lauf, Rest im nächsten).
+# Erstbestand einmalig auf Anforderung über POST /v1/intake je Jahr und Teil:
+# { jahr = 2026, teile = 25, teil = 0 } … teil = 24 (Stückfolge siehe Doku).
+# Einzeln: { dokument = "2026/rhsa-2026_1234.json" }, Lücke: { von, bis }.
+takt_s = 7200
+parametersaetze = [{ art = "geaendert" }]
+
+[quelle.rhel_vex]
+name = "Red Hat CSAF VEX"
+anbieter = "redhat"
+stufe = "A"
+nutzung = "offen"
+nutzung_hinweis = "CC BY 4.0 laut access.redhat.com/security/data (Namensnennung)"
+# Ein Satz je CVE (Schlüssel CVE-ID): Produktstatus je Plattform (fixed,
+# known_affected, known_not_affected, …) mit Komponenten, Gesamtstatus, Scores,
+# Remediations; Inhalt reduziert (Original bis über 40 MB, siehe docs/quellen.md).
+# Im Takt stündlich: changes.csv (etwa 4,5 MB), dann die geänderten Dokumente
+# (höchstens 500 bzw. 128 MiB je Lauf, Rest im nächsten Lauf).
+# Erstbestand auf Anforderung je Jahr und Teil, z. B.
+# { jahr = 2026, teile = 200, teil = 0 } (Stückfolge siehe Doku).
+takt_s = 3600
+parametersaetze = [{ art = "geaendert" }]
+
+[quelle.osv]
+name = "OSV (Open Source Vulnerabilities)"
+anbieter = "osv"
+stufe = "B"
+nutzung = "offen"
+nutzung_hinweis = "CC BY 4.0 bzw. Lizenz der jeweiligen Datenbank (je Ökosystem nicht einzeln nachgelesen)"
+# Ein Satz je OSV-Eintrag (Schlüssel OSV-ID, z. B. GHSA-…, PYSEC-…, GO-…,
+# RUSTSEC-…; Quellzeit modified; Inhalt der Eintrag schema-treu). Ein
+# Parametersatz je Ökosystem (Ordnername im Bucket). Im Takt (alle 2 h): die
+# Änderungsliste <ökosystem>/modified_id.csv wird per Range angelesen (32 KiB,
+# reicht das nicht bis zum letzten Erfolg minus 1 h, achtmal mehr), dann je
+# geänderter ID <ökosystem>/<id>.json, ältere zuerst, höchstens max (Standard
+# 3000) je Lauf; ohne bisherigen Erfolg 2 Tage zurück.
+# mal = true nimmt die Einträge zu bösartigen Paketen (MAL-…) mit: npm hat
+# 226 000 davon (96 % der Liste), PyPI 12 000, RubyGems 4 400; sie haben keine
+# CVE und sind hier aus. Debian, Ubuntu, Alpine und Red Hat liegen auch im
+# Bucket, sind aber nicht eingeplant (eigene Quellen).
+# Erstbestand einmalig auf Anforderung über POST /v1/intake je Ökosystem in
+# Stücken: { art = "voll", oekosystem = "PyPI", start = 0 }, start = 5000, …
+# (anzahl Standard 5000, höchstens 10000; IDs nach Namen sortiert). Ohne MAL
+# Dezember 2026 rund 54 600 Einträge in allen acht Ökosystemen, also etwa 15
+# Stücke und 54 600 Anfragen. Siehe README, Erstbestand OSV.
+takt_s = 7200
+parametersaetze = [
+    { art = "geaendert", oekosystem = "PyPI" },
+    { art = "geaendert", oekosystem = "npm" },
+    { art = "geaendert", oekosystem = "Go" },
+    { art = "geaendert", oekosystem = "Maven" },
+    { art = "geaendert", oekosystem = "crates.io" },
+    { art = "geaendert", oekosystem = "RubyGems" },
+    { art = "geaendert", oekosystem = "NuGet" },
+    { art = "geaendert", oekosystem = "Packagist" },
+]
+
+[quelle.ghsa]
+name = "GitHub Security Advisories"
+anbieter = "github"
+stufe = "B"
+nutzung = "offen"
+nutzung_hinweis = "GitHub Advisory Database unter CC BY 4.0 (nicht erneut nachgelesen)"
+# Ein Satz je geprüftem Advisory (type=reviewed; Schlüssel GHSA-ID, Quellzeit
+# updated_at; Inhalt wie geliefert ohne credits, das sind GitHub-Konten von
+# Personen). Im Takt (alle 6 h): alle seit dem letzten Erfolg minus 1 h
+# geänderten Advisories (updated-Bereich, älteste zuerst, 100 je Seite,
+# Cursor-Paginierung); ohne bisherigen Erfolg 8 Tage zurück. Üblich sind
+# rund 30 Änderungen am Tag, also eine Seite je Lauf. Mehr als seiten
+# (Standard 50) Seiten lassen den Lauf laut scheitern statt abzuschneiden.
+# Erstbestand einmalig auf Anforderung über POST /v1/intake je Quartal nach
+# Veröffentlichung: { quartal = "2017-Q4" } … { quartal = "2026-Q4" }
+# (seiten Standard 40, höchstens 100, also 4000 bzw. 10 000 Advisories; mehr
+# Seiten lassen das Stück laut scheitern). Dichte Zeiträume (Mai 2022:
+# Massenübernahme, über 3000 an einem Tag) in Wochen, Tagen oder Stunden:
+# { art = "veroeffentlicht", von = "2022-05-15", bis = "2022-05-21" } bzw.
+# von/bis als Zeitpunkte ("2022-05-17T00:00:00Z").
+# Dezember 2026 rund 39 000 geprüfte Advisories, also etwa 400 Anfragen; mit
+# Token Minuten, ohne Token etwa 8 Stunden. Siehe README, Erstbestand GHSA.
+takt_s = 21600
+parametersaetze = [{ art = "geaendert" }]
+
+[quelle.ubuntu_usn]
+name = "Ubuntu Security Notices"
+anbieter = "canonical"
+stufe = "A"
+nutzung = "offen"
+nutzung_hinweis = "CC BY-SA 4.0 laut canonical/ubuntu-security-notices: Namensnennung, gleiche Lizenz"
+# Ein Satz je Notice (Schlüssel USN-/LSN-ID, Quellzeit published). Die API
+# hat keinen Datumsfilter und höchstens 20 Einträge je Seite. Im Takt (alle
+# 6 h): neueste zuerst, Seite für Seite, solange die zuletzt geholte Seite
+# noch Notices der letzten 3 Tage enthält (meist 1-3 Anfragen).
+# Erstbestand einmalig auf Anforderung über POST /v1/intake, älteste zuerst in
+# Stücken zu 50 Seiten (1000 Notices, etwa 5-11 MB roh):
+# { art = "voll", start = 0, seiten = 50 }, { art = "voll", start = 1000,
+# seiten = 50 }, … bis total_results (Dezember 2026: 12 497, also 13 Stücke,
+# rund 625 Anfragen).
+takt_s = 21600
+uhrzeiten_utc = ["01:00"]
+parametersaetze = [{ art = "aktuell", tage = 3 }]
+
+[quelle.euvd]
+name = "ENISA EUVD"
+anbieter = "enisa"
+stufe = "B"
+nutzung = "grauzone"
+nutzung_hinweis = "keine Nutzungsbedingungen gefunden (API-Doku lädt nicht); bei ENISA klären"
+# Ein Satz je EUVD-ID (Schlüssel EUVD-JJJJ-N, Quellzeit dateUpdated), quellnah
+# mit Aliasen (CVE, GHSA), Scores, EPSS, Produkten, Herstellern, Referenzen.
+# Im Takt (alle 6 h): Änderungen seit dem letzten Erfolg (fromUpdatedDate,
+# ganzer UTC-Tag), höchstens 60 Seiten zu 100. Lücken (gekappter Rückblick
+# oder zu viele Änderungen, siehe Protokoll) holt
+# { art = "zeitraum", von = "JJJJ-MM-TT", bis = "JJJJ-MM-TT" } nach.
+# Erstbestand einmalig auf Anforderung über POST /v1/intake in Stücken zu
+# 20 Seiten (2000 Einträge, etwa 1-12 MB roh, zerlegt bis gut 150 MB):
+# { art = "voll", start = 0, seiten = 20 }, { art = "voll", start = 20,
+# seiten = 20 }, … bis total/100 (Dezember 2026: 448 728, also 225 Stücke,
+# rund 4 490 Anfragen).
+takt_s = 21600
+uhrzeiten_utc = ["01:00"]
+parametersaetze = [{ art = "geaendert", tage = 2, ueberlappung_s = 3600 }]
+
+[quelle.euvd_exploited]
+name = "ENISA EUVD – ausgenutzte Lücken"
+anbieter = "enisa"
+stufe = "B"
+nutzung = "grauzone"
+nutzung_hinweis = "wie euvd: keine Nutzungsbedingungen gefunden; bei ENISA klären"
+# Die ganze Liste exploited=true in jedem Lauf (Dezember 2026: 1 896
+# Einträge, 19 Anfragen), ein schlanker Satz je EUVD-ID mit exploitedSince.
+# Verschwundene Einträge: abgerufen_bis bleibt hinter dem letzten Erfolg
+# der Quelle zurück.
+takt_s = 43200
+uhrzeiten_utc = ["01:00"]
+
+[quelle.cisco_psirt]
+name = "Cisco PSIRT (RSS)"
+anbieter = "cisco"
+stufe = "A"
+nutzung = "grauzone"
+nutzung_hinweis = "Bedingungen nicht geprüft; nur interne Nutzung"
+# Ein Satz je Advisory (Schlüssel cisco-sa-…, Quellzeit pubDate = letzte
+# Aktualisierung, als UTC gelesen) mit Titel, Link, Beschreibung,
+# Schweregrad (Security Impact Rating) und CVEs. Der Feed enthält nur die
+# letzten 50 Meldungen; einen Erstbestand gibt es nicht (openVuln-API braucht
+# ein Konto). Takt 2 h, damit bei vielen Meldungen (Sammeltage) nichts
+# durchrutscht.
+takt_s = 7200
+
+[quelle.broadcom_vmsa]
+name = "VMware VMSA (Broadcom)"
+anbieter = "broadcom"
+stufe = "A"
+nutzung = "grauzone"
+nutzung_hinweis = "Bedingungen nicht geprüft; nur interne Nutzung"
+# Ein Satz je Advisory (Schlüssel VMSA-JJJJ-NNNN, sonst documentId wie bei
+# Tanzu; Quellzeit updated) aus der Listenansicht: Titel, Schweregrad, CVEs,
+# Produkte (in der Liste gekürzt), Segment. Im Takt (alle 6 h) je Segment
+# (VC = VMware Cloud Foundation, VT = Tanzu, VA = Avi Load Balancer,
+# VE = VeloCloud SD-WAN) die zuletzt geänderten, Seite für Seite zu 100,
+# solange die Seite noch Einträge der letzten 7 Tage enthält.
+# Erstbestand (zurück bis 2007) einmalig auf Anforderung über POST /v1/intake,
+# älteste zuerst in Seiten zu 500: { art = "voll", segment = "VC" },
+# { art = "voll", segment = "VT" }, { art = "voll", segment = "VA" },
+# { art = "voll", segment = "VE" } (start = Seitenindex, Standard 0; seiten
+# Standard 10, höchstens 20). Dezember 2026: VC 347, VT 2 436, VA 5, VE 3
+# Einträge, also 4 Stücke mit zusammen 8 Anfragen.
+takt_s = 21600
+uhrzeiten_utc = ["01:00"]
+parametersaetze = [
+    { art = "aktuell", segment = "VC", tage = 7 },
+    { art = "aktuell", segment = "VT", tage = 7 },
+    { art = "aktuell", segment = "VA", tage = 7 },
+    { art = "aktuell", segment = "VE", tage = 7 },
+]
+
+[quelle.exploitdb]
+name = "Exploit-DB"
+anbieter = "gitlab_com"
+stufe = "B"
+nutzung = "offen"
+nutzung_hinweis = "Repo exploit-database/exploitdb unter GPL-2.0 (LICENSE.md, geprüft 20.12.2026); übernommen werden nur Metadaten der CSV"
+# Ein Satz je EDB-ID (Schlüssel EDB-<id>, Quellzeit date_updated, sonst
+# date_added) aus files_exploits.csv (gut 10 MB, Dezember 2026 46 710 IDs in
+# 47 182 Zeilen; Zeilen derselben ID unterscheiden sich nur im Tag und werden
+# zusammengefasst): Titel, Datum, Typ, Plattform, Port, verifiziert, Codes,
+# Tags, Link und cves (gültige CVE-Kennungen aus codes, rund 30 000 IDs mit
+# CVE). Über cves findet die zusammengeführte Sicht (qw_objekt art = cve) die
+# Exploits einer CVE. Jeder Abruf bringt den ganzen Bestand, kein Erstbestand
+# nötig. Täglich.
+takt_s = 86400
+uhrzeiten_utc = ["01:00"]
+# Inhaltssuche: Exploits nach Titel, CVE oder Plattform.
+suche = true
+
+[quelle.metasploit]
+name = "Metasploit-Module"
+anbieter = "github_raw"
+stufe = "B"
+nutzung = "offen"
+nutzung_hinweis = "Metasploit Framework unter BSD-3-Clause (LICENSE, geprüft 20.12.2026); übernommen werden nur Modul-Metadaten"
+# Ein Satz je Modul (Schlüssel fullname, z. B. exploit/windows/smb/
+# ms17_010_eternalblue; Quellzeit mod_time) aus db/modules_metadata_base.json
+# (gut 11 MB, Dezember 2026 7 298 Module, 3 159 mit CVE): Name, Typ, Rang
+# (rank und rang als Text, Excellent bis Manual), disclosure_date, references,
+# Plattform, check (Modul kann ohne Ausnutzung prüfen) und cves aus
+# references. Über cves findet die Sicht die Module einer CVE. Ohne Autoren.
+# Jeder Abruf bringt den ganzen Bestand, kein Erstbestand nötig. Täglich.
+takt_s = 86400
+uhrzeiten_utc = ["01:00"]
+# Inhaltssuche: Module nach Name, CVE oder Beschreibung.
+suche = true
+
+[quelle.poc_github]
+name = "PoC-in-GitHub"
+anbieter = "github_archiv"
+stufe = "C"
+nutzung = "offen"
+nutzung_hinweis = "CC0-1.0 (LICENSE des Repos, geprüft 20.12.2026); verlinkte Repos sind ungeprüft und können Schadcode enthalten, nur Metadaten"
+# Ein Satz je CVE (Schlüssel CVE-ID, Quellzeit jüngster PoC) aus dem ZIP des
+# Repos nomi-sec/PoC-in-GitHub (codeload, knapp 14 MB, entpackt knapp 80 MB,
+# Dezember 2026 rund 13 100 CVEs), je Repo Adresse, Sterne, Erstellzeit, Fork
+# und Beschreibung. Stufe C: automatische GitHub-Suche, ungeprüft, auch
+# Fälschungen. Eine Anfrage je Abruf, kein Erstbestand nötig. Die Sterne
+# ändern sich laufend, also bekommen täglich einige Hundert bis Tausend Sätze
+# eine neue Fassung. Das ZIP lässt sich nicht weiter komprimieren, deshalb
+# Rohdateien nur 14 Tage. Täglich.
+takt_s = 86400
+uhrzeiten_utc = ["01:00"]
+rohdatei_aufbewahrung_tage = 14
+
+[quelle.nuclei_templates]
+name = "nuclei-templates (CVE-Index)"
+anbieter = "github_raw"
+stufe = "B"
+nutzung = "offen"
+nutzung_hinweis = "MIT (LICENSE.md von projectdiscovery/nuclei-templates, geprüft 20.12.2026)"
+# Ein Satz je CVE (Schlüssel CVE-ID, ohne Quellzeit) aus cves.json (NDJSON,
+# gut 2 MB, Dezember 2026 5 026 CVEs): Liste der Templates mit id, pfad,
+# schweregrad, name und cvss, also "gibt es einen fertigen Prüf-Check für
+# diese CVE?". Jeder Abruf bringt den ganzen Bestand. Täglich.
+takt_s = 86400
+uhrzeiten_utc = ["01:00"]
+# Inhaltssuche: Vorlagen nach Name, CVE oder Tag.
+suche = true
+
+# --- abuse.ch -----------------------------------------------------------------
+# Nutzungsbedingungen abuse.ch (gültig ab 04.11.2025, geprüft 20.12.2026):
+# ThreatFox, URLhaus und MalwareBazaar sind nur für nicht-kommerzielle Nutzung
+# frei, mit Konto (Auth-Key) und begrenzten Abfragen/Exporten; kommerziell nur
+# mit Abo (Spamhaus). Keine abgeleiteten Werke ohne Zustimmung, keine
+# Verwendung zum Training von KI-Modellen. Darum grauzone und nicht über MCP.
+# Feodo Tracker steht unter CC0, ohne Schlüssel.
+# Seit 21.10.2026 liefern die alten Export-Adressen 410; die neuen tragen den
+# Auth-Key im Pfad. In Herkunft und Protokoll steht statt des Schlüssels
+# "AUTH-KEY".
+
+[quelle.threatfox]
+name = "abuse.ch ThreatFox (IOCs)"
+anbieter = "abusech"
+stufe = "B"
+nutzung = "kommerziell"
+nutzung_hinweis = "abuse.ch-Bedingungen 11/2025: kostenlos nur nicht-kommerziell mit Auth-Key (kommerziell über Spamhaus-Abo), keine abgeleiteten Werke/KI-Training ohne Zustimmung; daher nicht über MCP"
+# Ein Satz je IOC (Schlüssel ioc_id, Quellzeit first_seen_utc) mit Wert und
+# Typ (ip:port, domain, url, md5/sha256_hash), threat_type, Malware
+# (malware_printable, fk_malware, Aliasse), confidence_level, Tags, reference,
+# first/last_seen_utc, dazu cves (aus den Tags) und link. Im Takt (12 h und
+# 01:00) recent.csv = IOCs der letzten 48 Stunden; last_seen_utc älterer IOCs
+# wird danach nicht mehr nachgezogen. ThreatFox gibt IOCs älter als sechs
+# Monate nicht mehr heraus.
+# Erstbestand (die letzten sechs Monate) einmalig auf Anforderung über
+# POST /v1/intake mit { art = "voll" } (full.csv.zip, eine Anfrage; gefiltert
+# nach ab/bis, höchstens max = 250 000 Einträge je Abruf, sonst nennt der
+# Fehler die Einträge je Monat). Gesamtexporte höchstens einmal je Stunde.
+takt_s = 43200
+uhrzeiten_utc = ["01:00"]
+parametersaetze = [{ art = "aktuell" }]
+# Inhaltssuche (suche = true): GET /v1/quellen/threatfox/suche?text=…
+# (z. B. Domain, Hash, Malware-Name); mcp = false (nur im Eigenbetrieb über MCP). Bei
+# vollem Erstbestand (bis 250 000 IOCs) läuft die Suche über alle Schlüssel
+# der Quelle und wird langsamer.
+suche = true
+mcp = false
+
+[quelle.urlhaus]
+name = "abuse.ch URLhaus (bösartige URLs)"
+anbieter = "abusech"
+stufe = "B"
+nutzung = "kommerziell"
+nutzung_hinweis = "abuse.ch-Bedingungen 11/2025: kostenlos nur nicht-kommerziell mit Auth-Key (kommerziell über Spamhaus-Abo), keine abgeleiteten Werke/KI-Training ohne Zustimmung; daher nicht über MCP"
+# Ein Satz je URL (Schlüssel id, Quellzeit dateadded) mit url, url_status
+# (online/offline), last_online, threat, Tags, urlhaus_link, dazu cves (aus
+# den Tags). Im Takt (täglich 01:00) recent.csv = URLs der letzten 30 Tage,
+# so wird auch der Status der letzten 30 Tage nachgezogen.
+# Erstbestand einmalig über POST /v1/intake mit { art = "voll" }
+# (full.csv.zip; Umfang ohne Schlüssel nicht geprüft, womöglich alle je
+# erfassten URLs). Übersteigt er max, nennt der Fehler die Einträge je Monat;
+# dann in Zeitfenstern (ab/bis) wie bei malwarebazaar.
+takt_s = 86400
+uhrzeiten_utc = ["01:00"]
+parametersaetze = [{ art = "aktuell" }]
+mcp = false
+
+[quelle.malwarebazaar]
+name = "abuse.ch MalwareBazaar (Proben-Metadaten)"
+anbieter = "abusech"
+stufe = "B"
+nutzung = "kommerziell"
+nutzung_hinweis = "abuse.ch-Bedingungen 11/2025: kostenlos nur nicht-kommerziell mit Auth-Key (kommerziell über Spamhaus-Abo), keine abgeleiteten Werke/KI-Training ohne Zustimmung; daher nicht über MCP"
+# Ein Satz je Probe (Schlüssel sha256_hash, Quellzeit first_seen_utc) mit
+# md5/sha1/sha256, imphash, ssdeep, tlsh, file_name, file_type_guess,
+# mime_type, signature (Malware-Familie), clamav, vtpercent, reporter und link.
+# Nur Metadaten: Proben lädt quellwerk nie. Der CSV-Export hat keine Tags.
+# Im Takt (12 h und 01:00) recent.csv = Proben der letzten 48 Stunden.
+# Erstbestand über POST /v1/intake mit { art = "voll", ab = "JJJJ-MM-TT",
+# bis = "JJJJ-MM-TT" } (full.csv.zip, je Abruf das ganze ZIP, einige hundert
+# MB): der Gesamtbestand seit 2020 übersteigt 250 000 Einträge, daher in
+# Zeitfenstern (etwa je Quartal) mit mindestens einer Stunde Abstand; der
+# erste Abruf ohne Fenster scheitert und nennt die Einträge je Monat.
+takt_s = 43200
+uhrzeiten_utc = ["01:00"]
+parametersaetze = [{ art = "aktuell" }]
+mcp = false
+
+[quelle.feodo]
+name = "abuse.ch Feodo Tracker (Botnet-C2)"
+anbieter = "abusech"
+stufe = "B"
+nutzung = "offen"
+nutzung_hinweis = "Feodo Tracker laut abuse.ch-Bedingungen (11/2025) frei nach CC0, auch kommerziell"
+# Ein Satz je C2 (Schlüssel ip_address:port, Quellzeit first_seen) mit
+# status, hostname, as_number, as_name, country, last_online, malware, link.
+# Im Takt (täglich 01:00) ipblocklist.json = C2 der letzten 30 Tage (ohne
+# Schlüssel). Erstbestand einmalig über POST /v1/intake mit { art = "voll" }
+# (ipblocklist_aggressive.csv, alle je gesehenen C2, Dezember 2026 knapp
+# 8 000 Einträge, 600 KB; ohne AS- und Hostangaben). Die Liste wird seit
+# März 2026 kaum noch aktualisiert.
+takt_s = 86400
+uhrzeiten_utc = ["01:00"]
+
+# --- Kataloge -----------------------------------------------------------------
+# Ändern sich selten: täglicher Abruf der ganzen Datei um 01:00 UTC. Gleiche
+# Rohdaten werden über die Prüfsumme nur einmal abgelegt, und ein Satz bekommt
+# nur dann eine neue Version, wenn sich sein Inhalt ändert. Kein Erstbestand
+# nötig: der erste Abruf liefert den vollständigen Katalog.
+
+[quelle.ssvc_certcc]
+name = "SSVC-Entscheidungstabellen (CERT/CC)"
+anbieter = "github_raw"
+stufe = "B"
+nutzung = "offen"
+nutzung_hinweis = "SSVC-Daten unter MIT-artiger Lizenz (Carnegie Mellon University, Distribution A); Urheberhinweis bei Weitergabe beibehalten"
+# Quelle: data/json/ssvc_object_registry.json im SSVC-Repository (rund 1 MB),
+# daraus jede Entscheidungstabelle (DecisionTable) in jeder Version. Ein Satz
+# je Tabelle, Schlüssel namespace:key:version (z. B. cisa:DT_CO:2.0.3 = CISA
+# Coordinator, cisa:DT_BOD2604:1.0.0 = BOD 26-04), keine Quellzeit. Inhalt:
+# Name, Definition, Ergebnis-Punkt, Spalten, kopf und zeilen genau wie in der
+# CSV des Repositorys (data/csv/…, Werte klein geschrieben), zuordnung mit den
+# Wertkürzeln je Zeile, Entscheidungspunkte samt Werten und Definitionen.
+takt_s = 86400
+uhrzeiten_utc = ["01:00"]
+
+[quelle.cwe]
+name = "MITRE CWE"
+anbieter = "mitre"
+stufe = "B"
+nutzung = "offen"
+nutzung_hinweis = "CWE Terms of Use: freie, gebührenfreie Nutzung auch kommerziell; bei Weitergabe Copyright-Hinweis der MITRE Corporation und Bedingungen mitgeben"
+# Quelle: cwec_latest.xml.zip (rund 2 MB, entpackt rund 20 MB, Grenze 256 MB).
+# Ein Satz je CWE-Kennung (Schlüssel CWE-79; Schwächen, Kategorien und
+# Ansichten, Quellzeit letztes Änderungsdatum) mit Name, Kurzbeschreibung,
+# Abstraktion, Struktur, Status, Eltern (ChildOf in Ansicht 1000, Primary
+# zuerst), allen Beziehungen, Zuordnungsfreigabe (Mapping Usage),
+# Beispiel-CVEs (nur zur Information, keine Verknüpfung); Ansichten und
+# Kategorien mit Mitgliedern. Dazu _katalog mit Version und Datum.
+takt_s = 86400
+uhrzeiten_utc = ["01:00"]
+
+[quelle.mitre_attack]
+name = "MITRE ATT&CK"
+anbieter = "github_raw"
+stufe = "B"
+nutzung = "offen"
+nutzung_hinweis = "ATT&CK Terms of Use: freie, gebührenfreie Nutzung auch kommerziell; bei Weitergabe Hinweis \"© The MITRE Corporation. This work is reproduced and distributed with the permission of The MITRE Corporation.\""
+# Quelle: STIX-Bundles aus attack-stix-data, je Domäne ein Parametersatz
+# (Enterprise rund 55 MB, ICS und Mobile je rund 6 MB; beim Zerlegen
+# gestreamt, Spitze rund 70 MB). Ein Satz je ATT&CK-Kennung: Techniken
+# (T1059, T1059.001) mit Taktiken, Plattformen, Eltern, Kurzbeschreibung,
+# deprecated, revoked und ersetzt_durch; Taktiken (TA…), Gruppen (G…),
+# Software (S…), Maßnahmen (M…), Kampagnen (C…). Quellzeit modified. Gleiche
+# Objekte stehen in mehreren Domänen (gleicher Inhalt). Alte ICS- und
+# Mobile-Objekte mit eigener Quellangabe bekommen die Vorsilbe ics: bzw.
+# mobile: (ihre Kennungen überschneiden sich mit Enterprise). Dazu je Domäne
+# _sammlung:<Name> mit Version.
+takt_s = 86400
+uhrzeiten_utc = ["01:00"]
+# Inhaltssuche: Techniken, Gruppen, Software nach Name oder Text.
+suche = true
+parametersaetze = [
+    { domaene = "enterprise" },
+    { domaene = "ics" },
+    { domaene = "mobile" },
+]
+
+[quelle.fortinet_psirt]
+name = "Fortinet PSIRT (FortiGuard)"
+anbieter = "fortinet"
+stufe = "A"
+nutzung = "grauzone"
+nutzung_hinweis = "CSAF nur mit TLP:CLEAR gekennzeichnet, keine Lizenz gefunden; nur interne Nutzung"
+# Lizenz zweifelhaft: nicht über MCP freigeben.
+mcp = false
+# Ein Satz je Advisory (Schlüssel FG-IR-JJ-NNN). Der RSS-Feed nennt die
+# letzten 50 Meldungen mit Link auf das CSAF-Dokument je Advisory
+# (filestore.fortinet.com, CSAF 2.1, etwa 4 KB). Im Takt (alle 6 h) holt der
+# Abrufer das CSAF-Dokument jeder Meldung der letzten 14 Tage: Titel,
+# Veröffentlichung, letzte Änderung (Quellzeit), Version, CVSS mit Vektor,
+# Schweregrad, CVEs, Produkte, Zusammenfassung. Meldungen ohne CSAF-Link
+# kommen schlanker aus dem Feed (CVSS aus der Beschreibung, herkunft "feed").
+# Links ausserhalb der festen CSAF-Ablage werden nie abgerufen.
+# Fortinet bietet kein CSAF-Verzeichnis (provider-metadata.json) an, darum
+# kein Fall für den CSAF-Aggregator. Erstbestand (nur was der Feed hergibt,
+# also die letzten 50) einmalig über POST /v1/intake: { art = "voll" }
+# (1 Feed + bis zu 50 CSAF-Dokumente, zusammen etwa 51 Anfragen).
+takt_s = 21600
+uhrzeiten_utc = ["01:00"]
+parametersaetze = [{ art = "aktuell", tage = 14 }]
+
+[quelle.oracle_cpu]
+name = "Oracle Critical Patch Updates und Security Alerts"
+anbieter = "oracle"
+stufe = "A"
+nutzung = "grauzone"
+nutzung_hinweis = "CSAF-Dokumente: Copyright Oracle, All rights reserved; nur interne Nutzung"
+# Lizenz zweifelhaft: nicht über MCP freigeben.
+mcp = false
+# Ein Satz je Critical Patch Update (CPU), Critical Security Patch Update
+# (CSPU) oder Security Alert. Für CPU/CSPU ab April 2022 holt der Abrufer das
+# CSAF-Dokument (www.oracle.com/docs/tech/security-alerts/<name>csaf.json,
+# 2 MB und mehr, mehrere hundert Schwachstellen): Titel, Version, höchster
+# CVSS, Schweregrad, CVEs, Produkte, Schwachstellen je CVE (Schlüssel z. B.
+# cpuoct2026, Quellzeit letzte Änderung). Security Alerts und ältere CPUs
+# haben kein CSAF; sie kommen schlank aus dem RSS-Feed (Titel, Link,
+# pubDate, Schlüssel aus dem Link, z. B. alert-cve-2026-35273). Im Takt
+# (täglich) die CSAF-Dokumente der CPUs der letzten 45 Tage. Oracle bietet
+# kein CSAF-Verzeichnis an, darum kein Fall für den CSAF-Aggregator.
+# Erstbestand einmalig über POST /v1/intake, ein Stück je Jahr:
+# { art = "voll", jahr = 2022 } bis { art = "voll", jahr = 2026 } (je 1 Feed +
+# 4 bis 8 CSAF-Dokumente; Dezember 2026 zusammen etwa 30 Anfragen, 60 MB).
+takt_s = 86400
+uhrzeiten_utc = ["01:00"]
+parametersaetze = [{ art = "aktuell", tage = 45 }]
+
+[quelle.ivanti_advisory]
+name = "Ivanti Security Advisories (Blog-RSS)"
+anbieter = "ivanti"
+stufe = "A"
+nutzung = "grauzone"
+nutzung_hinweis = "Bedingungen nicht geprüft; nur interne Nutzung"
+# Lizenz zweifelhaft: nicht über MCP freigeben.
+mcp = false
+# Ein Satz je Blog-Beitrag der Rubrik Security Advisory (meist zum Patch
+# Tuesday; Schlüssel = Slug des Beitrags, Quellzeit pubDate) mit Titel,
+# Link, CVEs, Produkten und den Links auf die einzelnen Advisories im
+# Ivanti-Forum. Keinen CVSS: der steht nur im Forum, das als
+# JavaScript-Anwendung ausgeliefert wird. Ivanti bietet kein CSAF an. Der
+# Feed enthält nur die letzten Beiträge; einen Erstbestand gibt es nicht.
+takt_s = 21600
+
+[quelle.vulnrichment]
+name = "CISA Vulnrichment"
+anbieter = "github_archiv"
+stufe = "A"
+nutzung = "offen"
+nutzung_hinweis = "CC0 1.0 (Repo cisagov/vulnrichment); frei nutzbar, auch kommerziell"
+# Ein Satz je CVE (Schlüssel CVE-ID, Quellzeit = Aktualisierung des
+# CISA-ADP-Containers) mit SSVC (exploitation, automatable,
+# technical_impact, Version, Zeitpunkt), KEV-Vermerk, ADP-CVSS (alle
+# Versionen mit Vektor, Wert, Schweregrad), CWE und CPEs (höchstens 200).
+# Zurückgezogene CVEs ohne ADP-Container erzeugen keinen Satz. Ergänzt
+# cve_org: dort liegen ganze Records (mit ADP), aber nur für KEV- und
+# angefragte CVEs; hier der vollständige, schlanke ADP-Bestand.
+# Quelle ist das Repo-Archiv (Zweig develop, Dezember 2026 rund 125 MB gzip,
+# 1,7 GB entpackt, 241 684 Dateien), gestreamt gelesen; abgelegt wird nur die
+# gekürzte Lieferung. Im Takt (täglich 01:00 UTC) alle CVEs, die seit dem
+# letzten Erfolg (minus 1 h) geändert wurden; ohne Erfolg 2 Tage zurück.
+# Erstbestand einmalig auf Anforderung über POST /v1/intake in Teilen (jeder
+# Teil lädt das Archiv einmal, rund 30 000 Sätze je Teil bei 8 Teilen):
+# { art = "voll", teil = 1, teile = 8 }, { art = "voll", teil = 2,
+# teile = 8 }, … bis teil = 8 (höchstens 64 Teile).
+takt_s = 86400
+uhrzeiten_utc = ["01:00"]
+parametersaetze = [{ art = "geaendert", tage = 2, ueberlappung_s = 3600 }]
+
+[quelle.p0_itw]
+name = "Project Zero 0day In the Wild"
+anbieter = "project_zero"
+stufe = "B"
+nutzung = "grauzone"
+nutzung_hinweis = "öffentliche Tabelle ohne genannte Lizenz; nur interne Nutzung, Quelle nennen"
+# Ein Satz je CVE (Schlüssel CVE-ID, Quellzeit = Datum gepatcht) mit
+# Hersteller, Produkt, Typ, Beschreibung, Datum entdeckt und gepatcht,
+# Advisory, Analyse, Ursachenanalyse und Meldern. Platzhalter wie ??? werden
+# null. Die ganze Tabelle (Blatt "All", 2014 bis heute, Dezember 2026 gut
+# 400 Zeilen, 250 KB) als CSV in einer Anfrage je Lauf; kein Erstbestand
+# nötig. Die Tabelle ändert sich nur einige Male im Monat: täglicher Takt.
+takt_s = 86400
+
+[quelle.endoflife]
+name = "endoflife.date"
+anbieter = "endoflife"
+stufe = "B"
+nutzung = "offen"
+nutzung_hinweis = "MIT-Lizenz (Repo endoflife-date/endoflife.date); Quelle nennen"
+# Ein Satz je Produkt (Schlüssel Produktname wie nginx, windows-server) mit
+# allen Zyklen (Release, EOL, Ende aktiver/erweiterter Support, gepflegt,
+# LTS, neueste Version mit Datum), Kennungen (purl, CPE), Kategorie und
+# abgeleitet neueste_version und zyklen_gepflegt. Alle Produkte in einer
+# Anfrage (/api/v1/products/full, Dezember 2026 490 Produkte, 3 MB); kein
+# Erstbestand nötig. Die API berechnet isEol usw. zum Abrufzeitpunkt, an
+# Stichtagen entsteht darum eine neue Fassung ohne Datenänderung.
+takt_s = 86400
+uhrzeiten_utc = ["01:00"]
+
+[quelle.repology]
+name = "Repology"
+anbieter = "repology"
+stufe = "B"
+nutzung = "grauzone"
+nutzung_hinweis = "keine Datenlizenz genannt (Code GPLv3); API nur für gezielte Abfragen, keine Massenabrufe"
+# Nur auf Anforderung: POST /v1/intake mit { projekt = "<name>" } (Repology-
+# Projektname, klein, z. B. "zstd", "python:requests") holt die Pakete des
+# Projekts über alle Distributionen: ein Satz je Projekt (Schlüssel
+# Projektname) mit neuester Version, Zahl veralteter und verwundbarer Pakete
+# und den Paketen (Repo, Version, Status; ohne Betreuer-Adressen). Kein
+# Takt (die API-Regeln verbieten Massenabrufe), deshalb kein takt_s; die
+# Übersicht zeigt "auf Anforderung". Ein ungültiger Parametersatz wird vor dem
+# Intake abgelehnt (400). Höchstens 500 Anfragen je UTC-Tag. Unbekannte
+# Projekte liefern keinen Satz.
+
+[quelle.rss]
+name = "Sicherheits-Feeds (RSS/Atom)"
+anbieter = "rss"
+stufe = "C"
+nutzung = "grauzone"
+nutzung_hinweis = "Inhalte der Medien und Behörden; nur Titel, Link, Datum, Kategorien und Kurztext (500 Zeichen) gespeichert, kein Volltext, daher auch über MCP; Einordnung je Feed im Satz (nutzung)"
+# Ein Satz je Feed-Eintrag, Schlüssel "<feed>:<16 Hex von SHA-256(guid bzw.
+# Atom-id, sonst Link)>", Quellzeit = Veröffentlichung (Atom: updated). Inhalt:
+# feed, feed_name, titel, link, guid, datum, zusammenfassung (Text ohne HTML,
+# gekürzt), kategorien, cves (aus Titel, Beschreibung und Volltext; der
+# Volltext selbst wird nicht gespeichert), nutzung des Feeds.
+# Je Feed ein Parametersatz { id, url } mit optional name, nutzung
+# (offen/kommerziell/grauzone) und hoechstens (Einträge je Abruf, Standard
+# 200). Jeder Feed ist ein eigener Abruf: ein kaputter Feed scheitert allein
+# und zeigt seinen Fehler beim eigenen Parametersatz. Abgerufen werden nur
+# die Adressen dieser Liste (POST /v1/intake mit fremder Adresse wird
+# abgelehnt). Erstbestand gibt es nicht, Feeds zeigen nur die jüngsten
+# Einträge (10 bis 250). Feeds geprüft am 20.12.2026 (HTTP 200 mit Einträgen);
+# übernommen sind alle Feeds der Konsumenten (CyberPulse-Sentinel), die
+# funktionieren. Cyberlage nutzt keine Feeds, nur news_searxng.
+# Nicht aufgenommen (Stand 20.12.2026, bei Bedarf erneut prüfen):
+# - CISA Alerts/ICS/Cybersecurity Advisories (cisa.gov/…/*.xml): 403 für
+#   automatische Abrufe, wird nicht umgangen; ICS-Advisories kommen strukturiert
+#   über die Quelle cisa_ics_csaf, Joint Advisories (AA) haben keinen Ersatz.
+# - ENISA (enisa.europa.eu/rss.xml): 404, keine RSS-Feeds mehr gefunden.
+# - BSI NewsCenter (RSSNewsCenter_en.xml, auch de) und BürgerCERT: 404;
+#   Ersatz bsi_csw und bsi_presse.
+# - ACSC (cyber.gov.au/about-us/news/rss): Zeitüberschreitung ohne Antwort.
+# - Packet Storm (packetstormsecurity.com/rss.xml): leitet auf eine
+#   Nutzungsbedingungs-Seite (packetstorm.news/tos) um, wird nicht umgangen.
+# - CERT-EU (cert.europa.eu, Sicherheits-Advisories): HTTP 502 auf der ganzen
+#   Seite; Feed-Adresse nach Rückkehr prüfen und ergänzen.
+# Takt stündlich (einige Feeds zeigen nur 10 Einträge), daher keine feste
+# Abrufzeit nötig.
+takt_s = 3600
+# Inhaltssuche (suche = true): GET /v1/quellen/rss/suche?text=… (Titel,
+# Kurztext, Kategorien; auch über MCP qw_suche).
+suche = true
+parametersaetze = [
+    # Behörden und CERTs
+    { id = "certbund_wid", name = "CERT-Bund WID Sicherheitshinweise", url = "https://wid.cert-bund.de/content/public/securityAdvisory/rss", nutzung = "grauzone", hoechstens = 300 },
+    { id = "bsi_csw", name = "BSI Cybersicherheitswarnungen", url = "https://www.bsi.bund.de/SiteGlobals/Functions/RSSFeed/RSSNewsfeed/RSSNewsfeed_CSW.xml", nutzung = "grauzone" },
+    { id = "bsi_presse", name = "BSI Presse und Veranstaltungen", url = "https://www.bsi.bund.de/SiteGlobals/Functions/RSSFeed/RSSNewsfeed/RSSNewsfeed_Presse_Veranstaltungen.xml", nutzung = "grauzone" },
+    { id = "ncsc_uk", name = "NCSC UK Reports", url = "https://www.ncsc.gov.uk/api/1/services/v1/report-rss-feed.xml", nutzung = "offen" },
+    { id = "msrc_rss", name = "Microsoft Security Update Guide", url = "https://api.msrc.microsoft.com/update-guide/rss", nutzung = "grauzone" },
+    # Nachrichten
+    { id = "heise_security", name = "heise Security", url = "https://www.heise.de/security/rss/news-atom.xml", nutzung = "grauzone" },
+    { id = "bleepingcomputer", name = "BleepingComputer", url = "https://www.bleepingcomputer.com/feed/", nutzung = "grauzone" },
+    { id = "thehackernews", name = "The Hacker News", url = "https://feeds.feedburner.com/TheHackersNews", nutzung = "grauzone" },
+    { id = "darkreading", name = "Dark Reading", url = "https://www.darkreading.com/rss.xml", nutzung = "grauzone" },
+    { id = "blog_investigativ", name = "Investigativ-Blog Cybercrime", url = "https://krebsonsecurity.com/feed/", nutzung = "grauzone" },
+    { id = "blog_kryptografie", name = "Blog Sicherheit/Kryptografie", url = "https://www.schneier.com/feed/atom/", nutzung = "grauzone" },
+    # Forschung und Threat Intelligence
+    { id = "sans_isc", name = "SANS Internet Storm Center", url = "https://isc.sans.edu/rssfeed_full.xml", nutzung = "kommerziell" },
+    { id = "talos", name = "Cisco Talos", url = "https://blog.talosintelligence.com/rss/", nutzung = "grauzone" },
+    { id = "project_zero", name = "Google Project Zero", url = "https://googleprojectzero.blogspot.com/feeds/posts/default", nutzung = "grauzone" },
+    { id = "mandiant", name = "Google Threat Intelligence (Mandiant)", url = "https://cloudblog.withgoogle.com/topics/threat-intelligence/rss/", nutzung = "grauzone" },
+    { id = "unit42", name = "Unit 42", url = "https://unit42.paloaltonetworks.com/feed/", nutzung = "grauzone" },
+    { id = "securelist", name = "Securelist", url = "https://securelist.com/feed/", nutzung = "grauzone" },
+    { id = "recorded_future", name = "Recorded Future Blog", url = "https://www.recordedfuture.com/feed", nutzung = "grauzone" },
+    { id = "mozilla_security", name = "Mozilla Security Blog", url = "https://blog.mozilla.org/security/feed/", nutzung = "grauzone" },
+    { id = "redhat_security", name = "Red Hat Security Blog", url = "https://www.redhat.com/en/rss/blog/channel/security", nutzung = "grauzone" },
+    # Exploits und Schwachstellen
+    { id = "full_disclosure", name = "Full Disclosure", url = "https://seclists.org/rss/fulldisclosure.rss", nutzung = "grauzone" },
+    { id = "vulhub", name = "Vulhub (Commits)", url = "https://github.com/vulhub/vulhub/commits/master.atom", nutzung = "offen" },
+    # Abgeschaltet (siehe oben), Adressen zur erneuten Prüfung:
+    # { id = "cisa_alerts", url = "https://www.cisa.gov/news-and-events/alerts.xml" },
+    # { id = "cisa_ics", url = "https://www.cisa.gov/ics-advisories.xml" },
+    # { id = "cisa_aa", url = "https://www.cisa.gov/news-and-events/cybersecurity-advisories.xml" },
+    # { id = "enisa", url = "https://www.enisa.europa.eu/rss.xml" },
+    # { id = "acsc", url = "https://www.cyber.gov.au/about-us/news/rss" },
+    # { id = "packetstorm", url = "https://packetstormsecurity.com/rss.xml" },
+    # CERT-EU: Adresse ungeprüft (ganze Seite am 20.12.2026 mit 502).
+    # { id = "cert_eu", url = "https://cert.europa.eu/publications/security-advisories/rss" },
+]
+
+[quelle.cisa_ics_csaf]
+name = "CISA ICS-Advisories (CSAF)"
+anbieter = "github_raw"
+stufe = "A"
+nutzung = "offen"
+nutzung_hinweis = "Werk einer US-Bundesbehörde (gemeinfrei, 17 U.S.C. § 105); im Repo cisagov/CSAF keine Lizenzdatei, weitergereichte Hersteller-CSAF nicht sicher gemeinfrei; gespeichert nur Metadaten, CVEs, CVSS, Produkte"
+# ICS- und medizinische ICS-Advisories (ICSA-…, ICSMA-…) als CSAF 2.0 aus
+# github.com/cisagov/CSAF, Verzeichnis csaf_files/OT/white (Standard-url).
+# Ein Satz je Advisory, Schlüssel document.tracking.id (z. B.
+# "ICSA-26-351-09"; Updates wie "ICSA-16-287-07A" sind eigene Sätze),
+# Quellzeit current_release_date. Inhalt: Titel, Zeiten, CISA-Link,
+# Hersteller, Produkte, Sektoren, Hauptsitz, Einsatz, Zusammenfassung, je
+# Schwachstelle CVE, CWE, CVSS v3/v4, dazu cves und Höchstwerte. Keine
+# Danksagungen (Personennamen), keine Empfehlungs- und Rechtstexte.
+# Die CISA-RSS-Feeds (ICS, Advisories) liefern 403; die gemeinsamen
+# Cybersecurity Advisories (AA-…) gibt es nicht als CSAF (keine Quelle).
+# Im Takt: changes.csv (etwa 240 KB), dann alle seit dem letzten Erfolg
+# geänderten Dokumente (höchstens 300 bzw. 64 MiB je Lauf, Rest im nächsten).
+# Erstbestand einmalig auf Anforderung über POST /v1/intake je Jahr:
+# { jahr = 2010 } … { jahr = 2026 } (Dezember 2026: 4 066 Dokumente, 2026
+# allein 532, je Dokument meist 10–60 KB, zusammen grob 100–150 MB).
+# Einzeln: { dokument = "2026/icsa-26-351-09.json" }, Lücke: { von, bis }.
+# Für die VA-Advisories (va-…) ginge eine zweite Quelle mit
+# url = ".../csaf_files/IT/white" (nicht eingetragen).
+url = "https://raw.githubusercontent.com/cisagov/CSAF/develop/csaf_files/OT/white"
+takt_s = 7200
+parametersaetze = [{ art = "geaendert" }]
+
+[quelle.otx]
+name = "AlienVault OTX"
+anbieter = "alienvault"
+stufe = "C"
+nutzung = "kommerziell"
+nutzung_hinweis = "OTX-EULA (LevelBlue): kostenlos nur für nicht-kommerzielle Nutzung, keine Weitergabe; volle API-Bedingungen nicht gelesen"
+# Ein Satz je abonniertem Pulse (Schlüssel Pulse-ID, Quellzeit modified):
+# Name, Link, Beschreibung (gekürzt), TLP, Gegner, Tags, Malware-Familien,
+# ATT&CK-IDs, Referenzen, Länder, Branchen, CVEs (aus CVE-Indikatoren und
+# Tags, Feld cves) und Indikatoren nur gezählt je Typ mit einem Auszug der
+# ersten 50 (ein Pulse kann tausende tragen). Den Autor speichert quellwerk
+# nicht. Abonniert ist, wem das Konto des Schlüssels auf OTX folgt: die
+# Auswahl der Konten bestimmt, was ankommt.
+# Im Takt (alle 6 h) alle seit dem letzten Erfolg minus 1 h geänderten Pulses
+# (modified_since, 20 je Seite, Folgeseiten über next nur auf demselben
+# Host); ohne bisherigen Erfolg 7 Tage zurück (tage). Mehr als seiten
+# (Standard 50) Seiten lassen den Lauf laut scheitern. Kein eigener
+# Erstbestand: ein erster Lauf mit { art = "geaendert", tage = 30 } über
+# POST /v1/intake holt einen Monat nach. Einzelner Pulse auf Anforderung:
+# { pulse = "<24 Hex-Zeichen>" }.
+# Nicht über MCP, solange die Weitergabebedingungen nicht geklärt sind.
+takt_s = 21600
+mcp = false
+parametersaetze = [{ art = "geaendert" }]
+# Inhaltssuche: Pulsnamen, Beschreibungen, Indikatoren (Eigenbetrieb).
+suche = true
+
+[quelle.greynoise]
+name = "GreyNoise Community"
+anbieter = "greynoise"
+stufe = "B"
+nutzung = "kommerziell"
+nutzung_hinweis = "Community-Stufe: nur nicht-kommerziell bzw. intern, keine Weitergabe der Daten, kein KI-Training"
+# NUR auf Anforderung, nie im Takt (deshalb kein takt_s; die Übersicht zeigt
+# "auf Anforderung"): POST /v1/intake mit
+# { ip = "<öffentliche IPv4>" } fragt /v3/community/<ip> ab (noise = in den
+# letzten 90 Tagen beim Scannen gesehen, riot = bekannter harmloser Dienst,
+# classification, name, last_seen); private, interne und reservierte
+# Adressen werden abgelehnt, damit nichts Internes nach außen geht. Eine
+# nie gesehene Adresse ergibt einen Satz mit noise = false.
+# { cve = "CVE-…" } fragt /v1/cve/<CVE> ab (Ausnutzungslage, Schlüssel ist
+# die CVE-ID); 404 ergibt keinen Satz.
+# Kontingent der kostenlosen Stufe rund 50 Abfragen je Woche (Anbieter oben).
+# Ein Parametersatz ohne ip/cve oder mit beidem lehnt der Dienst vor dem
+# Intake ab (400).
+mcp = false
+
+[quelle.shadowserver]
+name = "Shadowserver Reports"
+anbieter = "shadowserver"
+stufe = "B"
+nutzung = "grauzone"
+nutzung_hinweis = "Kostenlos für Netzbetreiber zum Schutz der eigenen Netze; enthält eigene Adressen, nur intern, keine Weitergabe"
+# Berichte zu den eigenen Netzen (Mitgliedschaft in einer Berichtsgruppe
+# nötig; ohne eigene Netze kommt nichts). Täglich: Liste der Berichte von
+# heute minus tage (Standard 2) bis heute (POST reports/list, Rumpf mit
+# HMAC-SHA256 signiert), dann je Bericht die CSV von dl.shadowserver.org.
+# Ein Satz je Berichtszeile (Schlüssel "<datei>#<zeile>", stabil, Quellzeit
+# timestamp der Zeile, sonst Berichtsdatum; Werte gekürzt auf 500 Zeichen,
+# höchstens 5000 Zeilen je Bericht, CVEs aus der Spalte tag). Die Überlappung
+# holt Berichte nach, die beim Lauf um 01:00 noch fehlten. Nachholen eines
+# Tages auf Anforderung: { datum = "2026-12-18" }.
+# Enthält eigene Adressen: nie über MCP (fest im Code, mcp = true wird
+# abgelehnt).
+takt_s = 86400
+uhrzeiten_utc = ["01:00"]
+mcp = false
+parametersaetze = [{ art = "aktuell", tage = 2 }]
+
+[quelle.bsi_wid]
+name = "BSI CERT-Bund WID-Sicherheitshinweise (CSAF)"
+anbieter = "bsi"
+stufe = "A"
+nutzung = "offen"
+nutzung_hinweis = "TLP:WHITE/CLEAR, Weitergabe unbeschränkt laut BSI-Dokumenten (mit Haftungsausschluss, Quelle BSI nennen)"
+# Ein Satz je Dokument (Schlüssel tracking.id wie "WID-SEC-W-2026-5424", auch
+# die CVD-Meldungen "BSI-2022-0001"; Quellzeit current_release_date), Inhalt
+# reduziert wie bei allen CSAF-Quellen: Titel, Version, Status, Schweregrad
+# (aggregate_severity, sonst höchster CVSS), CVEs, betroffene Produkte (je
+# Status höchstens 50 Namen), Referenzen (siehe docs/quellen.md).
+# Gelesen wird https://wid.cert-bund.de/.well-known/csaf/white/changes.csv
+# (etwa 1 MB, 15 600 Zeilen); der ROLIE-Feed bsi-wid-white.json (52 MB) nicht.
+# Das BSI datiert den Zeitpunkt auf Mitternacht (Ortszeit) zurück, deshalb
+# überlappt der Takt zwei Tage; schon geholte Dokumente mit gleichem
+# Zeitpunkt holt er nicht erneut (Merker im Prozess).
+# Erstbestand einmalig auf Anforderung über POST /v1/intake je Jahr und Teil
+# (Dezember 2026: 2026 5 253, 2025 2 738, 2024 2 668, 2023 2 606, 2022 942,
+# 2013–2021 zusammen 1 392 Dokumente, bei 1 Anfrage/s zusammen etwa 4,5 h):
+# { jahr = 2026, teile = 10, teil = 0 } … teil = 9; 2023 bis 2025 je
+# { jahr = J, teile = 5, teil = 0 } … teil = 4; ältere Jahre einzeln
+# { jahr = J }. Stücke über 128 MiB lässt der Abrufer mit Warnung aus
+# (dann feiner teilen). Einzeln: { dokument = "2026/wid-sec-w-2026-5424.json" },
+# Lücke: { von, bis }.
+takt_s = 7200
+uhrzeiten_utc = ["01:00"]
+parametersaetze = [{ art = "geaendert" }]
+
+[quelle.csaf_aggregator]
+name = "Hersteller-Advisories über CSAF (BSI-Aggregator)"
+anbieter = "csaf"
+stufe = "A"
+nutzung = "grauzone"
+nutzung_hinweis = "Bedingungen je Hersteller verschieden und nicht einzeln geprüft (TLP:WHITE/CLEAR); nur interne Nutzung"
+mcp = false
+# Generischer CSAF-2.0-Abrufer: aggregator.json des BSI
+# (wid.cert-bund.de/.well-known/csaf-aggregator/aggregator.json) →
+# provider-metadata.json des Herausgebers → changes.csv (bei ROLIE-Feeds erst
+# die changes.csv daneben, sonst der Feed) → Dokumente. Nur TLP:WHITE/CLEAR,
+# keine VEX. Ein Parametersatz je Herausgeber (herausgeber = Kennung aus der
+# Domain der Metadaten bzw. des Namespace, z. B. "siemens" für
+# cert-portal.siemens.com, "se" für www.se.com); Zeile weg = Hersteller aus.
+# Schlüssel "<herausgeber>:<tracking.id>", Inhalt wie bei bsi_wid.
+# Red Hat ("redhat", eigene Quellen rhel_csaf/rhel_vex) und das BSI
+# ("cert-bund", Quelle bsi_wid) lehnt der Abrufer ab. Herausgeber außerhalb
+# des Aggregators mit eigenem CSAF-Anbieter kennt er eingebaut:
+# "paloaltonetworks" (570 Dokumente, aktiv) und "suse" (48 000 Dokumente,
+# überwiegend Paket-Updates; Erstbestand nur mit vielen Teilen, aus).
+# Fortinet, Oracle und Ivanti haben eigene Abrufer, kein CSAF-Anbieter hier.
+# Hersteller ohne CSAF-Anbieter oder nicht erreichbar: docs/quellen-kandidaten.md.
+# Erstbestand je Herausgeber einmalig über POST /v1/intake (Dezember 2026:
+# Siemens 898, Schneider Electric 297, ABB 103, Palo Alto 570 Dokumente):
+# { herausgeber = "siemens", art = "voll", teile = 3, teil = 0 } … teil = 2,
+# { herausgeber = "se", art = "voll" }, { herausgeber = "abb", art = "voll" },
+# { herausgeber = "paloaltonetworks", art = "voll", teile = 2, teil = 0 } und 1;
+# auch { herausgeber, jahr, teile, teil } und { herausgeber, von, bis }.
+takt_s = 21600
+uhrzeiten_utc = ["01:00"]
+parametersaetze = [
+    { art = "geaendert", herausgeber = "siemens" },
+    { art = "geaendert", herausgeber = "se" },
+    { art = "geaendert", herausgeber = "abb" },
+    { art = "geaendert", herausgeber = "paloaltonetworks" },
+    # { art = "geaendert", herausgeber = "suse" },
+]
+
+[quelle.signature_base]
+name = "signature-base (YARA/IOC)"
+anbieter = "github_archiv"
+stufe = "B"
+nutzung = "offen"
+nutzung_hinweis = "Detection Rule License 1.1: Nutzung frei, auch in Produkten und Diensten; bei Weitergabe von Regeln oder darauf beruhenden Meldungen Autor (Feld autor), Quelle und Lizenz nennen. Einzelne YARA-Regeln tragen eine abweichende license-Meta (Feld lizenz)"
+# Repo Neo23x0/signature-base, Zweig master, als Repo-Archiv (tar.gz, Dezember
+# 2026 etwa 2 MB). Je Abruf zuerst nur die Commit-SHA (GitHub-API); das
+# Archiv nur, wenn sie neu ist (oder auf Anforderung mit
+# { erzwingen = true } über POST /v1/intake). Es wird gestreamt entpackt,
+# gelesen werden nur yara/*.yar(a) und iocs/{c2,hash,filename}-iocs.txt.
+# - Ein Satz je YARA-Regel (rund 5 900), Schlüssel "<pfad>:<regel>", z. B.
+#   "yara/expl_log4j_cve_2021_44228.yar:EXPL_Log4j_…": Regelname, Tags, Meta
+#   (Beschreibung, Referenzen, Autor wie in der Regel, Datum, Lizenz), CVEs aus
+#   Name/Tags/Meta (Feld cves), import-Zeilen der Datei, Regeltext. Quellzeit
+#   modified, sonst date. Auskommentierte Regeln fehlen.
+# - Ein Satz je IOC-Gruppe (rund 350), Schlüssel "<pfad>#<Kommentarzeile>":
+#   ioc_art (c2, hash, dateiname), gruppe, eintraege [{wert, zusatz}], cves.
+# Kein Erstbestand nötig: jeder Abruf mit neuem Commit bringt den ganzen
+# Stand (2 Anfragen). Gelöschte Regeln bleiben als letzter Stand stehen.
+# Inhaltssuche (suche = true): GET /v1/quellen/signature_base/suche?text=…
+takt_s = 86400
+uhrzeiten_utc = ["01:00"]
+suche = true
+# Archive (je neuem Commit eine Datei) nur kurz aufheben.
+rohdatei_aufbewahrung_tage = 14
+
+[quelle.sigmahq]
+name = "Sigma-Regeln (SigmaHQ)"
+anbieter = "github_archiv"
+stufe = "B"
+nutzung = "offen"
+nutzung_hinweis = "Detection Rule License 1.1: Nutzung frei, auch in Produkten und Diensten; bei Weitergabe von Regeln oder darauf beruhenden Meldungen Autor (Feld autor), Quelle und Lizenz nennen"
+# Repo SigmaHQ/sigma, Zweig master, als Repo-Archiv (tar.gz, Dezember 2026
+# etwa 10 MB, davon das meiste Testdaten, die nicht gelesen werden). Abruf
+# wie signature_base: Commit-SHA, Archiv nur bei neuem Commit oder mit
+# { erzwingen = true }. Gelesen werden rules/, rules-emerging-threats/,
+# rules-threat-hunting/, rules-dfir/ und rules-compliance/ (*.yml), nicht
+# deprecated/ und rules-placeholder/.
+# Ein Satz je Regel (rund 3 800), Schlüssel = Regel-id (UUID): titel, status,
+# level, beschreibung, autor, datum, geaendert, referenzen, tags, attack
+# (T-Nummern aus attack.tNNNN), cves (aus cve.JJJJ-NNNN, Titel, Pfad,
+# Referenzen), logsource, fehlalarme, verwandt, pfad, bereich, Regeltext.
+# Quellzeit modified, sonst date. Dateien ohne id oder mit doppelter id werden
+# mit Warnung übergangen. Kein Erstbestand nötig (2 Anfragen je neuem Commit).
+# Inhaltssuche (suche = true): GET /v1/quellen/sigmahq/suche?text=…
+takt_s = 86400
+uhrzeiten_utc = ["01:00"]
+suche = true
+rohdatei_aufbewahrung_tage = 14
+
+[quelle.advisory_seite]
+name = "Advisory-Seite (auf Anforderung)"
+anbieter = "advisory"
+# Keine feste Quellstufe: sie hängt von der angefragten Seite ab (Hersteller,
+# Blog, Forum); der Aufrufer ordnet ein.
+nutzung = "grauzone"
+nutzung_hinweis = "Fremde Webseiten, Bedingungen je Seite ungeprüft; nur interne Nutzung"
+# Nicht über MCP: beliebiger fremder Seitentext (Angriffsfläche für
+# Prompt-Injection, Rechte je Seite ungeprüft).
+mcp = false
+# NUR auf Anforderung, nie im Takt (deshalb kein takt_s; die Übersicht zeigt
+# "auf Anforderung" statt einer Ampel; kein Erstbestand): POST /v1/intake mit
+#   { "quelle": "advisory_seite", "parametersatz": { "url": "https://…" },
+#     "warten_s": 30 }
+# Braucht die Rechte "intake" UND "intake_web" am Schlüssel ("intake" allein
+# reicht für diese Quelle nicht; bestehende Schlüssel haben intake_web nicht). Die URL wird vor dem Intake geprüft
+# und normalisiert (Ablehnung = 400; Fragment fällt weg, Schema/Host klein);
+# die Antwort nennt den normalisierten Parametersatz. Danach liegt der Satz
+# unter GET /v1/quellen/advisory_seite/satz?schluessel=<normalisierte url>:
+# Text ohne HTML (wie der Blue-Team-Report-Builder ihn bildet; Kürzung auf
+# Berichtslänge macht der Aufrufer), CVEs, Endadresse, Status "ok" oder
+# "pdf_uebersprungen" (PDF wird nicht ausgewertet). Die Seite liegt roh in der
+# Rohablage.
+# Gleiche URL innerhalb von hoechstalter_s: kein neuer Abruf (Antwort
+# "frisch genug", vorhandener Satz gilt); ein eigenes hoechstalter_s der
+# Anforderung geht vor.
+# Schutz gegen SSRF: nur http/https, nur erlaubte_ports, keine Zugangsdaten
+# in der URL, keine internen Namen; jede aufgelöste Adresse wird geprüft
+# (keine Loopback-, privaten, Link-local-, CGNAT-, ULA-, Multicast-,
+# Dokumentations- und Metadaten-Adressen), verbunden wird nur mit geprüften
+# Adressen (kein Rebinding); Weiterleitungen (höchstens 5) werden einzeln neu
+# geprüft. Grenzen: abruf_zeitlimit_s für alles samt Weiterleitungen,
+# max_antwort_bytes (Abbruch beim Lesen), nur HTML/XHTML/Text/PDF.
+hoechstalter_s = 86400
+erlaubte_ports = [80, 443]
+max_antwort_bytes = 2097152
+abruf_zeitlimit_s = 20
+# Nur IPv4: IPv6-Antworten des DNS werden verworfen, IPv6-Literale abgelehnt.
+# Eigene globale IPv6-Adressen (Präfix vom Router) wären sonst nicht als intern
+# erkennbar. Nur bewusst einschalten, dann das eigene Präfix unten sperren.
+ipv6 = false
+# Zusätzlich gesperrte Netze (CIDR, IPv4 und IPv6), geprüft wie die feste
+# Liste, auch nach jeder Weiterleitung und für jede aufgelöste Adresse.
+# HIER EINTRAGEN: eigene öffentliche WAN-IPv4 (Hairpin-NAT des Routers, z. B.
+# "203.0.113.7/32") und, falls ipv6 = true, das delegierte IPv6-Präfix
+# (z. B. "2001:db8:1234::/48"). Bei wechselnder WAN-Adresse nachziehen.
+gesperrte_netze = []
+# Höchstens so viele offene (wartende/laufende) Intakes je Werkzeugschlüssel,
+# darüber 429. Anhängen an einen offenen Intake zählt nicht.
+max_offen_je_schluessel = 5
+# Rohdateien (fremde Seiten) nur 30 Tage behalten.
+rohdatei_aufbewahrung_tage = 30

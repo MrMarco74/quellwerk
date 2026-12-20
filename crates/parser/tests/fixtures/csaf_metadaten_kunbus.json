@@ -1,0 +1,61 @@
+{
+  "canonical_url": "https://psirt.kunbus.com/.well-known/csaf/provider-metadata.json",
+  "distributions": [
+    {
+      "rolie": {
+        "feeds": [
+          {
+            "summary": "TLP:WHITE advisories",
+            "tlp_label": "WHITE",
+            "url": "https://psirt.kunbus.com/.well-known/csaf/white/csaf-feed-tlp-white.json"
+          },
+          {
+            "summary": "TLP:AMBER advisories",
+            "tlp_label": "AMBER",
+            "url": "https://psirt.kunbus.com/.well-known/csaf/amber/csaf-feed-tlp-amber.json"
+          },
+          {
+            "summary": "TLP:GREEN advisories",
+            "tlp_label": "GREEN",
+            "url": "https://psirt.kunbus.com/.well-known/csaf/green/csaf-feed-tlp-green.json"
+          },
+          {
+            "summary": "TLP:RED advisories",
+            "tlp_label": "RED",
+            "url": "https://psirt.kunbus.com/.well-known/csaf/red/csaf-feed-tlp-red.json"
+          }
+        ]
+      }
+    },
+    {
+      "directory_url": "https://psirt.kunbus.com/.well-known/csaf/white"
+    },
+    {
+      "directory_url": "https://psirt.kunbus.com/.well-known/csaf/amber"
+    },
+    {
+      "directory_url": "https://psirt.kunbus.com/.well-known/csaf/green"
+    },
+    {
+      "directory_url": "https://psirt.kunbus.com/.well-known/csaf/red"
+    }
+  ],
+  "last_updated": "2024-10-15T08:22:05Z",
+  "list_on_CSAF_aggregators": true,
+  "metadata_version": "2.0",
+  "mirror_on_CSAF_aggregators": false,
+  "public_openpgp_keys": [
+    {
+      "fingerprint": "B484B6F71F2CD32BCCDF7C04C0027DE5D2D76A5F",
+      "url": "https://psirt.kunbus.com/.well-known/csaf/openpgp/B484B6F71F2CD32BCCDF7C04C0027DE5D2D76A5F.asc"
+    }
+  ],
+  "publisher": {
+    "category": "vendor",
+    "contact_details": "product-security@kunbus.com",
+    "issuing_authority": "KUNBUS GmbH develops and produces the Revolution Pi Family, Revolution Pi OS and the extension modules for RevPi amongst others. KUNBUS PSIRT is responsible for vulnerability handling across all KUNBUS products and services.",
+    "name": "KUNBUS PSIRT",
+    "namespace": "https://www.kunbus.com"
+  },
+  "role": "csaf_trusted_provider"
+}

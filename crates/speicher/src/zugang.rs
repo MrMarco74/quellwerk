@@ -26,6 +26,12 @@ pub const UMGEBUNG_ZUGANGSSCHLUESSEL: &str = "QUELLWERK_ZUGANGSSCHLUESSEL";
 pub const UMGEBUNG_VULNCHECK: &str = "QUELLWERK_VULNCHECK_TOKEN";
 pub const UMGEBUNG_NVD: &str = "QUELLWERK_NVD_API_KEY";
 pub const UMGEBUNG_CLOUDFLARE: &str = "QUELLWERK_CLOUDFLARE_TOKEN";
+pub const UMGEBUNG_GITHUB: &str = "QUELLWERK_GITHUB_TOKEN";
+pub const UMGEBUNG_ABUSECH: &str = "QUELLWERK_ABUSECH_AUTH_KEY";
+pub const UMGEBUNG_OTX: &str = "QUELLWERK_OTX_API_KEY";
+pub const UMGEBUNG_GREYNOISE: &str = "QUELLWERK_GREYNOISE_API_KEY";
+/// Schlüssel und Secret in einem Wert: `<schlüssel>:<secret>`.
+pub const UMGEBUNG_SHADOWSERVER: &str = "QUELLWERK_SHADOWSERVER_ZUGANG";
 
 /// Längster erlaubter Wert (Zeichen).
 const MAX_KLARTEXT: usize = 4096;
@@ -40,32 +46,95 @@ pub struct ZugangsDef {
     pub art: &'static str,
     /// Umgebungsvariable als Rückfall.
     pub umgebung: &'static str,
+    /// Ohne Zugang läuft die Quelle nicht (Übersicht: "kein Zugang
+    /// eingetragen"); `false`: sie läuft ohne, nur eingeschränkt (NVD, GitHub).
+    pub pflicht: bool,
+    /// Quellen, die diesen Zugang brauchen (meist nur `quelle`; der
+    /// abuse.ch-Schlüssel gilt für drei Quellen).
+    pub quellen: &'static [&'static str],
 }
 
-pub const ZUGAENGE: [ZugangsDef; 3] = [
+pub const ZUGAENGE: [ZugangsDef; 8] = [
     ZugangsDef {
         quelle: "nvd",
         name: "NVD",
         art: "API-Schlüssel",
         umgebung: UMGEBUNG_NVD,
+        pflicht: false,
+        quellen: &["nvd"],
     },
     ZugangsDef {
         quelle: "vulncheck_kev",
         name: "VulnCheck KEV",
         art: "Token",
         umgebung: UMGEBUNG_VULNCHECK,
+        pflicht: true,
+        quellen: &["vulncheck_kev"],
     },
     ZugangsDef {
         quelle: "cloudflare_radar",
         name: "Cloudflare Radar",
         art: "Token",
         umgebung: UMGEBUNG_CLOUDFLARE,
+        pflicht: true,
+        quellen: &["cloudflare_radar"],
+    },
+    // Optional: ohne Token läuft die Quelle mit 60 statt 5000 Anfragen je Stunde.
+    ZugangsDef {
+        quelle: "ghsa",
+        name: "GitHub Security Advisories",
+        art: "Token",
+        umgebung: UMGEBUNG_GITHUB,
+        pflicht: false,
+        quellen: &["ghsa"],
+    },
+    ZugangsDef {
+        quelle: "otx",
+        name: "AlienVault OTX",
+        art: "API-Schlüssel",
+        umgebung: UMGEBUNG_OTX,
+        pflicht: true,
+        quellen: &["otx"],
+    },
+    ZugangsDef {
+        quelle: "greynoise",
+        name: "GreyNoise Community",
+        art: "API-Schlüssel",
+        umgebung: UMGEBUNG_GREYNOISE,
+        pflicht: true,
+        quellen: &["greynoise"],
+    },
+    // Zwei Teile in einem Wert, getrennt am ersten Doppelpunkt.
+    ZugangsDef {
+        quelle: "shadowserver",
+        name: "Shadowserver Reports",
+        art: "API-Schlüssel:Secret",
+        umgebung: UMGEBUNG_SHADOWSERVER,
+        pflicht: true,
+        quellen: &["shadowserver"],
+    },
+    // Ein Schlüssel für threatfox, urlhaus und malwarebazaar (Kennung ist
+    // keine Quelle, sondern der gemeinsame Eintrag); ohne ihn werden die drei
+    // nicht eingeplant. feodo braucht keinen.
+    ZugangsDef {
+        quelle: "abusech",
+        name: "abuse.ch Auth-Key (ThreatFox, URLhaus, MalwareBazaar)",
+        art: "API-Schlüssel",
+        umgebung: UMGEBUNG_ABUSECH,
+        pflicht: true,
+        quellen: &["threatfox", "urlhaus", "malwarebazaar"],
     },
 ];
 
 /// Die Definition zu einer Quellkennung (`None`: die Quelle braucht keinen Zugang).
 pub fn zugang_def(quelle: &str) -> Option<&'static ZugangsDef> {
     ZUGAENGE.iter().find(|d| d.quelle == quelle)
+}
+
+/// Zugang, den eine Quelle braucht (auch über einen gemeinsamen Eintrag wie
+/// abuse.ch), sonst `None`.
+pub fn zugang_fuer_quelle(quelle: &str) -> Option<&'static ZugangsDef> {
+    ZUGAENGE.iter().find(|d| d.quellen.contains(&quelle))
 }
 
 /// Fehler beim Ver- und Entschlüsseln; nie mit Werten im Text.
@@ -446,5 +515,23 @@ mod tests {
         k.sort_unstable();
         k.dedup();
         assert_eq!(k.len(), ZUGAENGE.len());
+    }
+
+    #[test]
+    fn zugang_je_quelle() {
+        // Der gemeinsame abuse.ch-Schlüssel gilt für drei Quellen, alle Pflicht.
+        for q in ["threatfox", "urlhaus", "malwarebazaar"] {
+            let d = zugang_fuer_quelle(q).unwrap();
+            assert_eq!((d.quelle, d.pflicht), ("abusech", true), "{q}");
+        }
+        assert!(zugang_fuer_quelle("feodo").is_none());
+        assert!(zugang_fuer_quelle("abusech").is_none());
+        assert_eq!(zugang_fuer_quelle("otx").unwrap().quelle, "otx");
+        // Jede Quelle hat höchstens einen Zugang.
+        let mut q: Vec<_> = ZUGAENGE.iter().flat_map(|d| d.quellen.iter()).collect();
+        let n = q.len();
+        q.sort_unstable();
+        q.dedup();
+        assert_eq!(q.len(), n);
     }
 }

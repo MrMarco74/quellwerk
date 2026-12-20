@@ -36,11 +36,59 @@ pub struct QuelleZeile {
     pub id: String,
     pub name: String,
     pub stufe: Option<String>,
+    /// Einordnung der Nutzung aus der Konfiguration.
+    pub nutzung: Nutzung,
+    pub nutzung_hinweis: Option<String>,
     pub saetze: i64,
+    /// Rohdateien auf der Platte (zstd) und Datenbankanteil in Bytes, aus der
+    /// letzten Messung des Dienstes; 0, solange nicht gemessen wurde.
+    pub datei_bytes: i64,
+    pub db_bytes: i64,
+    pub speicher_gemessen_am: Option<OffsetDateTime>,
     pub letzte_aenderung: Option<OffsetDateTime>,
+    /// Typische Laufzeit eines Intakes (Median, 30 Tage) und Zahl der Werte.
+    pub intake_median: Option<Duration>,
+    pub intake_fertig: i64,
+    pub intake_offen: i64,
     pub frische: Option<Frische>,
     pub takt: Option<Duration>,
+    /// Feste Abrufzeiten (UTC) zusätzlich zum Takt.
+    pub uhrzeiten: Vec<String>,
     pub status: Status,
+}
+
+/// Einordnung der Nutzung einer Quelle (`nutzung` in `quellwerk.toml`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Nutzung {
+    /// Freie Lizenz oder Behördendaten mit klarer Erlaubnis.
+    Offen,
+    /// Vertrag, Kauf oder Zugang nur für nicht-kommerzielle Nutzung.
+    Kommerziell,
+    /// Bedingungen unklar oder nicht gefunden, Scraping, Leak-Daten.
+    Grauzone,
+    /// Nicht eingeordnet (Feld fehlt).
+    Unbekannt,
+}
+
+impl Nutzung {
+    pub fn aus(text: Option<&str>) -> Self {
+        match text.map(str::trim) {
+            Some("offen") => Self::Offen,
+            Some("kommerziell") => Self::Kommerziell,
+            Some("grauzone") => Self::Grauzone,
+            _ => Self::Unbekannt,
+        }
+    }
+
+    /// Anzeigetext (auch CSS-Klasse, nur `[a-z]`).
+    pub fn text(self) -> &'static str {
+        match self {
+            Self::Offen => "offen",
+            Self::Kommerziell => "kommerziell",
+            Self::Grauzone => "grauzone",
+            Self::Unbekannt => "unbekannt",
+        }
+    }
 }
 
 /// Detail einer Quelle.
@@ -109,11 +157,28 @@ pub fn zeilen_bauen(
             let f = frische.remove(&q.id);
             let takt = konfig.takt(&q.id);
             QuelleZeile {
-                status: status::berechnen(f.as_ref(), takt, jetzt),
+                nutzung: konfig.nutzung(&q.id),
+                nutzung_hinweis: konfig.nutzung_hinweis(&q.id),
+                status: if konfig.auf_anforderung(&q.id) {
+                    status::Status::AufAnforderung
+                } else {
+                    status::berechnen(f.as_ref(), takt, jetzt)
+                },
                 saetze: s.as_ref().map_or(0, |s| s.saetze),
+                datei_bytes: s.as_ref().and_then(|s| s.datei_bytes).unwrap_or(0),
+                db_bytes: s.as_ref().and_then(|s| s.db_bytes).unwrap_or(0),
+                speicher_gemessen_am: s.as_ref().and_then(|s| s.speicher_gemessen_am),
+                intake_median: s
+                    .as_ref()
+                    .and_then(|s| s.intake_median_s)
+                    .filter(|m| m.is_finite() && *m >= 0.0)
+                    .map(Duration::from_secs_f64),
+                intake_fertig: s.as_ref().map_or(0, |s| s.intake_fertig),
+                intake_offen: s.as_ref().map_or(0, |s| s.intake_offen),
                 letzte_aenderung: s.and_then(|s| s.letzte_aenderung),
                 frische: f,
                 takt,
+                uhrzeiten: konfig.uhrzeiten(&q.id),
                 stufe: q.stufe,
                 name: q.name,
                 id: q.id,
@@ -357,7 +422,26 @@ impl<D: Daten> Oberflaeche<D> {
             self.daten.datenstand(),
             self.daten.frische_alle()
         )?;
-        Ok(zeilen_bauen(q, s, f, &self.konfig, jetzt))
+        let mut zeilen = zeilen_bauen(q, s, f, &self.konfig, jetzt);
+        let ohne = self.ohne_zugang().await?;
+        for z in &mut zeilen {
+            z.status =
+                status::verfeinern(z.status, z.frische.as_ref(), ohne.contains(z.id.as_str()));
+        }
+        Ok(zeilen)
+    }
+
+    /// Quellen mit Pflichtzugang, der weder in der Datenbank noch in der
+    /// Umgebung dieser Oberfläche steht.
+    async fn ohne_zugang(&self) -> Result<std::collections::HashSet<&'static str>, String> {
+        let stand = self.daten.zugang_status().await?;
+        Ok(speicher::ZUGAENGE
+            .iter()
+            .filter(|d| d.pflicht)
+            .filter(|d| !stand.iter().any(|s| s.quelle == d.quelle))
+            .filter(|d| !(self.zugang.umgebung_gesetzt)(d.umgebung))
+            .flat_map(|d| d.quellen.iter().copied())
+            .collect())
     }
 
     /// Detail einer Quelle (`None`, wenn unbekannt).
@@ -498,7 +582,35 @@ mod tests {
             anbieter: "test".into(),
             stufe: Some("A".into()),
             nutzungsbedingungen: "intern".into(),
+            nutzung: None,
         }
+    }
+
+    #[test]
+    fn quelle_auf_anforderung_ohne_ampel() {
+        let konfig = KonfigAuszug::aus_text(
+            "[quelle.adv]\nhoechstalter_s = 86400\n[quelle.a]\ntakt_s = 60\n",
+        )
+        .unwrap();
+        let frische = |id: &str| Frische {
+            quelle_id: id.into(),
+            letzter_versuch: Some(JETZT),
+            letzter_erfolg: Some(JETZT - time::Duration::days(30)),
+            letzter_fehler: Some(JETZT),
+            fehlertext: Some("HTTP 404".into()),
+            fehler_in_folge: 2,
+        };
+        let z = zeilen_bauen(
+            vec![quelle("adv"), quelle("a")],
+            Vec::new(),
+            vec![frische("adv"), frische("a")],
+            &konfig,
+            JETZT,
+        );
+        assert_eq!(z[0].status, Status::AufAnforderung);
+        assert_eq!(z[0].status.text(), "auf Anforderung");
+        assert_eq!(z[0].status.klasse(), "neutral");
+        assert_eq!(z[1].status, Status::Fehler(2));
     }
 
     fn ui() -> Oberflaeche<Testdaten> {
@@ -508,13 +620,22 @@ mod tests {
 
     #[test]
     fn zeilen_aus_allen_teilen() {
-        let konfig = KonfigAuszug::aus_text("[quelle.a]\ntakt_s = 3600\n").unwrap();
+        let konfig = KonfigAuszug::aus_text(
+            "[quelle.a]\ntakt_s = 3600\nuhrzeiten_utc = [\"01:00\"]\nnutzung = \"offen\"\nnutzung_hinweis = \"CC0\"\n",
+        )
+        .unwrap();
         let z = zeilen_bauen(
             vec![quelle("a"), quelle("b")],
             vec![Datenstand {
                 quelle_id: "a".into(),
                 saetze: 7,
                 letzte_aenderung: Some(JETZT),
+                datei_bytes: Some(2_500_000),
+                db_bytes: Some(7_000_000),
+                speicher_gemessen_am: Some(JETZT),
+                intake_median_s: Some(90.0),
+                intake_fertig: 4,
+                intake_offen: 2,
             }],
             vec![Frische {
                 quelle_id: "a".into(),
@@ -529,8 +650,18 @@ mod tests {
         );
         assert_eq!(z.len(), 2);
         assert_eq!((z[0].saetze, z[0].status), (7, Status::Ok));
+        assert_eq!(z[0].intake_median, Some(Duration::from_secs(90)));
+        assert_eq!((z[0].intake_fertig, z[0].intake_offen), (4, 2));
+        assert_eq!(z[1].intake_median, None);
         assert_eq!(z[0].takt, Some(Duration::from_secs(3600)));
+        assert_eq!(z[0].uhrzeiten, ["01:00"]);
+        assert!(z[1].uhrzeiten.is_empty());
         assert_eq!((z[1].saetze, z[1].status), (0, Status::NieGelaufen));
+        assert_eq!(z[0].nutzung, Nutzung::Offen);
+        assert_eq!(z[0].nutzung_hinweis.as_deref(), Some("CC0"));
+        // b fehlt in der toml: unbekannt
+        assert_eq!(z[1].nutzung, Nutzung::Unbekannt);
+        assert_eq!(z[1].nutzung_hinweis, None);
     }
 
     #[tokio::test]

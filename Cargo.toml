@@ -46,6 +46,8 @@ zip = { version = "=9.9.0", default-features = false, features = ["deflate-flate
 # KonBriefing ist HTML; nur der Tokenizer (MIT, ohne Abhängigkeiten). scraper
 # scheidet aus: cssparser/selectors stehen unter MPL-2.0 (nicht in deny.toml).
 html5gum = { version = "=0.9.2", default-features = false }
+# EPSS-Tagesdatei ist gzip; dasselbe flate2 (zlib-rs, reines Rust) wie bei zip.
+flate2 = { version = "=1.1.11", default-features = false, features = ["zlib-rs"] }
 
 # HTTP-API (S1-M6): nur HTTP/1.1, JSON und Query; TLS über tokio-rustls mit ring
 # (eigene Annahmeschleife über hyper-util, axum::serve kann kein TLS).

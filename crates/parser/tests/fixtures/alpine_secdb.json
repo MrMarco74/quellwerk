@@ -1,0 +1,80 @@
+{
+ "apkurl": "{{urlprefix}}/{{distroversion}}/{{reponame}}/{{arch}}/{{pkg.name}}-{{pkg.ver}}.apk",
+ "archs": [
+  "aarch64",
+  "armhf",
+  "armv7",
+  "loongarch64",
+  "ppc64le",
+  "riscv64",
+  "s390x",
+  "x86",
+  "x86_64"
+ ],
+ "reponame": "main",
+ "urlprefix": "https://dl-cdn.alpinelinux.org/alpine",
+ "distroversion": "v3.22",
+ "packages": [
+  {
+   "pkg": {
+    "name": "amavis",
+    "secfixes": {
+     "2.13.1-r0": [
+      "CVE-2024-28054"
+     ]
+    }
+   }
+  },
+  {
+   "pkg": {
+    "name": "busybox",
+    "secfixes": {
+     "0": [
+      "CVE-2021-42373",
+      "CVE-2021-42376",
+      "CVE-2021-42377"
+     ],
+     "1.35.0-r7": [
+      "ALPINE-13661",
+      "CVE-2022-28391"
+     ],
+     "1.37.0-r24": [
+      "CVE-2025-60876",
+      "CVE-2026-124747",
+      "CVE-2026-38755"
+     ]
+    }
+   }
+  },
+  {
+   "pkg": {
+    "name": "openssl",
+    "secfixes": {
+     "3.5.8-r0": [
+      "CVE-2026-14456",
+      "CVE-2026-14457",
+      "CVE-2026-18798",
+      "CVE-2026-54874",
+      "CVE-2026-63072",
+      "CVE-2026-63073",
+      "CVE-2026-63074",
+      "CVE-2026-63075",
+      "CVE-2026-63076",
+      "CVE-2026-75803"
+     ],
+     "3.5.9-r1": [
+      "CVE-2026-88822",
+      "CVE-2026-88823",
+      "CVE-2026-95691",
+      "CVE-2026-95692",
+      "CVE-2026-107496"
+     ],
+     "3.5.9-r2": [
+      "CVE-2026-107493",
+      "CVE-2026-124709"
+     ]
+    }
+   }
+  }
+ ]
+}

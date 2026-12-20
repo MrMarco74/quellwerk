@@ -21,11 +21,46 @@ async fn main() -> Result<(), String> {
         .first()
         .map_or(Ok(8095), |p| p.parse())
         .map_err(|_| "PORT")?;
-    let konfig = KonfigAuszug::aus_text(
-        "[quelle.cisa_kev]\ntakt_s = 86400\n[quelle.cve_org]\ntakt_s = 3600\n\
-         [quelle.beispiel_b]\ntakt_s = 21600\n[quelle.nvd]\ntakt_s = 7200\n",
-    )?;
-    let mut ui = Oberflaeche::neu(Testdaten::beispiel(OffsetDateTime::now_utc()), konfig);
+    // Einordnung der Nutzung wie in deploy/quellwerk.toml; nvd bleibt hier
+    // absichtlich ohne Angabe ("unbekannt").
+    let text = [
+        ("cisa_kev", 86400, "offen", "US-Behördendaten, gemeinfrei"),
+        (
+            "cve_org",
+            3600,
+            "offen",
+            "CVE-Nutzungsbedingungen erlauben Nutzung",
+        ),
+        (
+            "beispiel_b",
+            21600,
+            "grauzone",
+            "Bedingungen nicht gefunden",
+        ),
+        (
+            "vulncheck_kev",
+            86400,
+            "kommerziell",
+            "Lizenzierte Quelle mit Konto",
+        ),
+    ]
+    .iter()
+    .map(|(id, t, n, h)| {
+        format!("[quelle.{id}]\ntakt_s = {t}\nnutzung = \"{n}\"\nnutzung_hinweis = \"{h}\"\n")
+    })
+    .collect::<String>()
+        + "[quelle.nvd]\ntakt_s = 7200\n";
+    let konfig = KonfigAuszug::aus_text(&text)?;
+    let mut daten = Testdaten::beispiel(OffsetDateTime::now_utc());
+    daten.quellen.push(speicher::QuelleInfo {
+        id: "vulncheck_kev".into(),
+        name: "VulnCheck KEV/XDB".into(),
+        anbieter: "beispiel".into(),
+        stufe: Some("B".into()),
+        nutzungsbedingungen: "intern".into(),
+        nutzung: None,
+    });
+    let mut ui = Oberflaeche::neu(daten, konfig);
     ui.dienst = DienstZugang::Nicht("Vorschau ohne Dienst".into());
     let tls = web::server::tls_laden(zert.as_ref(), schluessel.as_ref())?;
     let listener = tokio::net::TcpListener::bind(("127.0.0.1", port))

@@ -5,7 +5,9 @@
 //! kommt aus `QUELLWERK_NEUER_SCHLUESSEL` (z. B. Erstwert aus LabControl) oder
 //! wird erzeugt und genau einmal auf stdout ausgegeben; gespeichert wird nur
 //! sein Hash. `import cyberlage` übernimmt den Erstbestand aus den Dateien von
-//! Cyberlage (S1-M8, siehe `admin::cyberlage`). `web` und `tui` sind die
+//! Cyberlage (S1-M8, siehe `admin::cyberlage`). `archiv redhat` zerlegt das
+//! Red-Hat-Gesamtarchiv ohne Datenbank in Teil-Dateien, `import saetze` spielt
+//! sie ein (siehe `admin::redhat_archiv`, `admin::saetze`). `web` und `tui` sind die
 //! Oberflächen (siehe `admin::oberflaeche`).
 
 use std::process::ExitCode;
@@ -20,14 +22,21 @@ const HILFE: &str = "\
 Aufruf: quellwerk-admin <Befehl>
 
   migrieren                              Migrationen einspielen (Eigentümerrolle)
-  schluessel anlegen <werkzeug> --rechte lesen[,bewerten][,intake] [--gueltig-tage N]
+  schluessel anlegen <werkzeug> --rechte lesen[,bewerten][,intake][,intake_web] [--gueltig-tage N]
   schluessel rotieren <werkzeug> [--uebergang-tage N]   (Standard 7 Tage)
   schluessel widerrufen <id>
   schluessel liste
   frische                                letzter Erfolg und Alter je Quelle
+  verweise nachtragen [--quelle <ID>]    CVE-Verweise vorhandener Sätze (GHSA, OSV, EUVD,
+                                         USN, RHSA, Cisco, VMSA) verknüpfen; wiederholbar
   import cyberlage --quelle <DIR> [--stand JJJJ-MM-TT] [--ablage <DIR>]
                                          Erstbestand: CVE.org-Daten, NVD-Quartale, kw/
                                          (Standard-Ablage /var/lib/quellwerk/roh)
+  archiv redhat --verzeichnis vex|advisories --archiv <DATEI.tar.zst> --ziel <DIR>
+      [--saetze-je-teil N]               Red-Hat-Gesamtarchiv in Teil-Dateien zerlegen
+                                         (ohne Datenbank; Standard 5000 Sätze je Teil)
+  import saetze --quelle <ID> --ordner <DIR> [--stand JJJJ-MM-TT] [--ablage <DIR>]
+                                         Teil-Dateien (z. B. aus archiv redhat) einspielen
   web --adresse <IP[:PORT]> --proxy <IP> --hostname <NAME> [--konfig <DATEI>]
       [--dienst-name <NAME>] [--tls-zertifikat <PEM> --tls-schluessel <PEM>]
                                          Web-Oberfläche hinter dem Reverse-Proxy (TLS,
@@ -152,6 +161,34 @@ async fn ausfuehren(args: &[&str]) -> Result<(), Fehler> {
                 );
             }
         }
+        ["verweise", "nachtragen", rest @ ..] => {
+            let s = verbinden().await?;
+            let quellen: Vec<String> = match wert(rest, "--quelle")? {
+                Some(q) => {
+                    if !speicher::quellen_mit_verweisen().any(|v| v == q) {
+                        return Err(format!("Quelle {q} hat keine CVE-Verweise").into());
+                    }
+                    vec![q.to_owned()]
+                }
+                None => speicher::quellen_mit_verweisen()
+                    .map(str::to_owned)
+                    .collect(),
+            };
+            for q in quellen {
+                let (mut gelesen, mut neu) = (0u64, 0u64);
+                let mut nach: Option<String> = None;
+                loop {
+                    let (g, n, letzter) = s.verweise_nachtragen(&q, nach.as_deref(), 500).await?;
+                    gelesen += g;
+                    neu += n;
+                    match letzter {
+                        Some(l) => nach = Some(l),
+                        None => break,
+                    }
+                }
+                println!("{q}: {gelesen} Sätze gelesen, {neu} Verknüpfungen neu");
+            }
+        }
         ["import", "cyberlage", rest @ ..] => {
             let quelle = wert(rest, "--quelle")?.ok_or("--quelle fehlt")?;
             let stand = match wert(rest, "--stand")? {
@@ -171,6 +208,55 @@ async fn ausfuehren(args: &[&str]) -> Result<(), Fehler> {
                 .map_err(|e| e.to_string())?;
             print!("{}", admin::cyberlage::ausgabe(&bericht, &abgleich));
             if abgleich.iter().any(|z| !z.stimmt) {
+                return Err("Zählabgleich weicht ab".into());
+            }
+        }
+        ["archiv", "redhat", rest @ ..] => {
+            let verzeichnis = wert(rest, "--verzeichnis")?.ok_or("--verzeichnis fehlt")?;
+            let verzeichnis = admin::redhat_archiv::Verzeichnis::aus_text(verzeichnis)
+                .ok_or("--verzeichnis: vex oder advisories")?;
+            let archiv = wert(rest, "--archiv")?.ok_or("--archiv fehlt")?;
+            let ziel = wert(rest, "--ziel")?.ok_or("--ziel fehlt")?;
+            let je_teil = match wert(rest, "--saetze-je-teil")? {
+                Some(t) => t
+                    .parse::<usize>()
+                    .ok()
+                    .filter(|n| *n > 0)
+                    .ok_or("--saetze-je-teil: Zahl größer 0")?,
+                None => admin::redhat_archiv::SAETZE_JE_TEIL,
+            };
+            let stand = admin::redhat_archiv::archiv_zerlegen(
+                std::path::Path::new(archiv),
+                verzeichnis,
+                std::path::Path::new(ziel),
+                je_teil,
+            )
+            .map_err(|e| e.to_string())?;
+            print!("{}", admin::redhat_archiv::ausgabe(&stand));
+        }
+        ["import", "saetze", rest @ ..] => {
+            let quelle = wert(rest, "--quelle")?.ok_or("--quelle fehlt")?;
+            let ordner = wert(rest, "--ordner")?.ok_or("--ordner fehlt")?;
+            let stand = match wert(rest, "--stand")? {
+                Some(t) => Some(admin::cyberlage::stand_lesen(t).map_err(|e| e.to_string())?),
+                None => None,
+            };
+            let ablage = speicher::Rohablage::neu(
+                wert(rest, "--ablage")?.unwrap_or("/var/lib/quellwerk/roh"),
+            )?;
+            let s = verbinden().await?;
+            let bericht = admin::saetze::importieren(
+                &s,
+                &ablage,
+                quelle,
+                std::path::Path::new(ordner),
+                stand,
+                |zeile| eprintln!("{zeile}"),
+            )
+            .await
+            .map_err(|e| e.to_string())?;
+            print!("{}", admin::saetze::ausgabe(&bericht));
+            if !bericht.stimmt() {
                 return Err("Zählabgleich weicht ab".into());
             }
         }

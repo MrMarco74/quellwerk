@@ -1,0 +1,184 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom">
+  <channel>
+  <!-- I2R 9899 -->
+  
+    
+    <title>Cisco Security Advisory</title>
+    
+  
+   
+   
+    
+    
+    
+    <link>http://sec.cloudapps.cisco.com/security/center/psirtrss20/CiscoSecurityAdvisory.xml</link>
+    
+    <description>
+    	
+    </description>
+    <language>en-us</language>
+    <copyright>
+         1992-2010 Cisco Systems, Inc. All rights reserved.
+    </copyright>
+    <category>Cisco Security Advisory</category> 
+    <generator>
+    	Cisco Systems, Inc.
+    </generator>
+    <atom:link href="http://sec.cloudapps.cisco.com/security/center/psirtrss20/CiscoSecurityAdvisory.xml" rel="self" type="application/rss+xml" ></atom:link>
+    <ttl>15</ttl>
+
+    
+    
+	  <item>
+	  <!-- I2R 9899 -->
+          <title>Vulnerabilities in nginx Affecting Cisco Products: November 2026</title>
+          
+           
+            
+             
+			
+		            
+		 
+          <link>https://sec.cloudapps.cisco.com/security/center/content/CiscoSecurityAdvisory/cisco-sa-nginx-nov-2026-e8jska2s?vs_f=Cisco%20Security%20Advisory%26vs_cat=Security%20Intelligence%26vs_type=RSS%26vs_p=Vulnerabilities%20in%20nginx%20Affecting%20Cisco%20Products:%20November%202026%26vs_k=1</link>
+          
+          <description>
+			&lt;p&gt;On November 18, 2026, nginx announced the availability of a fix for multiple critical vulnerabilities in nginx that could lead to remote code execution. These vulnerabilities affect nginx releases 1.9.5 through 1.31.8 and is fixed in releases 1.31.9 (mainline) and 1.30.7 (stable).&amp;nbsp;&lt;/p&gt;
+&lt;p&gt;These vulnerabilities were identified by the following CVEs:&lt;/p&gt;
+&lt;ul&gt;
+&lt;li&gt;CVE-2026-113425: NGINX ngx_mail_proxy_module vulnerability&lt;/li&gt;
+&lt;li&gt;CVE-2026-121810: NGINX ngx_http_v3_module vulnerability&lt;/li&gt;
+&lt;li&gt;CVE-2026-123007: NGINX ngx_http_v2_module vulnerability&lt;/li&gt;
+&lt;li&gt;CVE-2026-123633: NGINX ngx_http_v2_module vulnerability&lt;/li&gt;
+&lt;li&gt;CVE-2026-123634: NGINX resolver vulnerability&lt;/li&gt;
+&lt;/ul&gt;
+&lt;p&gt;For more information, see the &lt;a href=&#034;https://nginx.org/en/security_advisories.html&#034;&gt;nginx Security Advisories&lt;/a&gt;.&lt;/p&gt;
+&lt;p&gt;This advisory will be updated as additional information becomes available.&amp;nbsp;&lt;/p&gt;
+&lt;p&gt;This advisory is available at the following link:&lt;br&gt;&lt;a href=&#034;https://sec.cloudapps.cisco.com/security/center/content/CiscoSecurityAdvisory/cisco-sa-nginx-nov-2026-e8jska2s&#034; target=&#034;_blank&#034; rel=&#034;noopener&#034;&gt;https://sec.cloudapps.cisco.com/security/center/content/CiscoSecurityAdvisory/cisco-sa-nginx-nov-2026-e8jska2s&lt;/a&gt;&lt;/p&gt;
+			      
+		           &amp;lt;br/&amp;gt;Security Impact Rating:  High
+		    
+		    
+		        &amp;lt;br/&amp;gt;CVE: CVE-2026-113425,CVE-2026-121810,CVE-2026-123007,CVE-2026-123633,CVE-2026-123634
+		    
+         </description>
+          
+		  <pubDate>2026-12-17 20:53:21.0</pubDate>                   
+          <pubVersion>1.12</pubVersion>
+          <guid>https://sec.cloudapps.cisco.com/security/center/content/CiscoSecurityAdvisory/cisco-sa-nginx-nov-2026-e8jska2s</guid>
+      </item>
+	  <item>
+	  <!-- I2R 9899 -->
+          <title>Cisco Advance Notification for Publication of December 16, 2026, Security Advisories</title>
+          
+           
+            
+             
+			
+		            
+		 
+          <link>https://sec.cloudapps.cisco.com/security/center/content/CiscoSecurityAdvisory/cisco-sa-notice-j8koP0jH?vs_f=Cisco%20Security%20Advisory%26vs_cat=Security%20Intelligence%26vs_type=RSS%26vs_p=Cisco%20Advance%20Notification%20for%20Publication%20of%20December%2016,%202026,%20Security%20Advisories%26vs_k=1</link>
+          
+          <description>
+			&lt;p&gt;On December 16, 2026, the Cisco Product Security Incident Response Team (PSIRT) published the following advisories:&lt;/p&gt;
+&lt;table width=&#034;100%&#034;&gt;&lt;colgroup&gt;&lt;col style=&#034;width: 35%;&#034;&gt;&lt;col style=&#034;width: 25%;&#034;&gt;&lt;col style=&#034;width: 20%;&#034;&gt;&lt;col style=&#034;width: 20%;&#034;&gt;&lt;/colgroup&gt;
+&lt;thead&gt;
+&lt;tr&gt;
+&lt;th style=&#034;background-color: #e8ebf1; color: #58585b;&#034; align=&#034;left&#034; valign=&#034;top&#034;&gt;Cisco Security Advisory&lt;/th&gt;
+&lt;th style=&#034;background-color: #e8ebf1; color: #58585b;&#034; align=&#034;left&#034; valign=&#034;top&#034;&gt;CVE ID&lt;/th&gt;
+&lt;th style=&#034;background-color: #e8ebf1; color: #58585b;&#034; align=&#034;left&#034; valign=&#034;top&#034;&gt;Security Impact Rating&lt;/th&gt;
+&lt;th style=&#034;background-color: #e8ebf1; color: #58585b;&#034; align=&#034;left&#034; valign=&#034;top&#034;&gt;CVSS Base Score&lt;/th&gt;
+&lt;/tr&gt;
+&lt;/thead&gt;
+&lt;tbody&gt;
+&lt;tr&gt;
+&lt;td&gt;&lt;a href=&#034;https://sec.cloudapps.cisco.com/security/center/content/CiscoSecurityAdvisory/cisco-sa-asaftd-vpn-rce-r4rHZ4QV&#034;&gt;Cisco Secure Firewall Adaptive Security Appliance and Secure Firewall Threat Defense Software VPN Web Server Remote Code Execution Vulnerability&lt;/a&gt;&lt;/td&gt;
+&lt;td&gt;CVE-2026-131524&lt;/td&gt;
+&lt;td&gt;Critical&lt;/td&gt;
+&lt;td&gt;10.0&lt;/td&gt;
+&lt;/tr&gt;
+&lt;tr&gt;
+&lt;td&gt;&lt;a href=&#034;https://sec.cloudapps.cisco.com/security/center/content/CiscoSecurityAdvisory/cisco-sa-asaftd-authbypass-h79qD82x&#034;&gt;Cisco Secure Firewall Adaptive Security Appliance and Secure Firewall Threat Defense Software SSL VPN Vulnerabilities&lt;/a&gt;&lt;/td&gt;
+&lt;td&gt;CVE-2026-131525&lt;br&gt;CVE-2026-131526&lt;br&gt;CVE-2026-131527&lt;br&gt;CVE-2026-131529&lt;/td&gt;
+&lt;td&gt;High&lt;/td&gt;
+&lt;td&gt;7.4&lt;/td&gt;
+&lt;/tr&gt;
+&lt;/tbody&gt;
+&lt;/table&gt;
+&lt;p&gt;To remediate the vulnerabilities that were disclosed on December 16, 2026, Cisco strongly recommends that customers upgrade to the fixed software that is indicated in the advisories.&amp;nbsp;&lt;/p&gt;
+&lt;p&gt;For more information about changes in Cisco PSIRT vulnerability disclosure, see &lt;a href=&#034;https://blogs.cisco.com/security/strengthening-the-foundation-a-predictable-customer-focused-response-to-ai-accelerated-vulnerability-discovery&#034;&gt;Strengthening the Foundation: A Predictable, Customer-Focused Response to AI-Accelerated Vulnerability Discovery&lt;/a&gt;.&lt;/p&gt;
+			      
+		           &amp;lt;br/&amp;gt;Security Impact Rating:  Informational
+		    
+		    
+         </description>
+          
+		  <pubDate>2026-12-16 16:00:53.0</pubDate>                   
+          <pubVersion>1.1</pubVersion>
+          <guid>https://sec.cloudapps.cisco.com/security/center/content/CiscoSecurityAdvisory/cisco-sa-notice-j8koP0jH</guid>
+      </item>
+	  <item>
+	  <!-- I2R 9899 -->
+          <title>Cisco Secure Firewall Adaptive Security Appliance and Secure Firewall Threat Defense Software VPN Web Server Remote Code Execution Vulnerability</title>
+          
+           
+            
+             
+			
+		            
+		 
+          <link>https://sec.cloudapps.cisco.com/security/center/content/CiscoSecurityAdvisory/cisco-sa-asaftd-vpn-rce-r4rHZ4QV?vs_f=Cisco%20Security%20Advisory%26vs_cat=Security%20Intelligence%26vs_type=RSS%26vs_p=Cisco%20Secure%20Firewall%20Adaptive%20Security%20Appliance%20and%20Secure%20Firewall%20Threat%20Defense%20Software%20VPN%20Web%20Server%20Remote%20Code%20Execution%20Vulnerability%26vs_k=1</link>
+          
+          <description>
+			
+&lt;p&gt;A vulnerability in the VPN web server of Cisco Secure Firewall Adaptive Security Appliance (ASA) Software and Cisco Secure Firewall Threat Defense (FTD) Software could allow an unauthenticated, remote attacker to execute arbitrary code on an affected device.&lt;/p&gt;
+&lt;p&gt;This vulnerability is due to improper handling of an internal buffer. An attacker could exploit this vulnerability by sending crafted HTTP requests to an affected device. A successful exploit could allow the attacker to trigger a crash, resulting in a denial of service (DoS) condition, or to execute arbitrary code as &lt;em&gt;root&lt;/em&gt;, possibly resulting in the complete compromise of the affected device.&lt;/p&gt;
+
+&lt;p&gt;Cisco has released software updates that address this vulnerability. There are no workarounds that address this vulnerability.&lt;/p&gt;
+&lt;p&gt;This advisory is available at the following link:&lt;br&gt;&lt;a href=&#034;https://sec.cloudapps.cisco.com/security/center/content/CiscoSecurityAdvisory/cisco-sa-asaftd-vpn-rce-r4rHZ4QV&#034;&gt;https://sec.cloudapps.cisco.com/security/center/content/CiscoSecurityAdvisory/cisco-sa-asaftd-vpn-rce-r4rHZ4QV&lt;/a&gt;&lt;/p&gt;
+&lt;p&gt;This advisory is part of a group of advisories. For a complete list of the advisories and links to them, see &lt;a href=&#034;https://sec.cloudapps.cisco.com/security/center/content/CiscoSecurityAdvisory/cisco-sa-notice-j8koP0jH&#034;&gt;Cisco Advance Notification for Publication of December 16, 2026, Security Advisories&lt;/a&gt;.&lt;/p&gt;
+			      
+		           &amp;lt;br/&amp;gt;Security Impact Rating:  Critical
+		    
+		    
+		        &amp;lt;br/&amp;gt;CVE: CVE-2026-131524
+		    
+         </description>
+          
+		  <pubDate>2026-12-16 16:00:00.0</pubDate>                   
+          <pubVersion>1.0</pubVersion>
+          <guid>https://sec.cloudapps.cisco.com/security/center/content/CiscoSecurityAdvisory/cisco-sa-asaftd-vpn-rce-r4rHZ4QV</guid>
+      </item>
+	  <item>
+	  <!-- I2R 9899 -->
+          <title>Cisco Meraki Security Hardening Release: October 2026</title>
+          
+           
+            
+             
+			
+		            
+		 
+          <link>https://sec.cloudapps.cisco.com/security/center/content/CiscoSecurityAdvisory/cisco-sa-hardening-meraki-os-drbEX9GH?vs_f=Cisco%20Security%20Advisory%26vs_cat=Security%20Intelligence%26vs_type=RSS%26vs_p=Cisco%20Meraki%20Security%20Hardening%20Release:%20October%202026%26vs_k=1</link>
+          
+          <description>
+			&lt;p&gt;As part of Cisco&#039;s ongoing commitment to proactive security and product quality, engineering teams conducted a comprehensive internal security review. This review resulted in software hardening releases that address multiple internally discovered vulnerabilities.&lt;/p&gt;
+&lt;p&gt;These vulnerabilities were found during internal testing and are not known to be actively exploited. To assist customers in patching and streamline the disclosure process, Cisco has grouped these issues by their underlying vulnerability class &amp;mdash; Common Weakness Enumeration (CWE) &amp;mdash; and assigned a single Common Vulnerabilities and Exposures identifier (CVE ID) to each CWE grouping.&lt;/p&gt;
+&lt;p&gt;Cisco has released software updates that address these vulnerabilities. There are no workarounds that address these vulnerabilities.&lt;/p&gt;
+&lt;p&gt;This advisory is available at the following link:&lt;br&gt;&lt;a href=&#034;https://sec.cloudapps.cisco.com/security/center/content/CiscoSecurityAdvisory/cisco-sa-hardening-meraki-os-drbEX9GH&#034; target=&#034;_blank&#034; rel=&#034;noopener&#034;&gt;https://sec.cloudapps.cisco.com/security/center/content/CiscoSecurityAdvisory/cisco-sa-hardening-meraki-os-drbEX9GH&lt;/a&gt;&lt;/p&gt;
+			      
+		           &amp;lt;br/&amp;gt;Security Impact Rating:  Critical
+		    
+		    
+		        &amp;lt;br/&amp;gt;CVE: CVE-2026-76463,CVE-2026-76464,CVE-2026-76467,CVE-2026-76468,CVE-2026-76469,CVE-2026-76470,CVE-2026-76472
+		    
+         </description>
+          
+		  <pubDate>2026-11-09 17:55:54.0</pubDate>                   
+          <pubVersion>1.3</pubVersion>
+          <guid>https://sec.cloudapps.cisco.com/security/center/content/CiscoSecurityAdvisory/cisco-sa-hardening-meraki-os-drbEX9GH</guid>
+      </item>
+    
+	
+  </channel>
+</rss> 

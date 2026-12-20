@@ -1,0 +1,18 @@
+#
+# LOKI C2 IOCs
+# This file contains C2 server and decription
+#
+# FORMAT -----------------------------------------------------------------------
+# 
+# # COMMENT
+# c2-server.tld
+# ip-address
+#
+
+# Beispiel-Kampagne https://example.org/bericht
+boese.example
+192.0.2.10
+c2.boese.example
+
+# Zweite Gruppe
+198.51.100.7

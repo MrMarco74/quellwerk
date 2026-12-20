@@ -27,7 +27,7 @@ use kern::api::{ApiZustand, router};
 use kern::mcp::McpZustand;
 use kern::{
     Bezuege, DbAblage, DbBuch, DbVorrat, Geheimnisse, Konfig, STANDARD_PFAD, abrufer_bauen,
-    aufraeumjob, quellen_anlegen,
+    aufraeumjob, einstufjob, quellen_anlegen, vermessjob,
 };
 use speicher::{Rohablage, Speicher};
 use tokio::net::TcpListener;
@@ -92,6 +92,7 @@ async fn mcp_stdio(konfig: Konfig) -> Result<(), Box<dyn std::error::Error>> {
         speicher: speicher.clone(),
         uhr: Arc::new(Systemuhr),
         freigegeben: konfig.mcp_quellen(),
+        durchsuchbar: konfig.suche_quellen(),
     })
     .await?;
     speicher.pool().close().await;
@@ -160,6 +161,10 @@ async fn starten(mut konfig: Konfig) -> Result<(), Box<dyn std::error::Error>> {
         konfig.planer_konfig(),
     );
     let (stopp_tx, stopp) = watch::channel(false);
+    for a in konfig.auf_anforderung(&abrufer) {
+        tracing::info!(quelle = a.quelle_id(), "nur auf Anforderung (Intake)");
+        planer.anmelden(a);
+    }
     let mut laeufe = planer.starten(eintraege, stopp.clone());
     laeufe.spawn(aufraeumjob(
         speicher.clone(),
@@ -169,11 +174,20 @@ async fn starten(mut konfig: Konfig) -> Result<(), Box<dyn std::error::Error>> {
         konfig.aufbewahrung(),
         stopp.clone(),
     ));
+    laeufe.spawn(vermessjob(
+        speicher.clone(),
+        Arc::clone(&rohablage),
+        Arc::clone(&uhr),
+        Duration::from_secs(konfig.allgemein.vermessen_takt_s),
+        stopp.clone(),
+    ));
+    laeufe.spawn(einstufjob(speicher.clone(), stopp.clone()));
     // MCP als eigener Router ohne Schreibpfade am selben Listener.
     let mcp = kern::mcp::router(Arc::new(McpZustand {
         speicher: speicher.clone(),
         uhr: Arc::clone(&uhr),
         freigegeben: konfig.mcp_quellen(),
+        durchsuchbar: konfig.suche_quellen(),
     }));
     let api = router(Arc::new(ApiZustand {
         speicher: speicher.clone(),
@@ -182,6 +196,7 @@ async fn starten(mut konfig: Konfig) -> Result<(), Box<dyn std::error::Error>> {
         buch,
         uhr,
         max_warten: Duration::from_secs(konfig.api.max_warten_s),
+        durchsuchbar: konfig.suche_quellen(),
     }))
     .merge(mcp);
     tracing::info!(

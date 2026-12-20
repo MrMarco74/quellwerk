@@ -448,6 +448,7 @@ struct AnlegenFormular {
     lesen: Option<String>,
     bewerten: Option<String>,
     intake: Option<String>,
+    intake_web: Option<String>,
     gueltig_tage: Option<String>,
 }
 
@@ -456,6 +457,7 @@ async fn anlegen<D: Daten>(State(z): Z<D>, Form(f): Form<AnlegenFormular>) -> Re
         (f.lesen.is_some(), Recht::Lesen),
         (f.bewerten.is_some(), Recht::Bewerten),
         (f.intake.is_some(), Recht::Intake),
+        (f.intake_web.is_some(), Recht::IntakeWeb),
     ]
     .into_iter()
     .filter_map(|(an, r)| an.then_some(r))

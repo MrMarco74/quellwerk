@@ -1,0 +1,145 @@
+{
+ "count": 2,
+ "next": null,
+ "previous": null,
+ "results": [
+  {
+   "id": "6846a12c0dfc35604bccef3f",
+   "name": "Spyware | \"skype.com\" (Indicator: \"skype.com\"; File: \"s.ashx\")",
+   "description": "Spyware/Information Retrieval\nFound an instant messenger related domain\ndetails\n\"skype.com\" (Indicator: \"skype.com\"; File: \"s.ashx\")\nsource\nFile/Memory\nrelevance\n10/10",
+   "author_name": "beispiel",
+   "modified": "2025-07-09T08:00:45.459000",
+   "created": "2025-06-09T08:54:04.592000",
+   "tags": [
+    "eid1338769034",
+    "url https",
+    "eid4828312"
+   ],
+   "references": [],
+   "public": 1,
+   "adversary": "",
+   "targeted_countries": [],
+   "malware_families": [
+    "Cobalt Strike"
+   ],
+   "attack_ids": [
+    "T1003",
+    "T1027",
+    "T1036"
+   ],
+   "industries": [],
+   "TLP": "green",
+   "indicators": [
+    {
+     "id": 4074885039,
+     "indicator": "fe88d6dd2bc475bfedcc99fd30c97405905c5d989b2486a3c10ee41854999ef7",
+     "type": "FileHash-SHA256",
+     "created": "2025-06-09T08:54:07",
+     "content": "",
+     "title": "",
+     "description": "",
+     "expiration": null,
+     "is_active": 1
+    },
+    {
+     "id": 4074885038,
+     "indicator": "fcf97fe99adf658e0a8648b25a6141124c04707c19125359ccab41c5f7d076a7",
+     "type": "FileHash-SHA256",
+     "created": "2025-06-09T08:54:07",
+     "content": "",
+     "title": "",
+     "description": "",
+     "expiration": null,
+     "is_active": 1
+    },
+    {
+     "id": 4074885037,
+     "indicator": "f727f1baec7d1de9cbab992d55f02a605c562a09e111f68eb76af9454a4d2c40",
+     "type": "FileHash-SHA256",
+     "created": "2025-06-09T08:54:07",
+     "content": "",
+     "title": "",
+     "description": "",
+     "expiration": null,
+     "is_active": 1
+    }
+   ],
+   "revision": 1,
+   "groups": [],
+   "in_group": false,
+   "author": {
+    "username": "beispiel",
+    "id": "1",
+    "avatar_url": "",
+    "is_subscribed": false
+   },
+   "is_subscribing": null,
+   "more_indicators": false
+  },
+  {
+   "id": "65a1b2c3d4e5f60718293a4b",
+   "name": "Beispielkampagne nutzt CVE-2024-3400",
+   "description": "Synthetischer Pulse fuer Tests.",
+   "author_name": "beispiel",
+   "modified": "2026-12-19T10:00:00.000000",
+   "created": "2026-12-18T09:00:00",
+   "tags": [
+    "firewall",
+    "cve-2024-3400"
+   ],
+   "references": [
+    "https://example.org/bericht"
+   ],
+   "public": 1,
+   "adversary": "Beispielgruppe",
+   "targeted_countries": [
+    "Germany"
+   ],
+   "malware_families": [
+    {
+     "id": "Beispiel-Loader",
+     "display_name": "Beispiel Loader",
+     "target": null
+    }
+   ],
+   "attack_ids": [
+    {
+     "id": "T1190",
+     "name": "Exploit Public-Facing Application",
+     "display_name": "T1190 - Exploit Public-Facing Application"
+    }
+   ],
+   "industries": [
+    "Government"
+   ],
+   "tlp": "white",
+   "revision": 2,
+   "indicators": [
+    {
+     "id": 1,
+     "indicator": "CVE-2024-3400",
+     "type": "CVE",
+     "created": "2026-12-18T09:00:00"
+    },
+    {
+     "id": 2,
+     "indicator": "198.51.100.23",
+     "type": "IPv4",
+     "created": "2026-12-18T09:00:00"
+    },
+    {
+     "id": 3,
+     "indicator": "beispiel.example",
+     "type": "domain",
+     "created": "2026-12-18T09:00:00"
+    },
+    {
+     "id": 4,
+     "indicator": "203.0.113.9",
+     "type": "IPv4",
+     "created": "2026-12-18T09:00:00"
+    }
+   ]
+  }
+ ]
+}

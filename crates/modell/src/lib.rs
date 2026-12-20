@@ -35,21 +35,31 @@ impl Quellstufe {
 ///
 /// `lesen` gilt für alle Abfragen; schreiben dürfen nur Schlüssel mit
 /// `bewerten` (nur Bewertungsschicht) bzw. `intake` (Intake anstoßen).
+/// `intake_web` braucht zusätzlich, wer einen Intake auf eine Quelle anstößt,
+/// die beliebige Webadressen abruft (`advisory_seite`); `intake` allein reicht
+/// dort nicht.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum Recht {
     Lesen,
     Bewerten,
     Intake,
+    IntakeWeb,
 }
 
 impl Recht {
-    pub const ALLE: [Recht; 3] = [Recht::Lesen, Recht::Bewerten, Recht::Intake];
+    pub const ALLE: [Recht; 4] = [
+        Recht::Lesen,
+        Recht::Bewerten,
+        Recht::Intake,
+        Recht::IntakeWeb,
+    ];
 
     pub fn als_text(self) -> &'static str {
         match self {
             Recht::Lesen => "lesen",
             Recht::Bewerten => "bewerten",
             Recht::Intake => "intake",
+            Recht::IntakeWeb => "intake_web",
         }
     }
 

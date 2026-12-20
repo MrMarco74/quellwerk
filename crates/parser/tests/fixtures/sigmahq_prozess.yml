@@ -1,0 +1,22 @@
+title: "Beispiel 'mit' Anführung"
+id: 0a1b2c3d-0000-4000-8000-000000000001
+related:
+    - id: f016c716-754a-467f-a39e-63c06f773987
+      type: obsolete
+status: experimental
+description: 'Gekürztes Beispiel nach SigmaHQ (Detection Rule License 1.1)'
+references:
+    - https://example.org/b
+author: 'Beispiel Autor, Zweite Person'
+date: 2024-02-03
+tags: [attack.execution, attack.t1059.001, cve.2024-1234]
+logsource:
+    category: process_creation  # Kommentar
+    product: windows
+detection:
+    selection:
+        Image|endswith: '\powershell.exe'
+    condition: selection
+falsepositives:
+    - Unknown
+level: medium

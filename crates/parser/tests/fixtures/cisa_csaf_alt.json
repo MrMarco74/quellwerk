@@ -1,0 +1,105 @@
+{
+  "document": {
+    "category": "csaf_security_advisory",
+    "csaf_version": "2.0",
+    "lang": "en-US",
+    "notes": [
+      {
+        "category": "legal_disclaimer",
+        "title": "Legal Notice",
+        "text": "Rechtshinweis."
+      },
+      {
+        "category": "general",
+        "title": "CISA Disclaimer",
+        "text": "extracted from unstructured data"
+      },
+      {
+        "category": "general",
+        "title": "Recommended Practices",
+        "text": "Defensive Maßnahmen (Empfehlungstext, nicht im Satz)."
+      }
+    ],
+    "publisher": {
+      "category": "coordinator",
+      "name": "CISA"
+    },
+    "references": [
+      {
+        "category": "self",
+        "summary": "CSAF",
+        "url": "https://raw.githubusercontent.com/cisagov/CSAF/develop/csaf_files/OT/white/2026/icsa-16-287-07a.json"
+      },
+      {
+        "category": "self",
+        "summary": "Advisory",
+        "url": "https://www.cisa.gov/news-events/ics-advisories/icsa-16-287-07a"
+      },
+      {
+        "category": "external",
+        "summary": "Alt",
+        "url": "https://www.cisa.gov/uscert/ics/alerts/ICS-ALERT-10-301-01"
+      }
+    ],
+    "title": "Musterfirma AB Leitstand (Update A)",
+    "tracking": {
+      "current_release_date": "2025-06-26T14:47:55.479923Z",
+      "id": "icsa-16-287-07a",
+      "initial_release_date": "2016-07-17T06:00:00.000000Z",
+      "status": "final",
+      "version": "2"
+    }
+  },
+  "product_tree": {
+    "branches": [
+      {
+        "category": "vendor",
+        "name": "Musterfirma AB",
+        "branches": [
+          {
+            "category": "product_name",
+            "name": "Leitstand",
+            "branches": [
+              {
+                "category": "product_version",
+                "name": "all",
+                "product": {
+                  "name": "Leitstand all",
+                  "product_id": "CSAFPID-0001"
+                }
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "vulnerabilities": [
+    {
+      "cve": "CVE-2016-90003",
+      "cwe": {
+        "id": "CWE-79",
+        "name": "XSS"
+      },
+      "scores": [
+        {
+          "cvss_v3": {
+            "baseScore": 8.2,
+            "baseSeverity": "HIGH",
+            "vectorString": "CVSS:3.0/AV:N/AC:L/PR:N/UI:R/S:C/C:H/I:L/A:N"
+          },
+          "products": [
+            "CSAFPID-0001"
+          ]
+        }
+      ]
+    },
+    {
+      "cwe": {
+        "id": "CWE-20",
+        "name": "Improper Input Validation"
+      },
+      "scores": []
+    }
+  ]
+}

@@ -449,6 +449,7 @@ async fn schluessel_faellig_fehlend_oder_alt() {
         anbieter: "test".into(),
         stufe: None,
         nutzungsbedingungen: "intern".into(),
+        nutzung: None,
     })
     .await
     .unwrap();
@@ -494,6 +495,7 @@ async fn unbekannte_schluessel_mit_rueckoff() {
         anbieter: "test".into(),
         stufe: None,
         nutzungsbedingungen: "intern".into(),
+        nutzung: None,
     })
     .await
     .unwrap();
@@ -568,6 +570,7 @@ async fn import_faellig_bis_echter_abruf() {
         anbieter: "test".into(),
         stufe: None,
         nutzungsbedingungen: "intern".into(),
+        nutzung: None,
     })
     .await
     .unwrap();
@@ -615,5 +618,87 @@ async fn import_faellig_bis_echter_abruf() {
         s.import_faellig("test_cve", tag(10), 100).await.unwrap(),
         ["CVE-3", "CVE-4", "CVE-5"]
     );
+    db.aufraeumen().await;
+}
+
+#[tokio::test]
+#[ignore = "braucht DATABASE_URL (PostgreSQL 16 + TimescaleDB)"]
+async fn cve_verweise_fuehren_eigene_kennungen_zusammen() {
+    let db = TestDb::neu().await;
+    let s = &db.speicher;
+    for id in ["ghsa", "ubuntu_usn"] {
+        s.quelle_speichern(&speicher::NeueQuelle {
+            id: id.into(),
+            name: id.into(),
+            anbieter: "test".into(),
+            stufe: Some(modell::Quellstufe::B),
+            nutzungsbedingungen: "intern".into(),
+            nutzung: None,
+        })
+        .await
+        .unwrap();
+    }
+    let k = "CVE-2026-0001";
+    let mit = |q: &str, schluessel: &str, inhalt| speicher::NeuerRohsatz {
+        quelle_id: q.into(),
+        ..satz(schluessel, inhalt, None)
+    };
+    s.rohsaetze_schreiben(tag(1), &[satz(k, json!({"v": 1}), None)])
+        .await
+        .unwrap();
+    s.rohsaetze_schreiben(
+        tag(2),
+        &[
+            mit(
+                "ghsa",
+                "GHSA-aaaa-bbbb-cccc",
+                json!({"cve_id": "cve-2026-0001"}),
+            ),
+            mit(
+                "ubuntu_usn",
+                "USN-1-1",
+                json!({"cves": [k, "CVE-2026-0002"]}),
+            ),
+            mit("ubuntu_usn", "USN-2-1", json!({"cves": [k]})),
+        ],
+    )
+    .await
+    .unwrap();
+
+    let schluessel = |v: Vec<speicher::Rohsatz>| {
+        v.into_iter()
+            .map(|r| format!("{}/{}", r.quelle_id, r.schluessel))
+            .collect::<Vec<_>>()
+    };
+    // Eine Quelle kann mehrere Sätze beitragen (zwei USNs).
+    let alle = vec![
+        "ghsa/GHSA-aaaa-bbbb-cccc",
+        "test_kev/CVE-2026-0001",
+        "ubuntu_usn/USN-1-1",
+        "ubuntu_usn/USN-2-1",
+    ];
+    assert_eq!(schluessel(s.objekt_aktuell("cve", k).await.unwrap()), alle);
+    assert_eq!(
+        schluessel(s.objekt_aktuell("cve", "CVE-2026-0002").await.unwrap()),
+        vec!["ubuntu_usn/USN-1-1"]
+    );
+    // Am Stichtag nur, was es damals schon gab.
+    assert_eq!(
+        schluessel(s.objekt_am_stichtag("cve", k, tag(1)).await.unwrap()),
+        vec!["test_kev/CVE-2026-0001"]
+    );
+    assert_eq!(
+        schluessel(s.objekt_am_stichtag("cve", k, tag(3)).await.unwrap()),
+        alle
+    );
+    // Nachtrag ist wiederholbar und findet nichts Neues.
+    let (gelesen, neu, letzter) = s.verweise_nachtragen("ubuntu_usn", None, 1).await.unwrap();
+    assert_eq!((gelesen, neu, letzter.as_deref()), (1, 0, Some("USN-1-1")));
+    let (gelesen, neu, _) = s
+        .verweise_nachtragen("ubuntu_usn", Some("USN-1-1"), 10)
+        .await
+        .unwrap();
+    assert_eq!((gelesen, neu), (1, 0));
+
     db.aufraeumen().await;
 }

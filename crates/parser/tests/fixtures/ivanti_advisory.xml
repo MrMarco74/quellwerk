@@ -1,0 +1,102 @@
+<?xml version="1.0" encoding="utf-8"?><rss xmlns:atom="http://www.w3.org/2005/Atom" version="2.0"><channel><title>Ivanti Blog: Security Advisory</title><description /><language>en</language><atom:link rel="self" href="https://www.ivanti.com/blog/topics/security-advisory/rss" /><link>https://www.ivanti.com/blog/topics/security-advisory</link><item><guid isPermaLink="false">53c9878d-ce79-4fb0-9fc7-5c3912e17dd2</guid><link>https://www.ivanti.com/blog/december-2026-security-update</link><category>Security Advisory</category><title>December 2026 Security Update</title><description>&lt;p&gt;Ivanti releases standard security patches on the second Tuesday of every month. In today’s rapidly evolving technology and threat landscape, we believe responsible transparency should be a cornerstone of any product security program. &lt;a href="https://www.ivanti.com/resources/whitepapers/the-patch-apocalypse"&gt;AI is compressing the time-to-exploit&lt;/a&gt;, and Ivanti uses leading technologies to proactively find and fix issues––including integrating advanced LLMs into our Engineering and product security to enhance the capabilities of our teams and identify vulnerabilities that traditional tools have previously missed.&lt;/p&gt;
+
+&lt;p&gt;Our philosophy is simple: discovering and communicating vulnerabilities and sharing that information with defenders is not an indication of weakness; rather it is evidence of rigorous scrutiny and a proactive vulnerability management program. By aggressively seeking to identify and address vulnerabilities, our aim is to get ahead of threat actors to ensure our customers can take the steps needed to protect their environments.&lt;/p&gt;
+
+&lt;p&gt;Ivanti is disclosing vulnerabilities in Ivanti IT Service Management and Ivanti Virtual Traffic Manager.&lt;/p&gt;
+
+&lt;p&gt;&lt;strong&gt;It is important for customers to know:&lt;/strong&gt;&lt;/p&gt;
+
+&lt;ul&gt;
+	&lt;li&gt;We have no evidence of these vulnerabilities being exploited in the wild.&lt;/li&gt;
+	&lt;li&gt;These vulnerabilities do not impact any other Ivanti solutions.&lt;/li&gt;
+&lt;/ul&gt;
+
+&lt;p&gt;More information on these vulnerabilities and detailed instructions on how to remediate the issues can be found in the Security Advisories:&lt;/p&gt;
+
+&lt;ul&gt;
+	&lt;li&gt;&lt;a href="https://forums.ivanti.com/s/article/Security-Advisory-Ivanti-ITSM-Multiple-CVEs"&gt;Ivanti IT Service Management&lt;/a&gt;&lt;/li&gt;
+	&lt;li&gt;&lt;a href="https://forums.ivanti.com/s/article/Security-Advisory-Ivanti-Virtual-Traffic-Manager-CVE-2026-141275-CVE-2026-142393"&gt;Ivanti Virtual Traffic Manager&lt;/a&gt;&lt;/li&gt;
+&lt;/ul&gt;
+
+&lt;p&gt;&lt;u&gt;How we are using AI in product security&lt;/u&gt;&lt;/p&gt;
+
+&lt;p&gt;Ivanti continues to explore, test, and implement leading technologies and processes in every stage of our product development. Our security team has integrated multiple advanced LLM models into our product security processes.&lt;/p&gt;
+
+&lt;p&gt;This has increased the capabilities of our Engineering and Product Security Red Teams to identify and fix vulnerabilities, especially those that are difficult to identify with traditional tooling, such as SAST and DAST. We have already successfully identified vulnerabilities which traditional tools missed, including some that we are disclosing today.&lt;/p&gt;
+
+&lt;p&gt;As these tools are integrated further into our processes and refined, we expect an increase in vulnerability disclosures. We will continue to share transparently what we have found and resolved to ensure the security of our products. If you are not already following our Security Blog or subscribed to receive alerts for updates on the products you own through the Ivanti Innovators Hub, we highly recommend you do so.&lt;/p&gt;
+
+&lt;p&gt;Importantly, we are committed to using AI responsibly in product security, including keeping a human in the loop to verify automated or agentic work. While this will result in an uptick in disclosures, we see this as a good thing, and an important part of ensuring our products keep pace with modern security requirements as they change.&lt;/p&gt;
+
+&lt;p&gt;Our top priority is the security of our customers and believe the increase in identified, resolved, and transparently communicated vulnerabilities demonstrates that commitment.&lt;/p&gt;
+
+&lt;p&gt;Our Support team is always available to help customers and partners should they have any questions. Cases can be logged via the &lt;a href="https://hub.ivanti.com"&gt;Ivanti Innovators Hub&lt;/a&gt; (login credentials required).&lt;/p&gt;
+
+&lt;p&gt;&lt;sub&gt;Want to stay up to date on Ivanti Security Advisories? Paste &lt;a href="https://www.ivanti.com/blog/ivanti-endpoint-manager-new-vulnerabilities#/blog/topics/security-advisory/rss"&gt;https://www.ivanti.com/blog/topics/security-advisory/rss&lt;/a&gt; into your preferred RSS reader / functionality in your email program.&lt;/sub&gt;&lt;/p&gt;
+</description><pubDate>Tue, 08 Dec 2026 15:11:59 Z</pubDate></item><item><guid isPermaLink="false">15fc61fb-7bdf-4b8b-9839-786bdecec620</guid><link>https://www.ivanti.com/blog/november-2026-security-update</link><category>Security Advisory</category><title>November 2026 Security Update</title><description>&lt;p&gt;Ivanti releases standard security patches on the second Tuesday of every month. In today’s rapidly evolving technology and threat landscape, we believe responsible transparency should be a cornerstone of any product security program. &lt;a href="https://www.ivanti.com/resources/whitepapers/the-patch-apocalypse"&gt;AI is compressing the time-to-exploit&lt;/a&gt;, and Ivanti uses leading technologies to proactively find and fix issues––including integrating advanced LLMs into our Engineering and product security to enhance the capabilities of our teams and identify vulnerabilities that traditional tools have previously missed.&lt;/p&gt;
+
+&lt;p&gt;Our philosophy is simple: discovering and communicating vulnerabilities and sharing that information with defenders is not an indication of weakness; rather it is evidence of rigorous scrutiny and a proactive vulnerability management program. By aggressively seeking to identify and address vulnerabilities, our aim is to get ahead of threat actors to ensure our customers can take the steps needed to protect their environments.&lt;/p&gt;
+
+&lt;p&gt;Ivanti is disclosing vulnerabilities in Ivanti User Workspace Manager, Ivanti Sentry, Ivanti Endpoint Manager Mobile, Ivanti Cloud Services Application and Ivanti Endpoint Manager.&lt;/p&gt;
+
+&lt;p&gt;&lt;strong&gt;It is important for customers to know:&lt;/strong&gt;&lt;/p&gt;
+
+&lt;ul&gt;
+	&lt;li&gt;We have no evidence of these vulnerabilities being exploited in the wild.&lt;/li&gt;
+	&lt;li&gt;These vulnerabilities do not impact any other Ivanti solutions.&lt;/li&gt;
+&lt;/ul&gt;
+
+&lt;p&gt;More information on these vulnerabilities and detailed instructions on how to remediate the issues can be found in the Security Advisories:&lt;/p&gt;
+
+&lt;ul&gt;
+	&lt;li&gt;&lt;a href="https://forums.ivanti.com/s/article/Security-Advisory-Ivanti-User-Workspace-Manager-CVE-2026-105813" target="_blank"&gt;Ivanti User Workspace Manager&lt;/a&gt;&lt;/li&gt;
+	&lt;li&gt;&lt;a href="https://forums.ivanti.com/s/article/Security-Advisory-Ivanti-Sentry-CVE-2026-105425-CVE-2026-105669-CVE-2026-123179-and-CVE-2026-123181" target="_blank"&gt;Ivanti Sentry&lt;/a&gt;&lt;/li&gt;
+	&lt;li&gt;&lt;a href="https://forums.ivanti.com/s/article/November-2026-Security-Advisory-Ivanti-EPMM-Multiple-CVEs" target="_blank"&gt;Ivanti Endpoint Manager Mobile&lt;/a&gt;&lt;/li&gt;
+	&lt;li&gt;&lt;a href="https://forums.ivanti.com/s/article/Security-Advisory-Ivanti-CSA-CVE-2026-121683" target="_blank"&gt;Ivanti Cloud Services Application&lt;/a&gt;&lt;/li&gt;
+	&lt;li&gt;&lt;a href="https://forums.ivanti.com/s/article/Security-Advisory-Ivanti-Endpoint-Manager-EPM-November-2026" target="_blank"&gt;Ivanti Endpoint Manager&lt;/a&gt;&lt;/li&gt;
+&lt;/ul&gt;
+
+&lt;p&gt;&lt;strong&gt;&lt;u&gt;How we are using AI in product security&lt;/u&gt;&lt;/strong&gt;&lt;/p&gt;
+
+&lt;p&gt;Ivanti continues to explore, test, and implement leading technologies and processes in every stage of our product development. Our security team has integrated multiple advanced LLM models into our product security processes.&lt;/p&gt;
+
+&lt;p&gt;This has increased the capabilities of our Engineering and Product Security Red Teams to identify and fix vulnerabilities, especially those that are difficult to identify with traditional tooling, such as SAST and DAST. We have already successfully identified vulnerabilities which traditional tools missed, including some that we are disclosing today.&lt;/p&gt;
+
+&lt;p&gt;As these tools are integrated further into our processes and refined, we expect an increase in vulnerability disclosures. We will continue to share transparently what we have found and resolved to ensure the security of our products. If you are not already following our Security Blog or subscribed to receive alerts for updates on the products you own through the Ivanti Innovators Hub, we highly recommend you do so.&lt;/p&gt;
+
+&lt;p&gt;Importantly, we are committed to using AI responsibly in product security, including keeping a human in the loop to verify automated or agentic work. While this will result in an uptick in disclosures, we see this as a good thing, and an important part of ensuring our products keep pace with modern security requirements as they change.&lt;/p&gt;
+
+&lt;p&gt;Our top priority is the security of our customers and believe the increase in identified, resolved, and transparently communicated vulnerabilities demonstrates that commitment.&lt;/p&gt;
+
+&lt;p&gt;Our Support team is always available to help customers and partners should they have any questions. Cases can be logged via the &lt;a href="https://hub.ivanti.com"&gt;Ivanti Innovators Hub&lt;/a&gt; (login credentials required).&lt;/p&gt;
+
+&lt;p&gt;&lt;sub&gt;Want to stay up to date on Ivanti Security Advisories? Paste &lt;a href="https://www.ivanti.com/blog/ivanti-endpoint-manager-new-vulnerabilities#/blog/topics/security-advisory/rss"&gt;https://www.ivanti.com/blog/topics/security-advisory/rss&lt;/a&gt; into your preferred RSS reader / functionality in your email program.&lt;/sub&gt;&lt;/p&gt;
+</description><pubDate>Tue, 10 Nov 2026 15:33:07 Z</pubDate></item><item><guid isPermaLink="false">4e0247fa-7509-40ed-8b09-6dc497eb55dd</guid><link>https://www.ivanti.com/blog/october-2026-security-update</link><category>Security Advisory</category><title>October 2026 Security Update</title><description>&lt;p&gt;Security is foundational to how Ivanti builds, tests, and supports our products. We continue to strengthen our secure product development practices through vulnerability discovery, responsible disclosure processes, security testing, threat-informed hardening, and coordinated response programs. Additionally, we recognize the importance of clear, timely communication when security issues arise.&amp;nbsp;&lt;/p&gt;
+
+&lt;p&gt;To that end, today we are disclosing a vulnerability in limited versions of Ivanti Connect Secure. At the time of disclosure, Ivanti is aware of limited exploitation in the wild. We are working directly with those organizations while making information, updates and remediation available to the broader customer community. &amp;nbsp;&lt;/p&gt;
+
+&lt;p&gt;If you are running one of the impacted versions, Ivanti recommends you act immediately. Additional information related to the impacted versions and remediations can be found in the Security Advisory:&amp;nbsp;&lt;/p&gt;
+
+&lt;ul&gt;
+	&lt;li&gt;&lt;a href="https://forums.ivanti.com/s/article/Security-Advisory-Ivanti-Connect-Secure-CVE-2026-104935" target="_blank"&gt;Ivanti Connect Secure&amp;nbsp;&lt;/a&gt;&lt;/li&gt;
+&lt;/ul&gt;
+
+&lt;p&gt;Customers should review the security advisory, upgrade to the fixed version as soon as possible, and run the Integrity Checker Tool regularly. &amp;nbsp;&lt;/p&gt;
+
+&lt;p&gt;As with any security update, applying the fix is an essential step; however, it should be part of a layered security approach that includes strong access controls, network monitoring, log review, and ongoing validation of appliance integrity.&amp;nbsp;&lt;/p&gt;
+
+&lt;h3&gt;Patch Tuesday Disclosures&amp;nbsp;&lt;/h3&gt;
+
+&lt;p&gt;As part of our regular security program, Ivanti releases standard security patches on the second Tuesday of every month. At the time of disclosure, Ivanti is not aware of exploitation in the wild, and the fixes have been released. &amp;nbsp;&lt;/p&gt;
+
+&lt;p&gt;More information can be found in the Security Advisories:&amp;nbsp;&lt;/p&gt;
+
+&lt;ul&gt;
+	&lt;li&gt;&lt;a href="https://forums.ivanti.com/s/article/Security-Advisory-Ivanti-Neurons-Patch-for-Intune-October-2026" target="_blank"&gt;Ivanti Neurons Patch for Intune&amp;nbsp;&lt;/a&gt;&lt;/li&gt;
+	&lt;li&gt;&lt;a href="https://forums.ivanti.com/s/article/Security-Advisory-Ivanti-Xtraction-Multiple-CVEs" target="_blank"&gt;Xtraction&lt;/a&gt;&amp;nbsp;&lt;/li&gt;
+&lt;/ul&gt;
+
+&lt;p&gt;Our Support team is always available to help customers and partners should they have any questions. Cases can be logged via the &lt;a href="https://hub.ivanti.com/" target="_blank"&gt;Ivanti Innovators Hub&lt;/a&gt; (login credentials required).&lt;/p&gt;
+
+&lt;p&gt;&lt;em&gt;Want to stay up to date on Ivanti Security Advisories? Paste &lt;a href="https://www.ivanti.com/blog/topics/security-advisory" target="_blank"&gt;https://www.ivanti.com/blog/topics/security-advisory/rss&lt;/a&gt; into your preferred RSS reader / functionality in your email program.&lt;/em&gt;&lt;/p&gt;
+</description><pubDate>Tue, 13 Oct 2026 14:33:02 Z</pubDate></item></channel></rss>

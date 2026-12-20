@@ -1,0 +1,85 @@
+{
+  "resultsPerPage": 3,
+  "startIndex": 0,
+  "totalResults": 3,
+  "format": "NVD_CPE",
+  "version": "2.0",
+  "timestamp": "2026-12-20T09:20:01.684",
+  "products": [
+    {
+      "cpe": {
+        "deprecated": false,
+        "cpeName": "cpe:2.3:o:dlink:dir-819_firmware:1.06:*:*:*:*:*:*:*",
+        "cpeNameId": "77AF301A-0C34-4EFF-BAEC-46FBA238F1DF",
+        "lastModified": "2023-04-26T19:27:50.760",
+        "created": "2022-12-30T17:33:54.417",
+        "titles": [
+          {
+            "title": "D-Link DIR-819 FIRMWARE 1.06",
+            "lang": "en"
+          }
+        ],
+        "refs": [
+          {
+            "ref": "https://www.dlink.com/en/security-bulletin/",
+            "type": "Advisory"
+          }
+        ],
+        "deprecates": [
+          {
+            "cpeName": "cpe:2.3:o:d-link:dir-819_firmware:1.06:*:*:*:*:*:*:*",
+            "cpeNameId": "3D17A3BD-EB88-47D8-B15E-67321087BD43"
+          }
+        ]
+      }
+    },
+    {
+      "cpe": {
+        "deprecated": false,
+        "cpeName": "cpe:2.3:a:oracle:siebel_engineering_-_installer_\\&_deployment:19.8:*:*:*:*:*:*:*",
+        "cpeNameId": "8C3747FE-DE3F-4076-A19F-82CE54BB85E3",
+        "lastModified": "2023-08-11T23:44:56.230",
+        "created": "2022-12-30T14:06:02.210",
+        "titles": [
+          {
+            "title": "Oracle Siebel Engineering - Installer & Deployment 19.8",
+            "lang": "en"
+          }
+        ],
+        "refs": [
+          {
+            "ref": "https://www.oracle.com/security-alerts/cpujan2020.html",
+            "type": "Advisory"
+          }
+        ]
+      }
+    },
+    {
+      "cpe": {
+        "deprecated": true,
+        "cpeName": "cpe:2.3:a:oracle:solaris:11:*:*:*:*:*:*:*",
+        "cpeNameId": "348E170E-4706-470F-80FB-4A0B465D5AD4",
+        "lastModified": "2024-11-27T16:07:36.557",
+        "created": "2023-01-03T18:23:20.917",
+        "titles": [
+          {
+            "title": "Oracle Solaris 11",
+            "lang": "en"
+          }
+        ],
+        "refs": [
+          {
+            "ref": "https://www.oracle.com/security-alerts/cpuapr2020.html",
+            "type": "Advisory"
+          }
+        ],
+        "deprecatedBy": [
+          {
+            "cpeName": "cpe:2.3:o:oracle:solaris:11:*:*:*:*:*:*:*",
+            "cpeNameId": "C4C460BE-C110-4B92-9939-1ABB8787A44F"
+          }
+        ]
+      }
+    }
+  ]
+}

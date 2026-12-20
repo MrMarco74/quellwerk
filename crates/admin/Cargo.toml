@@ -35,10 +35,12 @@ hyper-util.workspace = true
 tokio-rustls.workspace = true
 tower.workspace = true
 form_urlencoded.workspace = true
+zstd.workspace = true
 
 [dev-dependencies]
 tokio = { workspace = true, features = ["rt-multi-thread", "net"] }
 sqlx.workspace = true
+abrufer.workspace = true
 
 [lints]
 workspace = true

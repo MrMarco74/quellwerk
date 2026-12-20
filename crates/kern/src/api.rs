@@ -10,7 +10,7 @@
 //! Nutzungsbedingung, Abrufzeit, gelieferte Datei); gebaut wird sie nur in
 //! [`saetze_einhuellen`].
 
-use std::collections::HashMap;
+use std::collections::{BTreeSet, HashMap};
 use std::marker::PhantomData;
 use std::net::SocketAddr;
 use std::sync::Arc;
@@ -35,13 +35,22 @@ use speicher::{
     ZeitreiheCursor, Zugang,
 };
 
-use crate::cursor::{AenderungCursor, zeitreihe_kodieren, zeitreihe_lesen};
+use crate::cursor::{
+    AenderungCursor, suche_kodieren, suche_lesen, zeitreihe_kodieren, zeitreihe_lesen,
+};
 use time::OffsetDateTime;
 use time::serde::rfc3339;
 
 /// Standard und Obergrenze von `limit`.
 pub const LIMIT_STANDARD: i64 = 1000;
 pub const LIMIT_MAX: i64 = 10_000;
+/// Inhaltssuche: Standard und Obergrenze von `limit` (Treffer sind ganze
+/// Regeltexte, deshalb kleiner als bei den Listen).
+pub const SUCHE_LIMIT_STANDARD: i64 = 50;
+pub const SUCHE_LIMIT_MAX: i64 = 500;
+/// Länge des Suchtexts in Zeichen.
+pub const SUCHTEXT_MIN: usize = 3;
+pub const SUCHTEXT_MAX: usize = 200;
 /// Längste zulässige Zeichenkette in Bewertungen (Art, Gegenstand, Modell).
 const TEXT_MAX: usize = 200;
 
@@ -54,6 +63,8 @@ pub struct ApiZustand {
     pub uhr: Arc<dyn Uhr>,
     /// Obergrenze für `warten_s` beim Intake.
     pub max_warten: Duration,
+    /// Quellen mit freigeschalteter Inhaltssuche (`suche = true`).
+    pub durchsuchbar: BTreeSet<String>,
 }
 
 type Z = State<Arc<ApiZustand>>;
@@ -65,10 +76,13 @@ pub fn router(zustand: Arc<ApiZustand>) -> Router {
         .route("/v1/frische", get(frische))
         .route("/v1/objekt", get(objekt))
         .route("/v1/cve", get(cve_sammel))
+        .route("/v1/epss", get(epss_liste))
+        .route("/v1/nvd/wochen", get(nvd_wochen))
         .route("/v1/quellen/{quelle}/satz", get(satz))
         .route("/v1/quellen/{quelle}/stand", get(stand))
         .route("/v1/quellen/{quelle}/aenderungen", get(aenderungen))
         .route("/v1/quellen/{quelle}/liste", get(liste))
+        .route("/v1/quellen/{quelle}/suche", get(suche))
         .route("/v1/quellen/{quelle}/rohdateien", get(rohdateien))
         .route("/v1/rohdateien/{id}/inhalt", get(rohdatei_inhalt))
         .route(
@@ -92,6 +106,8 @@ pub enum ApiFehler {
     Verboten(Recht),
     Ungueltig(String),
     Unbekannt(String),
+    /// Zu viele offene Vorgänge (429).
+    ZuViele(String),
     Intern(String),
 }
 
@@ -108,6 +124,7 @@ impl IntoResponse for ApiFehler {
             ),
             ApiFehler::Ungueltig(t) => (StatusCode::BAD_REQUEST, t),
             ApiFehler::Unbekannt(t) => (StatusCode::NOT_FOUND, format!("unbekannt: {t}")),
+            ApiFehler::ZuViele(t) => (StatusCode::TOO_MANY_REQUESTS, t),
             ApiFehler::Intern(t) => {
                 tracing::error!(fehler = %t, "API: interner Fehler");
                 (
@@ -339,6 +356,9 @@ pub struct QuelleHerkunft {
     pub anbieter: String,
     pub stufe: Option<String>,
     pub nutzungsbedingungen: String,
+    /// Einordnung der Nutzung (`offen`, `kommerziell`, `grauzone`), auch im
+    /// Eigenbetrieb, in dem MCP und Suche alle Quellen zeigen.
+    pub nutzung: Option<String>,
 }
 
 impl From<&QuelleInfo> for QuelleHerkunft {
@@ -349,6 +369,7 @@ impl From<&QuelleInfo> for QuelleHerkunft {
             anbieter: q.anbieter.clone(),
             stufe: q.stufe.clone(),
             nutzungsbedingungen: q.nutzungsbedingungen.clone(),
+            nutzung: q.nutzung.clone(),
         }
     }
 }
@@ -605,6 +626,28 @@ pub fn objektschluessel(art: &str, schluessel: &str) -> Ergebnis<String> {
     }
 }
 
+/// Höchstzahl verknüpfter Sätze (CVE-Verweise) in der Objektsicht über die
+/// API; MCP nimmt weniger (`mcp::VERKNUEPFT_MAX`).
+pub const VERKNUEPFT_MAX: usize = 100;
+
+/// Behält alle Sätze mit dem Objekt als Schlüssel und höchstens `max`
+/// verknüpfte (jüngste Quellzeit zuerst, ohne Quellzeit zuletzt). Eine
+/// Kernel- oder OpenSSL-CVE hat leicht Dutzende USN-, RHSA- und OSV-Sätze.
+/// Liefert, ob verknüpfte Sätze weggefallen sind.
+pub fn verknuepfte_deckeln(
+    saetze: Vec<Rohsatz>,
+    schluessel: &str,
+    max: usize,
+) -> (Vec<Rohsatz>, bool) {
+    let (mut out, mut verknuepft): (Vec<Rohsatz>, Vec<Rohsatz>) =
+        saetze.into_iter().partition(|s| s.schluessel == schluessel);
+    let abgeschnitten = verknuepft.len() > max;
+    verknuepft.sort_by_key(|s| std::cmp::Reverse(s.quellzeit));
+    verknuepft.truncate(max);
+    out.extend(verknuepft);
+    (out, abgeschnitten)
+}
+
 async fn objekt(
     State(z): Z,
     _: Berechtigt<Lesen>,
@@ -612,10 +655,17 @@ async fn objekt(
 ) -> Ergebnis<Response> {
     let schluessel = objektschluessel(&a.art, &a.schluessel)?;
     let saetze = match a.stichtag {
-        Some(t) => z.speicher.objekt_am_stichtag(&schluessel, t).await?,
-        None => z.speicher.objekt_aktuell(&schluessel).await?,
+        Some(t) => {
+            z.speicher
+                .objekt_am_stichtag(&a.art, &schluessel, t)
+                .await?
+        }
+        None => z.speicher.objekt_aktuell(&a.art, &schluessel).await?,
     };
-    Ok(satz_liste(&z, saetze, None).await?.into_response())
+    let (saetze, abgeschnitten) = verknuepfte_deckeln(saetze, &schluessel, VERKNUEPFT_MAX);
+    let mut liste = satz_liste(&z, saetze, None).await?;
+    liste.abgeschnitten = abgeschnitten;
+    Ok(liste.into_response())
 }
 
 // --- Referenzdaten: viele CVEs auf einmal ------------------------------------------
@@ -624,8 +674,12 @@ async fn objekt(
 pub const CVE_MAX: usize = 100;
 /// Quellen der Sammelabfrage ohne `quellen`; fehlt eine davon in der
 /// Installation, wird sie übergangen. Lizenzierte Quellen (VulnCheck) nur auf
-/// ausdrücklichen Wunsch.
-pub const CVE_STANDARD_QUELLEN: [&str; 3] = ["cve_org", "nvd", "cisa_kev"];
+/// ausdrücklichen Wunsch. MSRC (Satz je CVE) gehört dazu, weil Verbraucher
+/// wie CyberPulse die Herstellerangaben (KB, ausgenutzt, Produkte) je CVE brauchen.
+pub const CVE_STANDARD_QUELLEN: [&str; 5] = ["cve_org", "nvd", "cisa_kev", "msrc", EPSS_QUELLE];
+/// Kennung der EPSS-Quelle. EPSS hat keine Rohsätze, nur den aktuellen Stand
+/// (Tabelle `epss_aktuell`); in `/v1/cve` steht er im Feld `epss` je CVE.
+pub const EPSS_QUELLE: &str = "epss";
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -641,6 +695,94 @@ struct CveAbfrage {
 pub struct CveEintrag {
     pub cve: String,
     pub saetze: Vec<Satz>,
+    /// Aktueller EPSS-Wert; `null`, wenn EPSS nicht angefragt ist oder die
+    /// CVE keinen Wert hat.
+    pub epss: Option<EpssEintrag>,
+}
+
+/// Kopf des EPSS-Stands mit Herkunft (Quelle, Abrufzeit, gelieferte Datei).
+#[derive(Debug, Clone, Serialize)]
+pub struct EpssKopf {
+    pub modell_version: String,
+    /// Tag der Werte (UTC), `JJJJ-MM-TT`.
+    pub datum: String,
+    #[serde(with = "rfc3339")]
+    pub veroeffentlicht: OffsetDateTime,
+    /// CVEs im Stand.
+    pub anzahl: i32,
+    pub herkunft: EpssHerkunft,
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct EpssHerkunft {
+    #[serde(flatten)]
+    pub quelle: QuelleHerkunft,
+    #[serde(with = "rfc3339")]
+    pub abgerufen_am: OffsetDateTime,
+    /// Gelieferte Datei; ihr Inhalt liegt nur so lange vor wie die
+    /// Aufbewahrung der Quelle (EPSS: 7 Tage, die jüngste Datei immer).
+    pub rohdatei: Option<RohdateiVerweis>,
+}
+
+/// EPSS-Wert einer CVE.
+#[derive(Debug, Clone, Serialize)]
+pub struct EpssEintrag {
+    pub score: f64,
+    pub perzentil: f64,
+    pub modell_version: String,
+    pub datum: String,
+    pub herkunft: EpssHerkunft,
+}
+
+/// Kopf des EPSS-Stands (`None` vor dem ersten Abruf).
+async fn epss_kopf(speicher: &Speicher) -> Ergebnis<Option<EpssKopf>> {
+    let Some(st) = speicher.epss_stand().await? else {
+        return Ok(None);
+    };
+    let quellen = quellen_karte(speicher).await?;
+    let q = quellen
+        .get(&st.quelle_id)
+        .ok_or_else(|| ApiFehler::Intern(format!("Quelle {} fehlt", st.quelle_id)))?;
+    let rohdatei = speicher
+        .rohdateien_zu(&[st.rohdatei_id])
+        .await?
+        .first()
+        .map(Into::into);
+    Ok(Some(EpssKopf {
+        modell_version: st.modell_version,
+        datum: st.datum.to_string(),
+        veroeffentlicht: st.veroeffentlicht,
+        anzahl: st.anzahl,
+        herkunft: EpssHerkunft {
+            quelle: q.into(),
+            abgerufen_am: st.abgerufen_am,
+            rohdatei,
+        },
+    }))
+}
+
+/// EPSS-Werte der CVEs mit Herkunft (nur CVEs mit Wert).
+async fn epss_zu(speicher: &Speicher, ids: &[String]) -> Ergebnis<HashMap<String, EpssEintrag>> {
+    let Some(kopf) = epss_kopf(speicher).await? else {
+        return Ok(HashMap::new());
+    };
+    Ok(speicher
+        .epss_werte(ids)
+        .await?
+        .into_iter()
+        .map(|w| {
+            (
+                w.cve,
+                EpssEintrag {
+                    score: w.score,
+                    perzentil: w.perzentil,
+                    modell_version: kopf.modell_version.clone(),
+                    datum: kopf.datum.clone(),
+                    herkunft: kopf.herkunft.clone(),
+                },
+            )
+        })
+        .collect())
 }
 
 /// Stand einer angefragten Quelle (ohne Alter: das ändert sich sekündlich und
@@ -701,19 +843,16 @@ fn etag_passt(headers: &HeaderMap, etag: &str) -> bool {
         .any(|t| t == "*" || t == etag)
 }
 
-async fn cve_sammel(
-    State(z): Z,
-    _: Berechtigt<Lesen>,
-    headers: HeaderMap,
-    Abfrage(a): Abfrage<CveAbfrage>,
-) -> Ergebnis<Response> {
-    let ids = cve_ids(&a.ids)?;
-    let karte = quellen_karte(&z.speicher).await?;
-    let quellen: Vec<String> = match &a.quellen {
+/// Quellen einer Sammelabfrage: die genannten (kommagetrennt, je einmal) oder
+/// ohne Angabe [`CVE_STANDARD_QUELLEN`]. `bekannt` entscheidet, welche Quellen
+/// es gibt; eine unbekannte genannte Quelle ist ein Fehler, eine unbekannte
+/// Standardquelle wird übergangen.
+pub fn cve_quellen(liste: Option<&str>, bekannt: impl Fn(&str) -> bool) -> Ergebnis<Vec<String>> {
+    match liste {
         Some(liste) => {
             let mut q: Vec<String> = Vec::new();
             for teil in liste.split(',').map(str::trim).filter(|t| !t.is_empty()) {
-                if !karte.contains_key(teil) {
+                if !bekannt(teil) {
                     return Err(ApiFehler::Unbekannt(format!("Quelle {teil}")));
                 }
                 if !q.iter().any(|x| x == teil) {
@@ -723,17 +862,24 @@ async fn cve_sammel(
             if q.is_empty() {
                 return Err(ApiFehler::Ungueltig("quellen leer".into()));
             }
-            q
+            Ok(q)
         }
-        None => CVE_STANDARD_QUELLEN
+        None => Ok(CVE_STANDARD_QUELLEN
             .iter()
-            .filter(|q| karte.contains_key(**q))
+            .filter(|q| bekannt(q))
             .map(|q| (*q).to_owned())
-            .collect(),
-    };
-    let jetzt = z.uhr.jetzt();
-    let mut frische: HashMap<String, speicher::Frische> = z
-        .speicher
+            .collect()),
+    }
+}
+
+/// Kern der Sammelabfrage (REST `/v1/cve` und MCP `qw_cve`): Stand je Quelle
+/// und je angefragter CVE die jüngsten Sätze der Quellen und der EPSS-Wert.
+pub async fn cve_abfrage(
+    speicher: &Speicher,
+    ids: Vec<String>,
+    quellen: &[String],
+) -> Ergebnis<(Vec<CveStand>, Vec<CveEintrag>)> {
+    let mut frische: HashMap<String, speicher::Frische> = speicher
         .frische_alle()
         .await?
         .into_iter()
@@ -751,18 +897,49 @@ async fn cve_sammel(
             }
         })
         .collect();
-    let roh = z.speicher.objekte_aktuell(&ids, &quellen).await?;
+    // EPSS hat keine Rohsätze; sein Stand kommt aus der eigenen Tabelle.
+    let mit_epss = quellen.iter().any(|q| q == EPSS_QUELLE);
+    let mut epss = if mit_epss {
+        epss_zu(speicher, &ids).await?
+    } else {
+        HashMap::new()
+    };
+    let roh_quellen: Vec<String> = quellen
+        .iter()
+        .filter(|q| *q != EPSS_QUELLE)
+        .cloned()
+        .collect();
+    let roh = if roh_quellen.is_empty() {
+        Vec::new()
+    } else {
+        speicher.objekte_aktuell(&ids, &roh_quellen).await?
+    };
     let mut je_cve: HashMap<String, Vec<Satz>> = HashMap::new();
-    for s in saetze_einhuellen(&z.speicher, roh).await? {
+    for s in saetze_einhuellen(speicher, roh).await? {
         je_cve.entry(s.schluessel.clone()).or_default().push(s);
     }
     let daten: Vec<CveEintrag> = ids
         .into_iter()
         .map(|cve| CveEintrag {
             saetze: je_cve.remove(&cve).unwrap_or_default(),
+            epss: epss.remove(&cve),
             cve,
         })
         .collect();
+    Ok((stand, daten))
+}
+
+async fn cve_sammel(
+    State(z): Z,
+    _: Berechtigt<Lesen>,
+    headers: HeaderMap,
+    Abfrage(a): Abfrage<CveAbfrage>,
+) -> Ergebnis<Response> {
+    let ids = cve_ids(&a.ids)?;
+    let karte = quellen_karte(&z.speicher).await?;
+    let quellen = cve_quellen(a.quellen.as_deref(), |q| karte.contains_key(q))?;
+    let jetzt = z.uhr.jetzt();
+    let (stand, daten) = cve_abfrage(&z.speicher, ids, &quellen).await?;
     let etag = cve_etag(&stand, &daten)?;
     let etag_wert =
         HeaderValue::from_str(&etag).map_err(|e| ApiFehler::Intern(format!("ETag: {e}")))?;
@@ -786,6 +963,203 @@ async fn cve_sammel(
         daten,
     };
     Ok(([(header::ETAG, etag_wert)], axum::Json(antwort)).into_response())
+}
+
+/// Höchstens so viele Wochen je Abfrage (rund zehn Jahre).
+const NVD_WOCHEN_MAX: i64 = 530;
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct NvdWochenAbfrage {
+    /// Erster Tag (`JJJJ-MM-TT`); gezählt ab dem Montag seiner Woche.
+    von: String,
+    /// Letzter Tag (`JJJJ-MM-TT`, Standard heute, UTC); bis zum Sonntag seiner Woche.
+    bis: Option<String>,
+}
+
+fn tag(text: &str, feld: &str) -> Ergebnis<time::Date> {
+    time::Date::parse(
+        text,
+        time::macros::format_description!("[year]-[month]-[day]"),
+    )
+    .map_err(|_| ApiFehler::Ungueltig(format!("{feld}: Datum als JJJJ-MM-TT")))
+}
+
+/// CVEs je ISO-Woche (Montag bis Sonntag, UTC) aus dem NVD-Bestand, nach der
+/// Regel von `cyberlage/cve_wochen.py`, mit NVDs eigener Wochenzahl zum
+/// Vergleich. `vollstaendig` ist leer, solange NVDs Zahl fehlt; NVD zählt
+/// abgelehnte CVEs mit, verglichen wird mit `total + rejected`.
+async fn nvd_wochen(
+    State(z): Z,
+    _: Berechtigt<Lesen>,
+    Abfrage(a): Abfrage<NvdWochenAbfrage>,
+) -> Ergebnis<Response> {
+    #[derive(Serialize)]
+    #[allow(non_snake_case)]
+    struct Woche {
+        montag: String,
+        CRITICAL: i64,
+        HIGH: i64,
+        MEDIUM: i64,
+        LOW: i64,
+        ohne: i64,
+        total: i64,
+        nvd: i64,
+        cna: i64,
+        adp: i64,
+        rejected: i64,
+        nvd_gesamt: Option<i64>,
+        #[serde(with = "rfc3339::option")]
+        nvd_gesamt_am: Option<OffsetDateTime>,
+        vollstaendig: Option<bool>,
+    }
+    #[derive(Serialize)]
+    struct Antwort {
+        #[serde(with = "rfc3339")]
+        abgefragt_am: OffsetDateTime,
+        /// NVD-CVEs, deren aktuelle Version noch nicht eingestuft ist.
+        nicht_eingestuft: i64,
+        daten: Vec<Woche>,
+    }
+    let jetzt = z.uhr.jetzt();
+    let von = tag(&a.von, "von")?;
+    let bis = match &a.bis {
+        Some(b) => tag(b, "bis")?,
+        None => jetzt.date(),
+    };
+    let wochen = (speicher::iso_montag(bis) - speicher::iso_montag(von)).whole_weeks() + 1;
+    if wochen < 1 {
+        return Err(ApiFehler::Ungueltig("von liegt nach bis".into()));
+    }
+    if wochen > NVD_WOCHEN_MAX {
+        return Err(ApiFehler::Ungueltig(format!(
+            "höchstens {NVD_WOCHEN_MAX} Wochen je Abfrage"
+        )));
+    }
+    let daten = z
+        .speicher
+        .nvd_wochen(von, bis)
+        .await?
+        .into_iter()
+        .map(|w| Woche {
+            montag: w.montag.to_string(),
+            vollstaendig: w.nvd_gesamt.map(|n| w.total + w.rejected >= n),
+            CRITICAL: w.critical,
+            HIGH: w.high,
+            MEDIUM: w.medium,
+            LOW: w.low,
+            ohne: w.ohne,
+            total: w.total,
+            nvd: w.nvd,
+            cna: w.cna,
+            adp: w.adp,
+            rejected: w.rejected,
+            nvd_gesamt: w.nvd_gesamt,
+            nvd_gesamt_am: w.nvd_gesamt_am,
+        })
+        .collect();
+    let nicht_eingestuft = z.speicher.nvd_nicht_eingestuft().await?;
+    Ok(axum::Json(Antwort {
+        abgefragt_am: jetzt,
+        nicht_eingestuft,
+        daten,
+    })
+    .into_response())
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct EpssAbfrage {
+    /// Kommagetrennte CVE-IDs (höchstens [`CVE_MAX`]); sonst Blättern.
+    ids: Option<String>,
+    /// Blättern: letzte CVE der Vorseite (`naechster_cursor`).
+    cursor: Option<String>,
+    /// Nur Werte ab diesem Score (0..=1).
+    min_score: Option<f64>,
+    limit: Option<i64>,
+}
+
+/// Aktueller EPSS-Stand: Kopf mit Herkunft einmal, darunter `cve`, `score`,
+/// `perzentil`. Mit `ids` die genannten CVEs, sonst alle nach CVE-ID
+/// geblättert (`cursor`, `limit` bis [`LIMIT_MAX`]), optional ab `min_score`.
+/// Ohne bisherigen Abruf: `stand` ist `null`, `daten` leer.
+async fn epss_liste(
+    State(z): Z,
+    _: Berechtigt<Lesen>,
+    Abfrage(a): Abfrage<EpssAbfrage>,
+) -> Ergebnis<Response> {
+    #[derive(Serialize)]
+    struct Wert {
+        cve: String,
+        score: f64,
+        perzentil: f64,
+    }
+    #[derive(Serialize)]
+    struct Antwort {
+        stand: Option<EpssKopf>,
+        anzahl: usize,
+        abgeschnitten: bool,
+        #[serde(with = "rfc3339")]
+        abgefragt_am: OffsetDateTime,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        naechster_cursor: Option<String>,
+        daten: Vec<Wert>,
+    }
+    if a.min_score.is_some_and(|m| !(0.0..=1.0).contains(&m)) {
+        return Err(ApiFehler::Ungueltig("min_score nur 0 bis 1".into()));
+    }
+    let (zeilen, l) = match &a.ids {
+        Some(ids) => {
+            if a.cursor.is_some() || a.limit.is_some() {
+                return Err(ApiFehler::Ungueltig(
+                    "ids nicht zusammen mit cursor oder limit".into(),
+                ));
+            }
+            let ids = cve_ids(ids)?;
+            let mut z = z.speicher.epss_werte(&ids).await?;
+            if let Some(m) = a.min_score {
+                z.retain(|w| w.score >= m);
+            }
+            (z, None)
+        }
+        None => {
+            let nach = a
+                .cursor
+                .as_deref()
+                .map(|c| objektschluessel("cve", c))
+                .transpose()
+                .map_err(|_| ApiFehler::Ungueltig("cursor ungültig".into()))?;
+            let l = limit(a.limit)?;
+            (
+                z.speicher
+                    .epss_liste(nach.as_deref(), a.min_score, l)
+                    .await?,
+                Some(l),
+            )
+        }
+    };
+    let abgeschnitten = l.is_some_and(|l| zeilen.len() as i64 >= l);
+    let naechster_cursor = zeilen
+        .last()
+        .filter(|_| abgeschnitten)
+        .map(|w| w.cve.clone());
+    let daten: Vec<Wert> = zeilen
+        .into_iter()
+        .map(|w| Wert {
+            cve: w.cve,
+            score: w.score,
+            perzentil: w.perzentil,
+        })
+        .collect();
+    let antwort = Antwort {
+        stand: epss_kopf(&z.speicher).await?,
+        anzahl: daten.len(),
+        abgeschnitten,
+        abgefragt_am: z.uhr.jetzt(),
+        naechster_cursor,
+        daten,
+    };
+    Ok(axum::Json(antwort).into_response())
 }
 
 #[derive(Deserialize)]
@@ -895,6 +1269,67 @@ async fn liste(
         .zeitreihe(&quelle, &filter, a.von, bis, nach.as_ref(), l)
         .await?;
     let weiter = zeitreihe_weiter(&saetze, l);
+    let mut liste = satz_liste(&z, saetze, Some(l)).await?;
+    liste.0.naechster_cursor = weiter;
+    Ok(liste.into_response())
+}
+
+/// Suchtext prüfen: ohne Leerraum am Rand [`SUCHTEXT_MIN`] bis
+/// [`SUCHTEXT_MAX`] Zeichen, keine Steuerzeichen (Nullbyte wäre ein
+/// Datenbankfehler). Platzhalter maskiert erst der Speicher.
+pub fn suchtext_pruefen(text: &str) -> Ergebnis<&str> {
+    let t = text.trim();
+    let n = t.chars().count();
+    if !(SUCHTEXT_MIN..=SUCHTEXT_MAX).contains(&n) {
+        return Err(ApiFehler::Ungueltig(format!(
+            "text zwischen {SUCHTEXT_MIN} und {SUCHTEXT_MAX} Zeichen"
+        )));
+    }
+    if t.chars().any(char::is_control) {
+        return Err(ApiFehler::Ungueltig("text mit Steuerzeichen".into()));
+    }
+    Ok(t)
+}
+
+/// Cursor der Vorseite von `/suche` lesen.
+pub fn suche_start(cursor: Option<&str>) -> Ergebnis<Option<String>> {
+    cursor
+        .map(|c| suche_lesen(c).ok_or_else(|| ApiFehler::Ungueltig("cursor ungültig".into())))
+        .transpose()
+}
+
+/// Cursor der nächsten Seite von `/suche`, wenn `limit` erreicht ist.
+pub fn suche_weiter(saetze: &[Rohsatz], limit: i64) -> Option<String> {
+    let letzte = saetze.last().filter(|_| saetze.len() as i64 >= limit)?;
+    Some(suche_kodieren(&letzte.schluessel))
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct SucheAbfrage {
+    text: String,
+    cursor: Option<String>,
+    limit: Option<i64>,
+}
+
+/// Inhaltssuche im aktuellen Stand einer Quelle (nur mit `suche = true`).
+async fn suche(
+    State(z): Z,
+    _: Berechtigt<Lesen>,
+    Path(quelle): Path<String>,
+    Abfrage(a): Abfrage<SucheAbfrage>,
+) -> Ergebnis<Response> {
+    quelle_pruefen(&z, &quelle).await?;
+    if !z.durchsuchbar.contains(&quelle) {
+        return Err(ApiFehler::Ungueltig(format!(
+            "Inhaltssuche für Quelle {quelle} nicht freigeschaltet"
+        )));
+    }
+    let text = suchtext_pruefen(&a.text)?;
+    let l = limit_pruefen(a.limit, SUCHE_LIMIT_STANDARD, SUCHE_LIMIT_MAX)?;
+    let nach = suche_start(a.cursor.as_deref())?;
+    let saetze = z.speicher.suche(&quelle, text, nach.as_deref(), l).await?;
+    let weiter = suche_weiter(&saetze, l);
     let mut liste = satz_liste(&z, saetze, Some(l)).await?;
     liste.0.naechster_cursor = weiter;
     Ok(liste.into_response())
@@ -1205,9 +1640,31 @@ impl IntakeAntwort {
 
 fn intake_fehler(e: IntakeFehler) -> ApiFehler {
     match e {
-        IntakeFehler::UnbekannteQuelle(q) => ApiFehler::Unbekannt(format!("Quelle {q}")),
+        IntakeFehler::UnbekannteQuelle(q) => match speicher::zugang_fuer_quelle(&q) {
+            // Quellen mit Pflichtzugang werden ohne Zugang nicht gebaut.
+            Some(d) if d.pflicht => ApiFehler::Unbekannt(format!(
+                "Quelle {q} (kein Zugang eingetragen oder nicht konfiguriert)"
+            )),
+            _ => ApiFehler::Unbekannt(format!("Quelle {q}")),
+        },
         IntakeFehler::UnbekannterIntake(id) => ApiFehler::Unbekannt(format!("Intake {id}")),
+        IntakeFehler::Parametersatz(t) => ApiFehler::Ungueltig(t),
+        e @ (IntakeFehler::ZuVieleOffen(_) | IntakeFehler::Kontingent(_)) => {
+            ApiFehler::ZuViele(e.to_string())
+        }
         IntakeFehler::Buch(e) => ApiFehler::Intern(e.to_string()),
+    }
+}
+
+/// Fehlendes Recht für einen Intake: `intake` immer, bei Quellen, die
+/// beliebige Webadressen abrufen (`web`), zusätzlich `intake_web`.
+fn fehlendes_intake_recht(zugang: &Zugang, web: bool) -> Option<Recht> {
+    if !zugang.darf(Recht::Intake) {
+        Some(Recht::Intake)
+    } else if web && !zugang.darf(Recht::IntakeWeb) {
+        Some(Recht::IntakeWeb)
+    } else {
+        None
     }
 }
 
@@ -1216,10 +1673,15 @@ async fn intake_anstossen(
     Angemeldet(zugang): Angemeldet,
     body: Bytes,
 ) -> Ergebnis<Response> {
-    if !zugang.darf(Recht::Intake) {
+    let angefragt: Option<IntakeJson> = serde_json::from_slice(&body).ok();
+    let web = angefragt
+        .as_ref()
+        .is_some_and(|a| z.planer.braucht_web_recht(&a.quelle));
+    if let Some(recht) = fehlendes_intake_recht(&zugang, web) {
         // Ablehnung protokollieren (Werkzeug aus dem Schlüssel); die Quelle
-        // nur, soweit der Aufruf sie lesbar nennt.
-        let angefragt: Option<IntakeJson> = serde_json::from_slice(&body).ok();
+        // nur, soweit der Aufruf sie lesbar nennt, den Parametersatz nur in
+        // der Form, die die Quelle für Ablehnungen vorgibt (bei
+        // advisory_seite nur Schema und Host der URL).
         let zeile = Anfrageprotokoll {
             werkzeug: zugang.werkzeug.clone(),
             quelle: angefragt
@@ -1228,7 +1690,10 @@ async fn intake_anstossen(
                 .unwrap_or_else(|| "?".into()),
             parametersatz: angefragt
                 .as_ref()
-                .map(|a| a.parametersatz.clone())
+                .map(|a| {
+                    z.planer
+                        .parametersatz_abgelehnt(&a.quelle, &a.parametersatz)
+                })
                 .filter(Value::is_object)
                 .unwrap_or_else(leeres_objekt),
             hoechstalter: angefragt
@@ -1238,12 +1703,12 @@ async fn intake_anstossen(
             angefragt_am: z.uhr.jetzt(),
             intake_id: None,
             ergebnis: AnfrageErgebnis::Abgelehnt,
-            grund: Some("fehlende Rechte: intake".into()),
+            grund: Some(format!("fehlende Rechte: {}", recht.als_text())),
         };
         if let Err(e) = z.buch.anfrage(&zeile).await {
             tracing::error!(fehler = %e, "Ablehnung nicht protokolliert");
         }
-        return Err(ApiFehler::Verboten(Recht::Intake));
+        return Err(ApiFehler::Verboten(recht));
     }
     let a: IntakeJson = json_lesen(&body)?;
     if !a.parametersatz.is_object() {
@@ -1273,11 +1738,14 @@ async fn intake_anstossen(
         Antwort::FrischGenug {
             abgerufen_am,
             alter,
+            parametersatz,
         } => {
             #[derive(Serialize)]
             struct F {
                 frisch_genug: bool,
                 quelle: String,
+                /// Normalisiert (bei `advisory_seite` der Satzschlüssel `url`).
+                parametersatz: Value,
                 #[serde(with = "rfc3339")]
                 abgerufen_am: OffsetDateTime,
                 alter_s: i64,
@@ -1287,6 +1755,7 @@ async fn intake_anstossen(
                 herkunft: quelle_herkunft(&z, &a.quelle).await?,
                 frisch_genug: true,
                 quelle: a.quelle,
+                parametersatz,
                 abgerufen_am,
                 alter_s: alter.whole_seconds(),
             })
@@ -1323,13 +1792,53 @@ async fn intake_stand(
     Abfrage(a): Abfrage<WartenAbfrage>,
 ) -> Ergebnis<Response> {
     let warten = Duration::from_secs(a.warten_s.unwrap_or(0)).min(z.max_warten);
-    let stand = z.planer.warten(id, warten).await.map_err(intake_fehler)?;
+    let mut stand = z.planer.warten(id, warten).await.map_err(intake_fehler)?;
+    // Jeder Leser sieht jeden Intake: Parametersätze fremder Werkzeuge nur
+    // so, wie sie im Protokoll stehen (URL ohne Abfrage).
+    stand.parametersatz = z
+        .planer
+        .parametersatz_anzeige(&stand.quelle, &stand.parametersatz);
     Ok(axum::Json(IntakeAntwort::aus(&z, stand, None).await?).into_response())
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn intake_web_braucht_eigenes_recht() {
+        let z = |rechte: &[Recht]| Zugang {
+            werkzeug: "w".into(),
+            rechte: rechte.to_vec(),
+        };
+        // Normale Quelle: intake genügt.
+        assert_eq!(fehlendes_intake_recht(&z(&[Recht::Intake]), false), None);
+        assert_eq!(
+            fehlendes_intake_recht(&z(&[Recht::Lesen]), false),
+            Some(Recht::Intake)
+        );
+        // Web-Quelle: intake allein reicht nicht, intake_web allein auch nicht.
+        assert_eq!(
+            fehlendes_intake_recht(&z(&[Recht::Lesen, Recht::Intake]), true),
+            Some(Recht::IntakeWeb)
+        );
+        assert_eq!(
+            fehlendes_intake_recht(&z(&[Recht::IntakeWeb]), true),
+            Some(Recht::Intake)
+        );
+        assert_eq!(
+            fehlendes_intake_recht(&z(&[Recht::Intake, Recht::IntakeWeb]), true),
+            None
+        );
+    }
+
+    #[test]
+    fn zu_viele_offene_ist_429() {
+        let r = intake_fehler(IntakeFehler::ZuVieleOffen(5)).into_response();
+        assert_eq!(r.status(), StatusCode::TOO_MANY_REQUESTS);
+        let r = intake_fehler(IntakeFehler::Parametersatz("x".into())).into_response();
+        assert_eq!(r.status(), StatusCode::BAD_REQUEST);
+    }
 
     #[test]
     fn bearer_nur_aus_dem_kopf() {
@@ -1353,6 +1862,41 @@ mod tests {
     fn kopfwert_nur_ascii() {
         assert_eq!(kopfwert("CC BY 4.0"), "CC BY 4.0");
         assert_eq!(kopfwert("frei für 100%\n"), "frei f%C3%BCr 100%25%0A");
+    }
+
+    #[test]
+    fn verknuepfte_gedeckelt_jungste_zuerst() {
+        let t = |s: i64| OffsetDateTime::from_unix_timestamp(s).unwrap();
+        let satz = |q: &str, k: &str, qz: Option<i64>| Rohsatz {
+            quelle_id: q.into(),
+            schluessel: k.into(),
+            abgerufen_von: t(0),
+            abgerufen_bis: t(0),
+            aktuell: true,
+            quellzeit: qz.map(t),
+            inhalt: json!({}),
+            pruefsumme: vec![],
+            rohdatei_id: None,
+        };
+        let k = "CVE-2026-0001";
+        let alle = vec![
+            satz("ubuntu_usn", "USN-1", Some(10)),
+            satz("nvd", k, None),
+            satz("ghsa", "GHSA-x", None),
+            satz("ubuntu_usn", "USN-2", Some(30)),
+            satz("osv", "OSV-1", Some(20)),
+        ];
+        let namen = |v: &[Rohsatz]| v.iter().map(|s| s.schluessel.clone()).collect::<Vec<_>>();
+        let (v, ab) = verknuepfte_deckeln(alle.clone(), k, 2);
+        assert!(ab);
+        assert_eq!(
+            namen(&v),
+            [k, "USN-2", "OSV-1"],
+            "direkt immer, dann jüngste"
+        );
+        let (v, ab) = verknuepfte_deckeln(alle, k, 4);
+        assert!(!ab);
+        assert_eq!(namen(&v), [k, "USN-2", "OSV-1", "USN-1", "GHSA-x"]);
     }
 
     #[test]
@@ -1401,5 +1945,29 @@ mod tests {
         assert!(!etag_passt(&h, "\"cd\""));
         h.insert(header::IF_NONE_MATCH, HeaderValue::from_static("*"));
         assert!(etag_passt(&h, "\"cd\""));
+    }
+
+    #[test]
+    fn suchtext_grenzen() {
+        assert_eq!(suchtext_pruefen("  Log4j  ").unwrap(), "Log4j");
+        assert_eq!(suchtext_pruefen("abc").unwrap(), "abc");
+        assert!(suchtext_pruefen("ab").is_err());
+        assert!(suchtext_pruefen("   ab   ").is_err());
+        assert!(suchtext_pruefen(&"ä".repeat(200)).is_ok());
+        assert!(suchtext_pruefen(&"ä".repeat(201)).is_err());
+        assert!(suchtext_pruefen("ab\0c").is_err());
+        assert!(suchtext_pruefen("ab\nc").is_err());
+        // SQL- und LIKE-Zeichen sind erlaubt; sie werden gebunden bzw.
+        // maskiert (speicher::like_teiltext).
+        assert!(suchtext_pruefen("100%' OR '1'='1").is_ok());
+    }
+
+    #[test]
+    fn suche_cursor_nur_bei_vollem_limit() {
+        assert_eq!(suche_start(None).unwrap(), None);
+        assert!(suche_start(Some("kaputt")).is_err());
+        let c = crate::cursor::suche_kodieren("r1");
+        assert_eq!(suche_start(Some(&c)).unwrap().as_deref(), Some("r1"));
+        assert_eq!(suche_weiter(&[], 1), None);
     }
 }

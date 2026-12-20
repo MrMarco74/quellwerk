@@ -13,34 +13,45 @@
 //! komprimierte Chunks werden nie nachträglich geändert.
 
 mod bewertung;
+mod epss;
 mod fehlt;
 mod frische;
 mod import;
 mod intake;
+mod nvd_wochen;
 mod pruefsumme;
 mod rohablage;
 #[macro_use]
 mod rohsatz;
 mod abfrage;
 mod schluessel;
+mod speicherbedarf;
+mod verweise;
 mod zugang;
 
 pub use abfrage::{BewertungZeile, Datenstand, QuelleInfo, RohdateiInfo};
 pub use bewertung::NeueBewertung;
+pub use epss::{EPSS_MINDESTANTEIL, EpssErgebnis, EpssErsatz, EpssStand, EpssZeile};
 pub use fehlt::{FEHLT_RUECKOFF_TAGE, fehlt_wartezeit};
 pub use frische::Frische;
 pub use import::{ImportAbgleich, ImportErgebnis, MARKE as IMPORT_MARKE, ist_import};
 pub use intake::{IntakeZeile, NeueIntakeAnfrage, VERWAIST};
+pub use nvd_wochen::{NvdWoche, montag as iso_montag, nvd_einstufen};
 pub use pruefsumme::pruefsumme;
 pub use rohablage::{Abgelegt, NeueRohdatei, Rohablage, dateiname};
-pub use rohsatz::{NeuerRohsatz, Rohsatz, SatzFilter, SchreibErgebnis, ZeitreiheCursor};
+pub use rohsatz::{
+    NeuerRohsatz, Rohsatz, SatzFilter, SchreibErgebnis, ZeitreiheCursor, like_teiltext,
+};
 pub use schluessel::{
     SCHLUESSEL_PRAEFIX, SchluesselFehler, SchluesselInfo, Zugang, schluessel_hash,
 };
+pub use speicherbedarf::Speicherbedarf;
+pub use verweise::{cve_normalisiert, cve_verweise, quellen_mit_verweisen};
 pub use zugang::{
-    Entschluesselt, Klartext, UMGEBUNG_CLOUDFLARE, UMGEBUNG_NVD, UMGEBUNG_VULNCHECK,
+    Entschluesselt, Klartext, UMGEBUNG_ABUSECH, UMGEBUNG_CLOUDFLARE, UMGEBUNG_GITHUB,
+    UMGEBUNG_GREYNOISE, UMGEBUNG_NVD, UMGEBUNG_OTX, UMGEBUNG_SHADOWSERVER, UMGEBUNG_VULNCHECK,
     UMGEBUNG_ZUGANGSSCHLUESSEL, Versiegelt, ZUGAENGE, ZugangFehler, ZugangStand, ZugangsDef,
-    Zugangsschluessel, entschluesseln, zugang_def,
+    Zugangsschluessel, entschluesseln, zugang_def, zugang_fuer_quelle,
 };
 
 use modell::Quellstufe;
@@ -74,6 +85,12 @@ pub enum Fehler {
         schluessel: String,
         abgerufen_am: OffsetDateTime,
     },
+    /// EPSS-Datei für einen älteren Tag als der gespeicherte Stand.
+    #[error("EPSS-Datei vom {neu} ist älter als der Stand vom {stand}")]
+    EpssAelter { neu: time::Date, stand: time::Date },
+    /// EPSS-Datei mit deutlich weniger CVEs als der Bestand (abgeschnitten?).
+    #[error("EPSS-Datei mit {nachher} CVEs statt bisher {vorher}, Stand bleibt")]
+    EpssEingebrochen { vorher: i64, nachher: i64 },
     /// Dateisystem der Rohablage.
     #[error("Rohablage {pfad}: {quelle}")]
     Datei {
@@ -96,6 +113,8 @@ pub struct NeueQuelle {
     pub stufe: Option<Quellstufe>,
     /// Standard `intern` (nur eigene Werkzeuge, keine Weitergabe).
     pub nutzungsbedingungen: String,
+    /// Einordnung `offen`, `kommerziell` oder `grauzone`; `None` = unbekannt.
+    pub nutzung: Option<String>,
 }
 
 /// Zugriff auf die Datenbank.
@@ -128,19 +147,21 @@ impl Speicher {
     /// Legt eine Quelle an oder aktualisiert ihre Stammdaten.
     pub async fn quelle_speichern(&self, q: &NeueQuelle) -> Ergebnis<()> {
         sqlx::query(
-            "INSERT INTO quelle (id, name, anbieter, stufe, nutzungsbedingungen)
-             VALUES ($1, $2, $3, $4, $5)
+            "INSERT INTO quelle (id, name, anbieter, stufe, nutzungsbedingungen, nutzung)
+             VALUES ($1, $2, $3, $4, $5, $6)
              ON CONFLICT (id) DO UPDATE SET
                 name = EXCLUDED.name,
                 anbieter = EXCLUDED.anbieter,
                 stufe = EXCLUDED.stufe,
-                nutzungsbedingungen = EXCLUDED.nutzungsbedingungen",
+                nutzungsbedingungen = EXCLUDED.nutzungsbedingungen,
+                nutzung = EXCLUDED.nutzung",
         )
         .bind(&q.id)
         .bind(&q.name)
         .bind(&q.anbieter)
         .bind(q.stufe.map(Quellstufe::als_zeichen))
         .bind(&q.nutzungsbedingungen)
+        .bind(&q.nutzung)
         .execute(&self.pool)
         .await?;
         Ok(())

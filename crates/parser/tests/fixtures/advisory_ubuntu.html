@@ -1,0 +1,810 @@
+<!DOCTYPE html>
+
+<html prefix="og: http://ogp.me/ns#"
+      class=""
+      lang="en"
+      dir="ltr">
+  <head>
+    <meta charset="UTF-8" />
+    
+    <!-- Meta keywords:  -->
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>USN-7000-1: Expat vulnerabilities | Ubuntu security notices | Ubuntu</title>
+    
+    <link rel="preconnect" href="https://assets.ubuntu.com" crossorigin />
+    <link rel="preconnect" href="https://res.cloudinary.com" />
+    <script nonce="Dp4rMKzy4tErh3cFQVVS2A"
+            src="/static/js/src/navigation.js?v=fab111b"
+            defer></script>
+    <script nonce="Dp4rMKzy4tErh3cFQVVS2A"
+            src="/static/js/dist/main.js?v=7dce422"
+            defer></script>
+    <script nonce="Dp4rMKzy4tErh3cFQVVS2A"
+            src="/static/js/src/infer-preferred-language.js?v=b69e09e"
+            defer></script>
+    <script nonce="Dp4rMKzy4tErh3cFQVVS2A"
+            src="/static/js/src/csp-event-handlers.js?v=5ad285e"
+            defer></script>
+
+    <link rel="stylesheet"
+          type="text/css"
+          media="screen"
+          href="/static/css/styles.css?v=16f600e" />
+    <link rel="stylesheet"
+          type="text/css"
+          media="print"
+          href="/static/css/print.css?v=b63170c" />
+    <script nonce="Dp4rMKzy4tErh3cFQVVS2A">
+      performance.mark("Stylesheets finished");
+    </script>
+
+    <link rel="canonical" href=" 
+      https://ubuntu.com/security/notices/USN-7000-1" />
+
+      <link rel="alternate"
+            type="text/markdown"
+            href="https://ubuntu.com/security/notices/USN-7000-1?format=md" />
+      <link rel="describedby" href="https://ubuntu.com/llms.txt" />
+
+      <link rel="apple-touch-icon"
+            sizes="180x180"
+            href="https://assets.ubuntu.com/v1/f38b9c7e-COF%20apple-touch-icon.png" />
+      <link rel="icon"
+            type="image/png"
+            sizes="32x32"
+            href="https://assets.ubuntu.com/v1/be7e4cc6-COF-favicon-32x32.png" />
+      <link rel="icon"
+            type="image/png"
+            sizes="16x16"
+            href="https://assets.ubuntu.com/v1/16c27f81-COF%20favicon-16x16.png" />
+      <link rel="manifest"
+            href="/static/files/site.webmanifest?v=fbabd71" />
+      <!-- Serving favicon for search engines locally -->
+      <link rel="icon"
+            type="image/png"
+            sizes="48x48"
+            href="/static/favicons/COF-favicon-48x48.png?v=fa3c63f" />
+
+      <!-- Preload core fonts to reduce FOUT -->
+      <link rel="preload"
+            as="font"
+            type="font/woff2"
+            href="/static/fonts/ubuntu-variable-latin.woff2?v=2db9bad"
+            crossorigin />
+
+      <script type="application/ld+json">
+        {
+          "@context": "https://schema.org",
+          "@type": "Organization",
+          "@id": "https://ubuntu.com/#organization",
+          "name": "Ubuntu",
+          "url": "https://ubuntu.com/",
+          "logo": {
+            "@type": "ImageObject",
+            "url": "https://assets.ubuntu.com/v1/c55060fd-COF%20android-chrome-512x512.png",
+            "width": 512,
+            "height": 512
+          },
+          "sameAs": [
+            "https://x.com/ubuntu",
+            "https://www.linkedin.com/company/canonical/",
+            "https://www.youtube.com/user/celebrateubuntu",
+            "https://www.facebook.com/ubuntulinux/",
+            "https://www.instagram.com/ubuntu_os/",
+            "https://www.tiktok.com/@canonical_ubuntu",
+            "https://ubuntu.social/@ubuntu",
+            "https://github.com/canonical",
+            "https://launchpad.net/ubuntu",
+            "https://www.wikidata.org/wiki/Q381"
+          ],
+          "parentOrganization": {
+            "@type": "Organization",
+            "@id": "https://canonical.com/#organization",
+            "name": "Canonical",
+            "url": "https://canonical.com/"
+          }
+        }
+      </script>
+
+      <meta name="description" content=" 
+        Ubuntu is an open source software operating system that runs from the desktop, to the cloud, to all your internet connected things." />
+        <meta name="facebook-domain-verification"
+              content="zxp9j79g1gy2xenbu9ll964pttk5hu" />
+        <meta name="twitter:account_id" content="4503599627481511" />
+        <meta name="twitter:site" content="@ubuntu" />
+        <meta property="og:type" content="website" />
+        <meta property="og:url" content="https://ubuntu.com/security/notices/USN-7000-1" />
+        <meta property="og:site_name" content="Ubuntu" />
+        <meta name="copydoc" content=" 
+          https://drive.google.com/drive/folders/0B4s80tIYQW4BMjNiMGFmNzQtNDkxZC00YmQ0LWJiZWUtNTk2YThlY2MzZmJh" />
+          <meta name="google-site-verification"
+                content="ddh2iq7ZuKf1LpkL_gtM_T7DkKDVD7ibq6Ceue4a_3M" />
+
+          
+            <meta name="twitter:title" content="USN-7000-1: Expat vulnerabilities | Ubuntu security notices | Ubuntu" />
+            <meta property="og:title" content="USN-7000-1: Expat vulnerabilities | Ubuntu security notices | Ubuntu" />
+          
+
+          
+            <meta name="twitter:description" content="Ubuntu is an open source software operating system that runs from the desktop, to the cloud, to all your internet connected things." />
+            <meta property="og:description" content="Ubuntu is an open source software operating system that runs from the desktop, to the cloud, to all your internet connected things." />
+          
+          
+          <!-- Meta image:  -->
+            <meta name="twitter:card" content="summary_large_image" />
+            <meta name="twitter:image"
+                  content="https://assets.ubuntu.com/v1/47f12466-og_%20ubuntu.png" />
+            <meta property="og:image"
+                  content="https://assets.ubuntu.com/v1/47f12466-og_%20ubuntu.png" />
+          
+
+          
+          
+          <style>
+            #rememberMe {
+              display: none;
+            }
+          </style>
+
+          <!-- Cookie policy; its stylesheet is at the end of <body>. Not
+               deferred: it sets up dataLayer and the consent default -->
+          <script nonce="Dp4rMKzy4tErh3cFQVVS2A"
+                  src="/static/js/dist/cookie-policy.js?v=c02bfb9"></script>
+          <script nonce="Dp4rMKzy4tErh3cFQVVS2A"
+                  src="/static/js/dist/cookie-policy-with-callback.js?v=9e6597e"
+                  defer></script>
+          
+<style>
+  @font-face {
+    font-family: "Ubuntu variable";
+    font-stretch: 100%;
+    font-style: normal;
+    font-weight: 100 800;
+    src: url("/static/fonts/ubuntu-variable-latin.woff2?v=2db9bad") format("woff2");
+    font-display: swap;
+  }
+
+  @font-face {
+    font-family: "Ubuntu variable";
+    font-stretch: 100%;
+    font-style: italic;
+    font-weight: 100 800;
+    src: url("/static/fonts/ubuntu-variable-latin-italic.woff2?v=e1200c4") format("woff2");
+    font-display: swap;
+  }
+
+  @font-face {
+    font-family: "Ubuntu Mono variable";
+    font-style: normal;
+    font-weight: 100 800;
+    src: url("/static/fonts/ubuntu-mono-variable.woff2?v=b93e065") format("woff2");
+    font-display: swap;
+  }
+</style>
+        </head>
+
+        <body class=" 
+          
+  is-paper
+">
+          <!-- google tag manager -->
+          <noscript>
+            <iframe src="https://www.googletagmanager.com/ns.html?id=GTM-N384JMX2"
+                    height="0"
+                    width="0"
+                    style="display: none;
+                           visibility: hidden"
+                    title="Google Tag Manager"></iframe>
+          </noscript>
+          <!-- end google tag manager -->
+
+          <!-- begin usabilla live embed code -->
+<script nonce="Dp4rMKzy4tErh3cFQVVS2A" defer src="/static/js/src/usabilla-loader.js?v=5df61c1"></script>
+<!-- end usabilla live embed code -->
+          <div id="notifications">
+<div id="success" class="p-popup-notification" popover="manual">
+  <div class="p-notification--positive u-no-margin--bottom">
+    <div class="p-notification__content">
+      <p class="p-notification__message">
+        Your submission was sent successfully!
+        <button type="button" class="p-notification__close" popovertarget="success" popovertargetaction="hide">Close</button>
+      </p>
+    </div>
+  </div>
+</div>
+<div id="contact-form-success" class="p-popup-notification" popover="manual">
+  <div class="p-notification--positive u-no-margin--bottom">
+    <div class="p-notification__content">
+      <p class="p-notification__message">
+        Thank you for contacting us. A member of our team will be in touch shortly.
+        <button type="button" class="p-notification__close" popovertarget="contact-form-success" popovertargetaction="hide">Close</button>
+      </p>
+    </div>
+  </div>
+</div>
+<div id="unsubscribed" class="p-popup-notification" popover="manual">
+  <div class="p-notification--positive u-no-margin--bottom">
+    <div class="p-notification__content">
+      <p class="p-notification__message">
+        You have successfully unsubscribed!
+        <button type="button" class="p-notification__close" popovertarget="unsubscribed" popovertargetaction="hide">Close</button>
+      </p>
+    </div>
+  </div>
+</div>
+<div id="newsletter-signup" class="p-popup-notification" popover="manual">
+  <div class="p-notification--positive u-no-margin--bottom">
+    <div class="p-notification__content">
+      <p class="p-notification__message">
+        Thank you for signing up for our newsletter!
+        <br />
+        In these regular emails you will find the latest updates about
+        Ubuntu and upcoming events where you can meet our team. <button type="button" class="p-notification__close" popovertarget="newsletter-signup" popovertargetaction="hide">Close</button>
+      </p>
+    </div>
+  </div>
+</div>
+<div id="updated" class="p-popup-notification" popover="manual">
+  <div class="p-notification--positive u-no-margin--bottom">
+    <div class="p-notification__content">
+      <p class="p-notification__message">
+        Your preferences have been successfully updated. <button type="button" class="p-notification__close" popovertarget="updated" popovertargetaction="hide">Close notification</button>
+      </p>
+    </div>
+  </div>
+</div>
+<div id="contact-form-fail" class="p-popup-notification" popover="manual">
+  <div class="p-notification--negative u-no-margin--bottom">
+    <div class="p-notification__content">
+      <p class="p-notification__message">
+        
+          
+          Please try again or 
+          <a href="https://github.com/canonical/ubuntu.com/issues/new?template=ISSUE_TEMPLATE.yaml">file a bug report.</a>
+        
+        <button type="button" class="p-notification__close" popovertarget="contact-form-fail" popovertargetaction="hide">Close</button>
+      </p>
+    </div>
+  </div>
+</div>
+<div id="notification-announcement" class="u-off-screen" aria-live="polite" aria-atomic="true"></div>
+</div>
+
+          
+            <div class="l-sticky-header">
+              
+<header id="navigation"
+        data-nosnippet
+        class="p-navigation--sliding is-dark is-reduced ">
+
+  
+    <div class="p-navigation__row--25-75">
+      <div class="p-navigation__banner">
+        <div class="p-navigation__tagged-logo">
+          <a class="p-navigation__link" href="/">
+            
+              Canonical Ubuntu
+            
+          </a>
+        </div>
+        <ul class="p-navigation__items">
+          <li class="p-navigation__item">
+            <a href="/search"
+               class="js-search-button p-navigation__link--search-toggle"
+               aria-label="Search"></a>
+          </li>
+          <li class="p-navigation__item">
+            <a href="/navigation" class="js-menu-button p-navigation__link">Menu</a>
+          </li>
+        </ul>
+      </div>
+      <nav class="p-navigation__nav js-show-nav" aria-label="Categories">
+        <ul class="p-navigation__items" role="menu">
+          <li class="p-navigation__item--dropdown-toggle"
+              role="none"
+              id="products"
+              data-js-dropdown-url="/templates/navigation/products">
+            <a class="p-navigation__link"
+               role="menuitem"
+               href="/navigation#products-navigation"
+               aria-controls="products-content"
+               tabindex="0">Products</a>
+          </li>
+          <li class="p-navigation__item--dropdown-toggle"
+              role="none"
+              id="use-case"
+              data-js-dropdown-url="/templates/navigation/use-case">
+            <a class="p-navigation__link"
+               role="menuitem"
+               href="/navigation#use-case-navigation"
+               aria-controls="use-case-content"
+               tabindex="0">Use cases</a>
+          </li>
+          <li class="p-navigation__item--dropdown-toggle"
+              role="none"
+              id="support"
+              data-js-dropdown-url="/templates/navigation/support">
+            <a class="p-navigation__link"
+               role="menuitem"
+               href="/navigation#support-navigation"
+               aria-controls="support-content"
+               tabindex="0">Support</a>
+          </li>
+          <li class="p-navigation__item--dropdown-toggle"
+              role="none"
+              id="community"
+              data-js-dropdown-url="/templates/navigation/community">
+            <a class="p-navigation__link"
+               role="menuitem"
+               href="/navigation#community-navigation"
+               aria-controls="community-content"
+               tabindex="0">Community</a>
+          </li>
+          <li class="p-navigation__item--dropdown-toggle"
+              role="none"
+              id="download-ubuntu"
+              data-js-dropdown-url="/templates/navigation/download-ubuntu">
+            <a class="p-navigation__link"
+               role="menuitem"
+               href="/navigation#download-ubuntu-navigation"
+               aria-controls="download-ubuntu-content"
+               tabindex="0">Get Ubuntu</a>
+          </li>
+          <li class="p-navigation__item--dropdown-toggle"
+              role="none"
+              id="careers"
+              data-js-dropdown-url="/templates/navigation/careers">
+            <a class="p-navigation__link"
+               role="menuitem"
+               href="/navigation#careers-navigation"
+               aria-controls="careers-content"
+               tabindex="0">Careers</a>
+          </li>
+          <li class="p-navigation__item--dropdown-toggle global-nav-mobile global-nav"
+              role="menuitem"
+              id="all-canonical"></li>
+          <li class="p-navigation__item--dropdown-toggle js-account"
+              role="none"
+              id="canonical-login"></li>
+          <li class="p-navigation__item" role="none">
+            <a href="/search"
+               role="menuitem"
+               aria-label="Search"
+               class="js-search-button p-navigation__link--search-toggle"></a>
+          </li>
+        </ul>
+        <div class="p-navigation__search">
+          <form action="/search" class="p-search-box is-light js-search-form">
+            <!-- honeypot search input -->
+            <input type="search"
+                    id="search"
+                    class="p-search-box__input u-hide "
+                    name="search"
+                    placeholder="Search our sites"
+                    aria-label="Search our sites"
+                    value=""/>
+            <!-- end of honeypot search input -->
+            <input type="search"
+                   class="p-search-box__input"
+                   name="q"
+                   placeholder="Search our sites"
+                   required=""
+                   aria-label="Search our sites" />
+            <button type="reset" class="p-search-box__reset" aria-label="Clear search">
+              <i class="p-icon--close"></i>
+            </button>
+            <button type="submit" class="p-search-box__button" aria-label="Submit search">
+              <i class="p-icon--search"></i>
+            </button>
+          </form>
+        </div>
+      </nav>
+    </div>
+  
+  <div class="p-navigation__search-overlay"></div>
+  <div id="control-height"></div>
+</header>
+<div class="dropdown-window-overlay fade-animation"></div>
+<div class="dropdown-window  is-dark slide-animation is-reduced "
+     data-nosnippet>
+  <div class="u-hide dropdown-content-desktop" id="products-content"></div>
+  <div class="u-hide dropdown-content-desktop" id="use-case-content"></div>
+  <div class="u-hide dropdown-content-desktop" id="support-content"></div>
+  <div class="u-hide dropdown-content-desktop" id="community-content"></div>
+  <div class="u-hide dropdown-content-desktop" id="download-ubuntu-content"></div>
+  <div class="u-hide dropdown-content-desktop" id="careers-content"></div>
+  <div class="u-hide dropdown-content-desktop global-nav-desktop"
+       id="all-canonical-content"></div>
+</div>
+
+  
+    <div id="secondary-navigation" class="p-navigation is-secondary is-dark" data-nosnippet>
+      <div class="p-navigation__row--25-75">
+        <div class="p-navigation__banner">
+          <div class="p-navigation__tagged-logo">
+            <a class="p-navigation__link" href="/security">
+              <div class="p-navigation__logo-tag">
+                <img class="p-navigation__logo-icon"
+                     src="https://assets.ubuntu.com/v1/82818827-CoF_white.svg"
+                     alt="" />
+              </div>
+              <span class="p-navigation__logo-title">Security</span>
+            </a>
+          </div>
+          
+            
+              <a href="#" class="p-navigation__toggle--open" title="Toggle navigation"><i class="p-icon--chevron-down is-light"></i></a>
+            
+          
+        </div>
+
+        <nav class="p-navigation__nav"
+             aria-label="Security navigation">
+          
+            <ul class="p-navigation__items">
+              
+                
+              
+                
+                  
+                    
+                    
+                      
+                      <li class="p-navigation__item ">
+                        <a class="p-navigation__link"
+                           href="/security/platform-security"
+                           >Platform Security</a>
+                      </li>
+                      
+                    
+                  
+                
+              
+                
+                  
+                    
+                    
+                      
+                      <li class="p-navigation__item ">
+                        <a class="p-navigation__link"
+                           href="/security/esm"
+                           >ESM</a>
+                      </li>
+                      
+                    
+                  
+                
+              
+                
+                  
+                    
+                    
+                      
+                      <li class="p-navigation__item ">
+                        <a class="p-navigation__link"
+                           href="/security/livepatch"
+                           >Livepatch</a>
+                      </li>
+                      
+                    
+                  
+                
+              
+                
+                  
+                    
+                    
+                      
+                      <li class="p-navigation__item ">
+                        <a class="p-navigation__link"
+                           href="/security/security-standards"
+                           >Security standards</a>
+                      </li>
+                      
+                    
+                  
+                
+              
+                
+                  
+                    
+                    
+                      
+                      <li class="p-navigation__item ">
+                        <a class="p-navigation__link"
+                           href="/security/cves"
+                           >CVEs</a>
+                      </li>
+                      
+                    
+                  
+                
+              
+                
+                  
+                    
+                    
+                      
+                      <li class="p-navigation__item is-selected">
+                        <a class="p-navigation__link"
+                           href="/security/notices"
+                           aria-current="page">Notices</a>
+                      </li>
+                      
+                    
+                  
+                
+              
+                
+                  
+                    
+                    
+                      
+                      <li class="p-navigation__item ">
+                        <a class="p-navigation__link"
+                           href="/security/assurances"
+                           >Assurances</a>
+                      </li>
+                      
+                    
+                  
+                
+              
+
+              
+                
+              
+                
+              
+                
+              
+                
+              
+                
+              
+                
+              
+                
+              
+                
+              
+            </ul>
+          
+        </nav>
+      </div>
+    </div>
+  
+
+              
+                
+              
+            </div>
+          
+
+          <div class="wrapper u-no-margin--top">
+            <main id="main-content"
+                  class="inner-wrapper">
+
+              
+
+              
+
+                
+  
+  
+  <div class="u-fixed-width">
+  <div class="p-breadcrumbs u-no-margin--bottom" aria-label="Breadcrumbs">
+    <ol class="p-breadcrumbs__items p-text--small-caps">
+      
+        <li class="p-breadcrumbs__item">
+          
+            <a href="/security/notices">Ubuntu Security Notices</a>
+          
+        </li>
+      
+        <li class="p-breadcrumbs__item">
+          
+            USN-7000-1
+          
+        </li>
+      
+    </ol>
+  </div>
+  <hr class="p-rule u-no-margin--bottom" />
+</div>
+
+  <section class="p-section--hero">
+    <div class="row">
+      <div class="col-start-large-4 col-9">
+        <div class="p-section--shallow">
+          <div class="row">
+            <h1>USN-7000-1: Expat vulnerabilities</h1>
+          </div>
+          <div class="row">
+            <div class="col-2">
+              <p class="p-heading--5 u-no-margin--bottom">Publication date</p>
+            </div>
+            <div class="col-7">
+              <p class="u-no-margin--bottom">12 September 2024</p>
+            </div>
+          </div>
+          <div class="row">
+            <div class="col-2">
+              <p class="p-heading--5 u-no-margin--bottom">Overview</p>
+            </div>
+            <div class="col-7">
+              <p class="u-no-margin--bottom">Several security issues were fixed in Expat.
+</p>
+            </div>
+          </div>
+          <div class="row">
+            <div class="col-2">
+              <p class="p-heading--5 u-no-margin--bottom">Releases</p>
+            </div>
+            <div class="col-7">
+              <div style="display: flex; overflow-x: auto;">
+                
+                  <a href="/security/notices?release=noble"
+                    class="p-chip u-no-margin--bottom">
+                    <span class="p-chip__value">24.04 LTS</span>
+                  </a>
+                
+                  <a href="/security/notices?release=focal"
+                    class="p-chip u-no-margin--bottom">
+                    <span class="p-chip__value">20.04 LTS</span>
+                  </a>
+                
+                  <a href="/security/notices?release=bionic"
+                    class="p-chip u-no-margin--bottom">
+                    <span class="p-chip__value">18.04 LTS</span>
+                  </a>
+                
+                  <a href="/security/notices?release=xenial"
+                    class="p-chip u-no-margin--bottom">
+                    <span class="p-chip__value">16.04 LTS</span>
+                  </a>
+                
+                  <a href="/security/notices?release=trusty"
+                    class="p-chip u-no-margin--bottom">
+                    <span class="p-chip__value">14.04 LTS</span>
+                  </a>
+                
+              </div>
+            </div>
+          </div>
+        </div>
+        <hr class="p-rule--muted" />
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <div class="row--25-75-on-large">
+      <button class="p-toggle--sticky js-drawer-toggle"
+              aria-controls="drawer"
+              href="#"
+              aria-expanded="false">Open side navigation</button>
+      <div class="col">
+        <nav class="p-side-navigation--raw-html is-single-page js-dynamic-toc"
+              id="drawer">
+          <div class="p-side-navigation__overlay js-drawer-toggle"
+                aria-controls="drawer"></div>
+          <div class="p-side-navigation__drawer"
+                aria-label="documentation side navigation">
+            <div class="p-side-navigation__drawer-header">
+              <button href="#"
+                      class="p-side-navigation__toggle--in-drawer js-drawer-toggle"
+                      aria-controls="drawer"
+                      aria-expanded="false">Close side navigation</button>
+            </div>
+            <ul>
+              <li class="p-side-navigation__item">
+                <a class="highlight-link is-active" href="#packages">Packages</a>
+              </li>
+              <li class="p-side-navigation__item">
+                <a class="highlight-link" href="#details">Details</a>
+              </li>
+              <li class="p-side-navigation__item">
+                <a class="highlight-link" href="#update-instructions">Update instructions</a>
+              </li>
+              
+                <li class="p-side-navigation__item">
+                  <a class="highlight-link" href="#references">References</a>
+                </li>
+              
+              
+                <li class="p-side-navigation__item">
+                  <a class="highlight-link" href="#related-notices">Related notices</a>
+                </li>
+              
+            </ul>
+          </div>
+        </nav>
+      </div>
+      <div class="col">
+        
+          <div class="p-section">
+            <h2 class="section-heading" id="packages">Packages</h2>
+            <ul class="p-list">
+              
+                <li class="p-list__item">
+                  <a href="/security/cves?package=expat">expat</a> - XML parsing C library
+                </li>
+              
+            </ul>
+          </div>
+        
+        <div class="p-section">
+          <h2 class="section-heading" id="details">Details</h2>
+          <div class="js-details-truncated">
+            <p><p>A researcher discovered that Expat did not properly handle certain<br>
+function calls when a negative input length was provided. An attacker<br>
+could use this issue to cause a denial of service or possibly execute<br>
+arbitrary code. (<a href="/security/CVE-2024-45490">CVE-2024-45490</a>)</p>
+<p>A researcher discovered that Expat did not properly handle the<br>
+potential for an integer overflow on 32-bit platforms. An attacker<br>
+could use this issue to cause a denial of service or possibly execute<br>
+arbitrary code. (<a href="/security/CVE-2024-45491">CVE-2024-45491</a>, <a href="/security/CVE-2024-45492">CVE-2024-45492</a>)</p>
+</p>
+          </div>
+          <div class="js-details-all u-hide">
+            <p><p>A researcher discovered that Expat did not properly handle certain<br>
+function calls when a negative input length was provided. An attacker<br>
+could use this issue to cause a denial of service or possibly execute<br>
+arbitrary code. (<a href="/security/CVE-2024-45490">CVE-2024-45490</a>)</p>
+<p>A researcher discovered that Expat did not properly handle the<br>
+potential for an integer overflow on 32-bit platforms. An attacker<br>
+could use this issue to cause a denial of service or possibly execute<br>
+arbitrary code. (<a href="/security/CVE-2024-45491">CVE-2024-45491</a>, <a href="/security/CVE-2024-45492">CVE-2024-45492</a>)</p>
+</p>
+          </div>
+          
+          
+        </div>
+        <div class="p-section">
+          <h2 class="section-heading"
+              id="update-instructions">Update instructions</h2>
+          <div class="p-notification--information">
+            <div class="p-notification__content">
+              <p class="p-notification__message">
+                <p class="u-no-margin--bottom">In general, a standard system update will make all the necessary changes.
+</p>
+                <a href="/security/cves/about#security">Learn more about how to get the fixes.</a>
+              </p>
+            </div>
+          </div>
+
+          
+          </div>
+          
+            <div class="row">
+              <div class="col-6">
+                <p>The problem can be corrected by updating your system to the following package versions:</p>
+              </div>
+            </div>
+            <div class="p-section u-cve-table-horizontal-scroll">
+              <table aria-label="Releases and package versions" class="cve-table u-cve-table-horizontal-scroll__table">
+                <thead>
+                  <tr>
+                    <th style="width: 12rem;">Ubuntu Release</th>
+                    <th style="width: 18rem;">Package Version</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  
+                    
+                    
+                      <tr>
+                        
+                          <th rowspan=2>
+                            24.04
+                            
+                              LTS <span class="u-text--muted">noble</span>
+                            
+                              
+                            
+                              
+                            
+                              
+                            
+</body></html>

@@ -208,3 +208,23 @@ async fn dienstrolle_prueft_ohne_hashes_zu_lesen() {
         .await
         .unwrap();
 }
+
+/// Migration 0014: das Recht intake_web ist speicherbar und kommt beim
+/// Prüfen zurück.
+#[tokio::test]
+#[ignore = "braucht DATABASE_URL (PostgreSQL 16 + TimescaleDB)"]
+async fn recht_intake_web() {
+    let db = TestDb::neu().await;
+    let s = &db.speicher;
+    s.schluessel_anlegen(
+        "report",
+        &schluessel_hash("qw_web"),
+        &[Recht::Lesen, Recht::Intake, Recht::IntakeWeb],
+        None,
+    )
+    .await
+    .unwrap()
+    .unwrap();
+    let z = s.schluessel_pruefen("qw_web").await.unwrap().unwrap();
+    assert!(z.darf(Recht::IntakeWeb) && z.darf(Recht::Intake));
+}

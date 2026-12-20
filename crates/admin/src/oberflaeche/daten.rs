@@ -146,6 +146,7 @@ impl Testdaten {
             anbieter: "beispiel".into(),
             stufe: Some(stufe.into()),
             nutzungsbedingungen: "intern".into(),
+            nutzung: None,
         };
         let frische = |id: &str, erfolg_vor: D, fehler: i32, text: Option<&str>| Frische {
             quelle_id: id.into(),
@@ -159,6 +160,12 @@ impl Testdaten {
             quelle_id: id.into(),
             saetze: n,
             letzte_aenderung: Some(jetzt - vor),
+            datei_bytes: Some(n * 400),
+            db_bytes: Some(n * 2_000),
+            speicher_gemessen_am: Some(jetzt),
+            intake_median_s: None,
+            intake_fertig: 0,
+            intake_offen: 0,
         };
         let rohdateien = (0..3)
             .map(|i| RohdateiInfo {

@@ -27,15 +27,21 @@ fn zahlfeld(wurzel: &Value, feld: &str) -> Ergebnis<u64> {
         .ok_or_else(|| format(format!("NVD: Feld '{feld}' fehlt oder ist keine Zahl")))
 }
 
-fn kopf(bytes: &[u8]) -> Ergebnis<(Value, u64, u64, u64)> {
+/// Kopf einer NVD-Antwort (CVE- oder CPE-API): Wurzel, `totalResults`,
+/// `startIndex`, `resultsPerPage`; `format` muss `erwartet` sein.
+pub(crate) fn kopf_mit_format(bytes: &[u8], erwartet: &str) -> Ergebnis<(Value, u64, u64, u64)> {
     let wurzel = json(bytes)?;
-    if wurzel.get("format").and_then(Value::as_str) != Some("NVD_CVE") {
-        return Err(format("NVD: 'format' ist nicht NVD_CVE"));
+    if wurzel.get("format").and_then(Value::as_str) != Some(erwartet) {
+        return Err(format(format!("NVD: 'format' ist nicht {erwartet}")));
     }
     let gesamt = zahlfeld(&wurzel, "totalResults")?;
     let start = zahlfeld(&wurzel, "startIndex")?;
     let je_seite = zahlfeld(&wurzel, "resultsPerPage")?;
     Ok((wurzel, gesamt, start, je_seite))
+}
+
+fn kopf(bytes: &[u8]) -> Ergebnis<(Value, u64, u64, u64)> {
+    kopf_mit_format(bytes, "NVD_CVE")
 }
 
 /// Zerlegt eine CVE-Seite.

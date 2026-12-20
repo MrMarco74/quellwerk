@@ -1,0 +1,299 @@
+{
+ "notices": [
+  {
+   "id": "USN-9886-1",
+   "title": "curl vulnerabilities",
+   "summary": "Several security issues were fixed in curl.",
+   "instructions": "In general, a standard system update will make all the necessary changes.",
+   "references": [],
+   "published": "2026-12-18T02:25:54.145337",
+   "description": "A security researcher discovered that curl could send a password from a .netrc file\nfor the wrong account when a URL specified a username without a password. A\nremote attacker could possibly use this issue to obtain another user's\npassword for the same host. This issue only affected Ubuntu 14.04 LTS,\nUbuntu 16.04 LTS, Ubuntu 18.04 LTS, Ubuntu 20.04 LTS, Ubuntu 22.04 LTS, and\nUbuntu 24.04 LTS. (CVE-2026-8926)\n\nA security researcher discovered that libcurl could access freed memory when an\napplication paused or resumed a transfer from its write callback. This\nissue could cause the application to crash during the ",
+   "is_hidden": false,
+   "release_packages": {
+    "bionic": [
+     {
+      "name": "curl",
+      "version": "7.58.0-2ubuntu3.24+esm16",
+      "description": "HTTP, HTTPS, and FTP client and client libraries",
+      "is_source": true
+     },
+     {
+      "name": "curl",
+      "version": "7.58.0-2ubuntu3.24+esm16",
+      "is_source": false,
+      "is_visible": true,
+      "source_link": "https://launchpad.net/ubuntu/+source/curl",
+      "version_link": null,
+      "pocket": "esm-infra"
+     }
+    ],
+    "focal": [
+     {
+      "name": "curl",
+      "version": "7.68.0-1ubuntu2.25+esm12",
+      "description": "HTTP, HTTPS, and FTP client and client libraries",
+      "is_source": true
+     },
+     {
+      "name": "curl",
+      "version": "7.68.0-1ubuntu2.25+esm12",
+      "is_source": false,
+      "is_visible": true,
+      "source_link": "https://launchpad.net/ubuntu/+source/curl",
+      "version_link": null,
+      "pocket": "esm-infra"
+     }
+    ]
+   },
+   "type": "USN",
+   "cves": [
+    {
+     "id": "CVE-2026-111482",
+     "notices_ids": [
+      "USN-9886-1"
+     ]
+    },
+    {
+     "id": "CVE-2026-124334",
+     "notices_ids": [
+      "USN-9886-1"
+     ]
+    },
+    {
+     "id": "CVE-2026-8926",
+     "notices_ids": [
+      "USN-8487-1",
+      "USN-9886-1"
+     ]
+    }
+   ],
+   "cves_ids": [
+    "CVE-2026-111482",
+    "CVE-2026-124334",
+    "CVE-2026-8926"
+   ],
+   "releases": [
+    {
+     "codename": "stonking",
+     "version": "26.10",
+     "support_tag": ""
+    },
+    {
+     "codename": "resolute",
+     "version": "26.04",
+     "support_tag": "LTS"
+    },
+    {
+     "codename": "noble",
+     "version": "24.04",
+     "support_tag": "LTS"
+    }
+   ],
+   "related_notices": [
+    "USN-8487-1"
+   ]
+  },
+  {
+   "id": "LSN-0123-1",
+   "title": "Kernel Live Patch Security Notice",
+   "summary": "Several security issues were fixed in the kernel.",
+   "instructions": "",
+   "references": [],
+   "published": "2026-11-30T09:32:59",
+   "description": "It was discovered that the Bluetooth subsystem in the Linux kernel\ncontained a use-after-free vulnerability. A local attacker could use this\nto cause a denial of service (system crash) or possibly execute arbitrary\ncode.)(CVE-2021-3640)\n\nIn the Linux kernel, the following vulnerability has been\nresolved: drm/amdgpu: Fix a use-after-free looks like we forget to set\nttm->sg to NULL.\n\nIn the Linux kernel, the following vulnerability has been\nresolved: btrfs: do not BUG_ON in link_to_fixup_dir During error\ninjection testing there was the following panic kernel BUG at fs/btrfs/tree-\nlog.c:1862! in",
+   "is_hidden": false,
+   "release_packages": {
+    "bionic": [
+     {
+      "name": "aws",
+      "version": "123.8",
+      "description": "Linux kernel for Amazon Web Services (AWS) systems",
+      "is_source": false
+     },
+     {
+      "name": "aws",
+      "version": "4.15.0-1159",
+      "description": "Linux kernel for Amazon Web Services (AWS) systems",
+      "is_source": true
+     }
+    ],
+    "focal": [
+     {
+      "name": "generic-5.4",
+      "version": "123.8",
+      "description": "Linux kernel",
+      "is_source": false
+     },
+     {
+      "name": "generic-5.4",
+      "version": "5.4.0-26",
+      "description": "Linux kernel",
+      "is_source": true
+     }
+    ]
+   },
+   "type": "LSN",
+   "cves": [
+    "CVE-2025-71162",
+    {
+     "id": "CVE-2026-68201",
+     "notices_ids": [
+      "USN-8888-1",
+      "USN-8889-1",
+      "USN-8887-1",
+      "USN-9003-1",
+      "USN-8887-2",
+      "USN-8888-2",
+      "USN-8887-3",
+      "USN-9043-1",
+      "USN-9021-1",
+      "LSN-0123-1"
+     ]
+    },
+    {
+     "id": "CVE-2026-80710",
+     "notices_ids": [
+      "USN-9002-1",
+      "USN-8959-1",
+      "USN-8960-1",
+      "USN-9020-1",
+      "USN-9019-1",
+      "USN-9023-1",
+      "USN-9025-1",
+      "USN-9022-1",
+      "USN-9026-1",
+      "USN-9024-1",
+      "USN-9039-1",
+      "USN-9040-1",
+      "USN-9066-1",
+      "USN-9021-1",
+      "USN-9160-1",
+      "USN-9183-1",
+      "USN-9192-1",
+      "LSN-0123-1"
+     ]
+    }
+   ],
+   "cves_ids": [
+    "CVE-2025-71162",
+    "CVE-2026-68201",
+    "CVE-2026-80710"
+   ],
+   "releases": [
+    {
+     "codename": "resolute",
+     "version": "26.04",
+     "support_tag": "LTS"
+    },
+    {
+     "codename": "noble",
+     "version": "24.04",
+     "support_tag": "LTS"
+    },
+    {
+     "codename": "jammy",
+     "version": "22.04",
+     "support_tag": "LTS"
+    }
+   ],
+   "related_notices": [
+    "USN-8034-1",
+    "USN-8034-2"
+   ]
+  },
+  {
+   "id": "2696-1",
+   "title": "OpenJDK 7 vulnerabilities",
+   "summary": "openjdk-7 vulnerabilities",
+   "instructions": "This update uses a new upstream release, which includes additional\nbug fixes. After a standard system update you need to restart any\nJava applications or applets to make all the necessary changes.\n",
+   "references": [
+    "https://wiki.ubuntu.com/SecurityTeam/KnowledgeBase/LogJam"
+   ],
+   "published": "2015-07-30T07:36:10.418959",
+   "description": "Several vulnerabilities were discovered in the OpenJDK JRE related to\ninformation disclosure, data integrity, and availability. An attacker\ncould exploit these to cause a denial of service or expose sensitive\ndata over the network. (CVE-2015-2590, CVE-2015-2628, CVE-2015-4731,\nCVE-2015-4732, CVE-2015-4733, CVE-2015-4760, CVE-2015-4748)\n\nSeveral vulnerabilities were discovered in the cryptographic components\nof the OpenJDK JRE. An attacker could exploit these to expose sensitive\ndata over the network. (CVE-2015-2601, CVE-2015-2808, CVE-2015-4000,\nCVE-2015-2625, CVE-2015-2613)\n\nAs a security imp",
+   "is_hidden": false,
+   "release_packages": {
+    "trusty": [
+     {
+      "name": "openjdk-7",
+      "version": "7u79-2.5.6-0ubuntu1.14.04.1",
+      "description": "Open Source Java implementation",
+      "is_source": true
+     },
+     {
+      "name": "openjdk-7-jre-zero",
+      "version": "7u79-2.5.6-0ubuntu1.14.04.1",
+      "is_source": false,
+      "source_link": "https://launchpad.net/ubuntu/+source/openjdk-7",
+      "version_link": "https://launchpad.net/ubuntu/+source/openjdk-7/7u79-2.5.6-0ubuntu1.14.04.1"
+     }
+    ],
+    "vivid": [
+     {
+      "name": "openjdk-7",
+      "version": "7u79-2.5.6-0ubuntu1.15.04.1",
+      "description": "Open Source Java implementation",
+      "is_source": true
+     },
+     {
+      "name": "openjdk-7-jre-zero",
+      "version": "7u79-2.5.6-0ubuntu1.15.04.1",
+      "is_source": false,
+      "source_link": "https://launchpad.net/ubuntu/+source/openjdk-7",
+      "version_link": "https://launchpad.net/ubuntu/+source/openjdk-7/7u79-2.5.6-0ubuntu1.15.04.1"
+     }
+    ]
+   },
+   "type": "",
+   "cves": [
+    {
+     "id": "CVE-2015-2613",
+     "notices_ids": [
+      "2696-1",
+      "USN-2696-1"
+     ]
+    },
+    {
+     "id": "CVE-2015-2808",
+     "notices_ids": [
+      "2696-1",
+      "USN-2706-1",
+      "USN-2696-1"
+     ]
+    },
+    {
+     "id": "CVE-2015-2625",
+     "notices_ids": [
+      "2696-1",
+      "USN-2706-1",
+      "USN-2696-1"
+     ]
+    }
+   ],
+   "cves_ids": [
+    "CVE-2015-2613",
+    "CVE-2015-2808",
+    "CVE-2015-2625"
+   ],
+   "releases": [
+    {
+     "codename": "vivid",
+     "version": "15.04",
+     "support_tag": ""
+    },
+    {
+     "codename": "trusty",
+     "version": "14.04",
+     "support_tag": "ESM"
+    }
+   ],
+   "related_notices": [
+    "USN-2696-1",
+    "USN-2706-1"
+   ]
+  }
+ ],
+ "offset": 0,
+ "limit": 3,
+ "total_results": 12497
+}

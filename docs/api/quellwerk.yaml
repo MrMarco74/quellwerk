@@ -90,8 +90,9 @@ paths:
         auch wenn keine Quelle sie kennt (`saetze: []`). Inhalte wie
         zerlegt, mit Herkunft; quellwerk urteilt nicht, welcher Wert stimmt.
 
-        Ohne `quellen` gelten `cve_org`, `nvd` und `cisa_kev`, soweit in der
-        Installation vorhanden. Lizenzierte Quellen (`vulncheck_kev`) nur auf
+        Ohne `quellen` gelten `cve_org`, `nvd`, `cisa_kev`, `msrc` und `epss`, soweit
+        in der Installation vorhanden. `epss` liefert keine Sätze, sondern
+        das Feld `epss` je CVE (nur aktueller Stand, ohne Verlauf). Lizenzierte Quellen (`vulncheck_kev`) nur auf
         ausdrücklichen Wunsch. `quellen` in der Antwort nennt je Quelle den
         letzten Erfolg: fehlt ein KEV-Satz und ist `cisa_kev` frisch, steht
         die CVE nicht im Katalog; ist der Stand alt oder leer, ist das offen.
@@ -101,7 +102,7 @@ paths:
         unverändertem Stand kommt 304 ohne Körper.
       parameters:
         - { name: ids, in: query, required: true, schema: { type: string }, example: "CVE-2026-0001,CVE-2026-0002" }
-        - { name: quellen, in: query, required: false, schema: { type: string }, example: "cve_org,nvd,cisa_kev" }
+        - { name: quellen, in: query, required: false, schema: { type: string }, example: "cve_org,nvd,cisa_kev,msrc,epss" }
         - { name: If-None-Match, in: header, required: false, schema: { type: string } }
       responses:
         "200":
@@ -119,6 +120,89 @@ paths:
         "401": { $ref: "#/components/responses/Unangemeldet" }
         "403": { $ref: "#/components/responses/Verboten" }
         "404": { $ref: "#/components/responses/Unbekannt" }
+
+  /v1/epss:
+    get:
+      summary: Aktueller EPSS-Stand (ohne Verlauf)
+      description: |
+        quellwerk hält von FIRST EPSS nur den jüngsten Tagesstand (Score und
+        Perzentil je CVE), keinen Verlauf und keine Sätze; `/satz`, `/liste`
+        und `/aenderungen` der Quelle `epss` bleiben leer. Der Kopf `stand`
+        nennt Modellversion, Datum der Werte und Herkunft einmal für alle
+        Werte (`null` vor dem ersten Abruf).
+
+        Mit `ids` (bis 100, ohne `cursor`/`limit`) die genannten CVEs; fehlt
+        eine CVE in `daten`, hat sie keinen Wert. Sonst alle Werte nach
+        CVE-ID geblättert (`cursor` = `naechster_cursor` der Vorseite),
+        optional nur ab `min_score`.
+      parameters:
+        - { name: ids, in: query, required: false, schema: { type: string }, example: "CVE-2021-44228,CVE-2024-3400" }
+        - { name: cursor, in: query, required: false, schema: { type: string }, example: "CVE-2024-3400" }
+        - { name: min_score, in: query, required: false, schema: { type: number, minimum: 0, maximum: 1 } }
+        - { name: limit, in: query, required: false, schema: { type: integer, minimum: 1 } }
+      responses:
+        "200":
+          description: Stand und Werte
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/EpssListe" }
+        "400": { $ref: "#/components/responses/Ungueltig" }
+        "401": { $ref: "#/components/responses/Unangemeldet" }
+        "403": { $ref: "#/components/responses/Verboten" }
+
+  /v1/nvd/wochen:
+    get:
+      summary: CVEs je ISO-Woche aus dem NVD-Bestand
+      description: |
+        Zählt die NVD-CVEs je Woche (Montag bis Sonntag, UTC) nach ihrer
+        Veröffentlichung, in der aktuellen Version jeder CVE. Schwere nach
+        NVD vor CNA vor CISA-ADP, je Quelle CVSS 3.1 vor 3.0 vor 4.0, NONE
+        zählt als LOW (dieselbe Regel wie cyberlage/cve_wochen.py).
+        Abgelehnte CVEs zählen nur in `rejected`, alle anderen in `total`
+        und in einer Stufe samt Herkunft (`nvd`, `cna`, `adp`) oder in
+        `ohne`.
+
+        `nvd_gesamt` ist NVDs eigene Zahl für die Woche (mit abgelehnten
+        CVEs), abgerufen über den Parametersatz `wochen_aktuell`;
+        `vollstaendig` = `total + rejected >= nvd_gesamt`, leer ohne
+        Vergleichszahl. `nicht_eingestuft` nennt CVEs, deren neueste Version
+        der Hintergrundjob (alle 15 Minuten) noch nicht eingestuft hat.
+      parameters:
+        - { name: von, in: query, required: true, schema: { type: string, format: date }, example: "2026-01-05" }
+        - { name: bis, in: query, required: false, schema: { type: string, format: date }, description: "Standard heute (UTC); höchstens 530 Wochen ab von" }
+      responses:
+        "200":
+          description: Wochen, älteste zuerst, ohne Lücken
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [abgefragt_am, nicht_eingestuft, daten]
+                properties:
+                  abgefragt_am: { type: string, format: date-time }
+                  nicht_eingestuft: { type: integer }
+                  daten:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        montag: { type: string, format: date }
+                        CRITICAL: { type: integer }
+                        HIGH: { type: integer }
+                        MEDIUM: { type: integer }
+                        LOW: { type: integer }
+                        ohne: { type: integer }
+                        total: { type: integer }
+                        nvd: { type: integer }
+                        cna: { type: integer }
+                        adp: { type: integer }
+                        rejected: { type: integer }
+                        nvd_gesamt: { type: integer, nullable: true }
+                        nvd_gesamt_am: { type: string, format: date-time, nullable: true }
+                        vollstaendig: { type: boolean, nullable: true }
+        "400": { $ref: "#/components/responses/Ungueltig" }
+        "401": { $ref: "#/components/responses/Unangemeldet" }
+        "403": { $ref: "#/components/responses/Verboten" }
 
   /v1/quellen/{quelle}/satz:
     get:
@@ -197,6 +281,34 @@ paths:
             application/json:
               schema: { $ref: "#/components/schemas/SatzListe" }
         "401": { $ref: "#/components/responses/Unangemeldet" }
+        "404": { $ref: "#/components/responses/Unbekannt" }
+
+  /v1/quellen/{quelle}/suche:
+    get:
+      summary: Teiltextsuche im aktuellen Stand einer durchsuchbaren Quelle
+      description: |
+        Nur für Quellen mit `suche = true` in der Konfiguration (z. B.
+        `signature_base`, `sigmahq`), sonst 400. Durchsucht je Schlüssel nur
+        die aktuelle Version: das Inhaltsfeld `text` (Regeltext), bei Sätzen
+        ohne dieses Feld den ganzen Inhalt. Ohne Groß-/Kleinschreibung,
+        `%`, `_` und `\` gelten wörtlich. Treffer nach Schlüssel sortiert;
+        ist die Seite voll, steht `naechster_cursor` in der Antwort. CVEs
+        sucht man in der Schreibweise des Regelwerks, z. B. `cve-2021-44228`
+        oder `cve_2021_44228`; die normalisierten CVEs stehen im Feld `cves`.
+      parameters:
+        - { $ref: "#/components/parameters/Quelle" }
+        - { name: text, in: query, required: true, description: "3 bis 200 Zeichen, ohne Steuerzeichen; Leerraum am Rand wird entfernt", schema: { type: string, minLength: 3, maxLength: 200 } }
+        - { $ref: "#/components/parameters/Cursor" }
+        - { name: limit, in: query, required: false, description: "Standard 50, höchstens 500", schema: { type: integer, minimum: 1, maximum: 500 } }
+      responses:
+        "200":
+          description: aktuelle Versionen mit Treffer
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SatzListe" }
+        "400": { $ref: "#/components/responses/Ungueltig" }
+        "401": { $ref: "#/components/responses/Unangemeldet" }
+        "403": { $ref: "#/components/responses/Verboten" }
         "404": { $ref: "#/components/responses/Unbekannt" }
 
   /v1/quellen/{quelle}/rohdateien:
@@ -467,10 +579,66 @@ components:
               type: array
               items:
                 type: object
-                required: [cve, saetze]
+                required: [cve, saetze, epss]
                 properties:
                   cve: { type: string }
                   saetze: { type: array, items: { $ref: "#/components/schemas/Satz" } }
+                  epss:
+                    description: "aktueller EPSS-Wert; null, wenn nicht angefragt oder ohne Wert"
+                    oneOf:
+                      - { type: "null" }
+                      - $ref: "#/components/schemas/EpssEintrag"
+
+    EpssHerkunft:
+      allOf:
+        - $ref: "#/components/schemas/QuelleHerkunft"
+        - type: object
+          required: [abgerufen_am, rohdatei]
+          properties:
+            abgerufen_am: { type: string, format: date-time }
+            rohdatei:
+              description: "gelieferte Datei; Inhalt nur 7 Tage abrufbar (die jüngste immer)"
+              oneOf:
+                - { type: "null" }
+                - $ref: "#/components/schemas/RohdateiVerweis"
+
+    EpssEintrag:
+      type: object
+      required: [score, perzentil, modell_version, datum, herkunft]
+      properties:
+        score: { type: number, minimum: 0, maximum: 1 }
+        perzentil: { type: number, minimum: 0, maximum: 1 }
+        modell_version: { type: string, example: v2025.03.14 }
+        datum: { type: string, format: date, description: Tag der Werte (UTC) }
+        herkunft: { $ref: "#/components/schemas/EpssHerkunft" }
+
+    EpssListe:
+      allOf:
+        - $ref: "#/components/schemas/Liste"
+        - type: object
+          required: [stand, daten]
+          properties:
+            naechster_cursor: { type: string, description: "nur beim Blättern mit voller Seite" }
+            stand:
+              oneOf:
+                - { type: "null" }
+                - type: object
+                  required: [modell_version, datum, veroeffentlicht, anzahl, herkunft]
+                  properties:
+                    modell_version: { type: string }
+                    datum: { type: string, format: date }
+                    veroeffentlicht: { type: string, format: date-time }
+                    anzahl: { type: integer }
+                    herkunft: { $ref: "#/components/schemas/EpssHerkunft" }
+            daten:
+              type: array
+              items:
+                type: object
+                required: [cve, score, perzentil]
+                properties:
+                  cve: { type: string }
+                  score: { type: number }
+                  perzentil: { type: number }
 
     QuellenListe:
       allOf:

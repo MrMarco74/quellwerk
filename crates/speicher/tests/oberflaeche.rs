@@ -19,6 +19,7 @@ async fn datenstand_zaehlt_saetze_und_letzte_aenderung() {
         anbieter: "test".into(),
         stufe: None,
         nutzungsbedingungen: "intern".into(),
+        nutzung: None,
     })
     .await
     .unwrap();
@@ -48,13 +49,47 @@ async fn datenstand_zaehlt_saetze_und_letzte_aenderung() {
         .await
         .unwrap();
     }
-    let stand = s.datenstand().await.unwrap();
-    assert_eq!(stand.len(), 2);
+    // EPSS: kein Rohsatz, gezählt werden die Zeilen in epss_aktuell.
+    s.quelle_speichern(&NeueQuelle {
+        id: "epss".into(),
+        name: "EPSS".into(),
+        anbieter: "test".into(),
+        stufe: None,
+        nutzungsbedingungen: "intern".into(),
+        nutzung: None,
+    })
+    .await
+    .unwrap();
+    sqlx::query(
+        "INSERT INTO epss_aktuell (cve, score, perzentil)
+         VALUES ('CVE-2026-0001', 0.1, 0.5), ('CVE-2026-0002', 0.2, 0.6),
+                ('CVE-2026-0003', 0.3, 0.7)",
+    )
+    .execute(s.pool())
+    .await
+    .unwrap();
+    // Intakes von test_kev: zwei fertig (60 s und 180 s), einer wartet.
+    sqlx::query(
+        "INSERT INTO intake (quelle_id, parametersatz, status, gestartet_am, beendet_am, abgerufen_am) VALUES
+           ('test_kev', '{\"n\":1}', 'fertig', now() - interval '10 min', now() - interval '9 min', now()),
+           ('test_kev', '{\"n\":2}', 'fertig', now() - interval '8 min', now() - interval '5 min', now()),
+           ('test_kev', '{\"n\":3}', 'wartet', NULL, NULL, NULL)",
+    )
+    .execute(s.pool())
+    .await
+    .unwrap();
+    let mut stand = s.datenstand().await.unwrap();
+    assert_eq!(stand.len(), 3);
+    let epss = stand.remove(0);
+    assert_eq!((epss.quelle_id.as_str(), epss.saetze), ("epss", 3));
     assert_eq!(stand[0].quelle_id, "leer");
     assert_eq!(stand[0].saetze, 0);
     assert_eq!(stand[0].letzte_aenderung, None);
     assert_eq!(stand[1].quelle_id, "test_kev");
     assert_eq!(stand[1].saetze, 2);
+    assert_eq!(stand[1].intake_median_s.map(f64::round), Some(120.0));
+    assert_eq!((stand[1].intake_fertig, stand[1].intake_offen), (2, 1));
+    assert_eq!((stand[0].intake_median_s, stand[0].intake_offen), (None, 0));
     // Tag 4 lieferte nur bekannten Inhalt: letzte Änderung bleibt Tag 3.
     assert_eq!(stand[1].letzte_aenderung, Some(tag(3)));
     let _ = std::fs::remove_dir_all(&dir);

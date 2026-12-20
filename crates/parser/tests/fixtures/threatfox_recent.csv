@@ -1,0 +1,14 @@
+################################################################
+# ThreatFox IOCs: recent                                       #
+# Last updated: 2026-12-20 10:15:03 UTC                        #
+#                                                              #
+# Terms Of Use: https://threatfox.abuse.ch/faq/#tos            #
+# For questions please contact threatfox [at] abuse.ch         #
+################################################################
+#
+# "first_seen_utc","ioc_id","ioc_value","ioc_type","threat_type","fk_malware","malware_alias","malware_printable","last_seen_utc","confidence_level","reference","tags","anonymous","reporter"
+"2026-12-20 10:05:11", "1650123", "198.51.100.10:443", "ip:port", "botnet_cc", "win.cobalt_strike", "Agentemis,BEACON,CobaltStrike", "Cobalt Strike", "", "100", "None", "c2,CobaltStrike", "0", "reporter1"
+"2026-12-20 09:58:40", "1650122", "update-check.example", "domain", "payload_delivery", "js.clearfake", "None", "ClearFake", "2026-12-20 10:01:00", "75", "https://blog.example/clearfake", "ClearFake,cve-2026-12345,CVE_2025_0001", "1", "reporter2"
+"2026-12-20 09:41:02", "1650121", "http://203.0.113.7/a.exe", "url", "payload_delivery", "win.lumma", "LummaC2", "Lumma Stealer", "", "50", "", "", "0", "reporter3"
+"kaputt", "1650120", "x", "domain"
+"2026-12-19 23:10:00", "1650119", "0123456789abcdef0123456789abcdef", "md5_hash", "payload", "unknown", "None", "Unknown malware", "", "25", "None", "None", "0", "reporter1"

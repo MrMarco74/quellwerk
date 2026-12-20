@@ -1,0 +1,162 @@
+[
+ {
+  "repo": "hpux_11_31",
+  "subrepo": "hppa_32",
+  "srcname": "zstd",
+  "binname": "zstd",
+  "visiblename": "zstd",
+  "version": "1.4.5",
+  "origversion": null,
+  "status": "legacy",
+  "vulnerable": true
+ },
+ {
+  "repo": "almalinux_8",
+  "subrepo": "BaseOS",
+  "srcname": "zstd",
+  "visiblename": "zstd",
+  "version": "1.4.4",
+  "origversion": "1.4.4-1.el8",
+  "status": "outdated",
+  "summary": "Zstd compression library",
+  "maintainers": [
+   "pflege1@example.org"
+  ],
+  "licenses": [
+   "BSD and GPLv2"
+  ],
+  "categories": [
+   "Unspecified"
+  ],
+  "vulnerable": true
+ },
+ {
+  "repo": "chromebrew",
+  "srcname": "zstd",
+  "visiblename": "zstd",
+  "version": "1.6.0",
+  "origversion": null,
+  "status": "newest",
+  "summary": "Zstandard - Fast real-time compression algorithm",
+  "licenses": [
+   "BSD or GPL-2"
+  ]
+ },
+ {
+  "repo": "slackware64_15_0",
+  "subrepo": "patches",
+  "binname": "zstd",
+  "visiblename": "zstd",
+  "version": "1.6.0",
+  "origversion": null,
+  "status": "newest",
+  "maintainers": [
+   "pflege3@example.org"
+  ]
+ },
+ {
+  "repo": "slackware64_current",
+  "subrepo": "slackware64",
+  "binname": "zstd",
+  "visiblename": "zstd",
+  "version": "1.6.0",
+  "origversion": null,
+  "status": "newest",
+  "maintainers": [
+   "pflege4@example.org"
+  ]
+ },
+ {
+  "repo": "amazon_2",
+  "srcname": "zstd",
+  "visiblename": "zstd",
+  "version": "1.5.5",
+  "origversion": "1.5.5-1.amzn2.0.2",
+  "status": "outdated",
+  "summary": "Zstd compression library",
+  "licenses": [
+   "BSD and GPLv2"
+  ],
+  "categories": [
+   "Unspecified"
+  ]
+ },
+ {
+  "repo": "amazon_2",
+  "srcname": "zstd",
+  "visiblename": "zstd",
+  "version": "1.5.5",
+  "origversion": "1.5.5-1.amzn2.0.1",
+  "status": "outdated",
+  "summary": "Zstd compression library",
+  "licenses": [
+   "BSD and GPLv2"
+  ],
+  "categories": [
+   "Unspecified"
+  ]
+ },
+ {
+  "repo": "adelie_current",
+  "subrepo": "system",
+  "srcname": "zstd",
+  "binname": "zstd",
+  "visiblename": "zstd",
+  "version": "1.5.4",
+  "origversion": "1.5.4-r0",
+  "status": "outdated",
+  "summary": "Fast real-time compression algorithm",
+  "maintainers": [
+   "pflege7@example.org"
+  ],
+  "licenses": [
+   "BSD-3-Clause AND GPL-2.0-only"
+  ]
+ },
+ {
+  "repo": "gnuguix",
+  "srcname": "zstd",
+  "binname": "zstd",
+  "visiblename": "zstd",
+  "version": "1.5.6",
+  "origversion": null,
+  "status": "legacy",
+  "summary": "Zstandard real-time compression algorithm"
+ },
+ {
+  "repo": "slackware64_15_0",
+  "subrepo": "slackware64",
+  "binname": "zstd",
+  "visiblename": "zstd",
+  "version": "1.5.2",
+  "origversion": null,
+  "status": "legacy",
+  "maintainers": [
+   "pflege9@example.org"
+  ]
+ },
+ {
+  "repo": "slackwarearm_15_0",
+  "subrepo": "slackware",
+  "binname": "zstd",
+  "visiblename": "zstd",
+  "version": "1.5.2",
+  "origversion": null,
+  "status": "legacy",
+  "maintainers": [
+   "pflege10@example.org"
+  ]
+ },
+ {
+  "repo": "xrepo",
+  "srcname": "zstd",
+  "visiblename": "zstd",
+  "version": "1.5.2",
+  "origversion": null,
+  "status": "legacy",
+  "summary": "Zstandard - Fast real-time compression algorithm",
+  "licenses": [
+   "BSD-3-Clause"
+  ]
+ }
+]

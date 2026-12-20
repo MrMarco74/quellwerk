@@ -41,11 +41,18 @@ parallel = 2
 anbieter = "test"
 stufe = "A"
 takt_s = 3600
+suche = true
+nutzung = "grauzone"
 
 [quelle.vulncheck_kev]
 anbieter = "test"
 stufe = "B"
 takt_s = 3600
+suche = true
+[quelle.epss]
+anbieter = "test"
+takt_s = 3600
+mcp = false
 "#;
 
 const LESEN: &str = "qw_mcplesen000000000000000000000000000000000000000000000000000000";
@@ -205,6 +212,14 @@ async fn nur_lesend_mit_herkunft_ohne_lizenzierte_quellen() {
         speicher: speicher.clone(),
         uhr: Arc::clone(&uhr),
         freigegeben: konfig.mcp_quellen(),
+        durchsuchbar: konfig.suche_quellen(),
+    }));
+    // Gleiche Freigabe, aber ohne durchsuchbare Quellen (Schalter `suche`).
+    let mcp_ohne_suche = kern::mcp::router(Arc::new(McpZustand {
+        speicher: speicher.clone(),
+        uhr: Arc::clone(&uhr),
+        freigegeben: konfig.mcp_quellen(),
+        durchsuchbar: BTreeSet::new(),
     }));
     // Wie im Dienst: API und MCP am selben Listener.
     let app = router(Arc::new(ApiZustand {
@@ -214,6 +229,7 @@ async fn nur_lesend_mit_herkunft_ohne_lizenzierte_quellen() {
         buch,
         uhr,
         max_warten: Duration::from_secs(2),
+        durchsuchbar: Default::default(),
     }))
     .merge(mcp.clone());
 
@@ -286,10 +302,12 @@ async fn nur_lesend_mit_herkunft_ohne_lizenzierte_quellen() {
         "qw_quellen",
         "qw_frische",
         "qw_objekt",
+        "qw_cve",
         "qw_satz",
         "qw_stichtag",
         "qw_aenderungen",
         "qw_liste",
+        "qw_suche",
     ]);
     assert_eq!(namen, erwartet);
 
@@ -314,8 +332,28 @@ async fn nur_lesend_mit_herkunft_ohne_lizenzierte_quellen() {
             "qw_liste",
             json!({"quelle": "test_q", "von": "2000-01-01T00:00:00Z", "limit": 10}),
         ),
+        // Der Fake speichert JSON-Strings ("1", "2"); ohne Feld `text` wird
+        // der ganze Inhalt durchsucht, also "1" samt Anführungszeichen.
+        ("qw_suche", json!({"quelle": "test_q", "text": "\"1\""})),
     ];
     let mut gesehen = BTreeSet::new();
+    // qw_cve liefert je CVE einen Eintrag (Sätze darin) und den Quellstand.
+    let (fehler, wert) = werkzeug(
+        &app,
+        "qw_cve",
+        json!({"ids": ["cve-2026-0001", "CVE-2026-0001"], "quellen": ["test_q"]}),
+    )
+    .await;
+    assert!(!fehler, "qw_cve: {wert}");
+    assert!(wert["hinweis"].is_string(), "qw_cve: {wert}");
+    assert_eq!(wert["anzahl"], json!(1), "normalisiert, doppelt: {wert}");
+    assert_eq!(wert["daten"][0]["cve"], json!("CVE-2026-0001"), "{wert}");
+    assert_eq!(wert["quellen"][0]["quelle"], json!("test_q"), "{wert}");
+    // Ohne quellen: Standardquellen, die es nicht gibt, fallen weg.
+    let (fehler, wert) = werkzeug(&app, "qw_cve", json!({"ids": ["CVE-2026-0001"]})).await;
+    assert!(!fehler, "qw_cve: {wert}");
+    assert_eq!(wert["quellen"], json!([]), "{wert}");
+    gesehen.insert("qw_cve");
     for (name, argumente) in aufrufe {
         let (fehler, wert) = werkzeug(&app, name, argumente).await;
         assert!(!fehler, "{name}: {wert}");
@@ -336,6 +374,7 @@ async fn nur_lesend_mit_herkunft_ohne_lizenzierte_quellen() {
             assert_eq!(h["stufe"], json!("A"), "{name}: {d}");
             assert!(h["anbieter"].is_string(), "{name}: {d}");
             assert!(h["nutzungsbedingungen"].is_string(), "{name}: {d}");
+            assert_eq!(h["nutzung"], json!("grauzone"), "{name}: {d}");
             if d.get("schluessel").is_some() {
                 assert!(h["abgerufen_von"].is_string(), "{name}: {d}");
             }
@@ -359,6 +398,21 @@ async fn nur_lesend_mit_herkunft_ohne_lizenzierte_quellen() {
             "qw_liste",
             json!({"quelle": "vulncheck_kev", "von": "2000-01-01T00:00:00Z"}),
         ),
+        (
+            "qw_cve",
+            json!({"ids": ["CVE-2026-0001"], "quellen": ["test_q", "vulncheck_kev"]}),
+        ),
+        // Durchsuchbar, aber nicht für MCP freigegeben: unbekannt.
+        (
+            "qw_suche",
+            json!({"quelle": "vulncheck_kev", "text": "\"1\""}),
+        ),
+        ("qw_suche", json!({"quelle": "epss", "text": "abc"})),
+        // EPSS hat keine Rohsätze; ohne Freigabe ebenso unbekannt.
+        (
+            "qw_cve",
+            json!({"ids": ["CVE-2026-0001"], "quellen": ["epss"]}),
+        ),
     ] {
         let (fehler, wert) = werkzeug(&app, name, argumente).await;
         assert!(fehler, "{name}: {wert}");
@@ -381,6 +435,38 @@ async fn nur_lesend_mit_herkunft_ohne_lizenzierte_quellen() {
     }
     let (fehler, _) = werkzeug(&app, "qw_quellen", json!({"schreiben": true})).await;
     assert!(fehler, "unbekanntes Argument");
+    for argumente in [
+        json!({"quelle": "test_q", "text": "ab"}),
+        json!({"quelle": "test_q", "text": "x".repeat(201)}),
+        json!({"quelle": "test_q", "text": "a\u{0}bc"}),
+        json!({"quelle": "test_q", "text": "abc", "limit": 101}),
+        json!({"quelle": "test_q", "text": "abc", "cursor": "kaputt"}),
+        json!({"quelle": "test_q"}),
+    ] {
+        let (fehler, wert) = werkzeug(&app, "qw_suche", argumente.clone()).await;
+        assert!(fehler, "{argumente}: {wert}");
+    }
+    // Platzhalter wörtlich: "%%%" findet nichts, obwohl es Sätze gibt.
+    let (fehler, wert) =
+        werkzeug(&app, "qw_suche", json!({"quelle": "test_q", "text": "%%%"})).await;
+    assert!(!fehler, "{wert}");
+    assert_eq!(wert["daten"], json!([]), "{wert}");
+    // Ohne Schalter `suche` ist die freigegebene Quelle nicht durchsuchbar.
+    let a = rpc(
+        &mcp_ohne_suche,
+        LESEN,
+        "tools/call",
+        json!({"name": "qw_suche", "arguments": {"quelle": "test_q", "text": "\"1\""}}),
+    )
+    .await;
+    assert_eq!(a["result"]["isError"], json!(true), "{a}");
+    assert!(
+        a["result"]["content"][0]["text"]
+            .as_str()
+            .unwrap()
+            .contains("unbekannt"),
+        "{a}"
+    );
 
     // 7. Der MCP-Router allein kennt keine Schreib- oder Intake-Pfade, auch
     // nicht mit einem Schlüssel, der alles darf.

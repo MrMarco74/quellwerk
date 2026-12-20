@@ -19,6 +19,13 @@ pub enum Status {
     NieGelaufen,
     /// Quelle steht nicht (oder ohne `takt_s`) in der Konfiguration.
     OhneTakt,
+    /// Die Quelle braucht einen Zugang, den weder die Datenbank noch die
+    /// Umgebung dieser Oberfläche kennt, und hatte noch keinen Erfolg: der
+    /// Dienst plant sie nicht ein (neutral, kein Fehler).
+    KeinZugang,
+    /// Quelle nur auf Anforderung (Intake): weder Alter noch Fehler einzelner
+    /// Abrufe sagen etwas über ihren Zustand (neutral).
+    AufAnforderung,
 }
 
 impl Status {
@@ -30,6 +37,8 @@ impl Status {
             Status::Fehler(n) => format!("{n} Fehler"),
             Status::NieGelaufen => "nie gelaufen".into(),
             Status::OhneTakt => "nicht konfiguriert".into(),
+            Status::KeinZugang => "kein Zugang eingetragen".into(),
+            Status::AufAnforderung => "auf Anforderung".into(),
         }
     }
 
@@ -39,7 +48,10 @@ impl Status {
             Status::Ok => "ok",
             Status::Veraltet => "veraltet",
             Status::Fehler(_) => "fehler",
-            Status::NieGelaufen | Status::OhneTakt => "neutral",
+            Status::NieGelaufen
+            | Status::OhneTakt
+            | Status::KeinZugang
+            | Status::AufAnforderung => "neutral",
         }
     }
 }
@@ -69,6 +81,19 @@ pub fn berechnen(
         Status::Veraltet
     } else {
         Status::Ok
+    }
+}
+
+/// Feinere Einordnung nach [`berechnen`]: fehlt ein Pflichtzugang
+/// (`ohne_zugang`) und gab es noch keinen Erfolg, "kein Zugang eingetragen"
+/// (ein Erfolg zeigt, dass der Dienst den Zugang aus seiner Umgebung hat, die
+/// diese Oberfläche nicht sieht). Gilt auch für Quellen auf Anforderung.
+pub fn verfeinern(status: Status, frische: Option<&Frische>, ohne_zugang: bool) -> Status {
+    let erfolg = frische.is_some_and(|f| f.letzter_erfolg.is_some());
+    if ohne_zugang && !erfolg {
+        Status::KeinZugang
+    } else {
+        status
     }
 }
 
@@ -153,5 +178,43 @@ mod tests {
             berechnen(Some(&f), Some(Duration::from_secs(u64::MAX)), JETZT),
             Status::Ok
         );
+    }
+
+    #[test]
+    fn kein_zugang() {
+        let h = time::Duration::hours;
+        let erfolg = frische(Some(h(1)), 0);
+        let nie = frische(None, 0);
+        let fehler = frische(None, 2);
+        // Ohne Zugang und ohne Erfolg: kein Zugang, auch statt Fehler und
+        // auch bei Quellen auf Anforderung.
+        assert_eq!(
+            verfeinern(Status::NieGelaufen, None, true),
+            Status::KeinZugang
+        );
+        assert_eq!(
+            verfeinern(Status::NieGelaufen, Some(&nie), true),
+            Status::KeinZugang
+        );
+        assert_eq!(
+            verfeinern(Status::Fehler(2), Some(&fehler), true),
+            Status::KeinZugang
+        );
+        assert_eq!(
+            verfeinern(Status::AufAnforderung, None, true),
+            Status::KeinZugang
+        );
+        // Mit Erfolg hat der Dienst den Zugang (Umgebung): normaler Status.
+        assert_eq!(verfeinern(Status::Ok, Some(&erfolg), true), Status::Ok);
+        assert_eq!(
+            verfeinern(Status::AufAnforderung, Some(&erfolg), true),
+            Status::AufAnforderung
+        );
+        assert_eq!(
+            verfeinern(Status::Veraltet, Some(&erfolg), false),
+            Status::Veraltet
+        );
+        assert_eq!(Status::KeinZugang.text(), "kein Zugang eingetragen");
+        assert_eq!(Status::KeinZugang.klasse(), "neutral");
     }
 }

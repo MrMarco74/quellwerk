@@ -78,6 +78,22 @@ pub fn groesse(b: i64) -> String {
     }
 }
 
+/// Größe in MB (10^6 Bytes), einheitlich für Tabellenspalten: `–` bei 0,
+/// `<0.1` darunter, bis 100 MB eine Nachkommastelle, darüber ganze MB.
+pub fn mb(b: i64) -> String {
+    if b <= 0 {
+        return "–".into();
+    }
+    let m = b as f64 / 1_000_000.0;
+    if m < 0.1 {
+        "<0.1".into()
+    } else if m < 100.0 {
+        format!("{m:.1}")
+    } else {
+        zahl(m.round() as i64)
+    }
+}
+
 /// sha256 gekürzt auf 12 Hexzeichen.
 pub fn hash_kurz(h: &[u8]) -> String {
     h.iter().take(6).map(|b| format!("{b:02x}")).collect()
@@ -103,5 +119,9 @@ mod tests {
         assert_eq!(zahl(0), "0");
         assert_eq!(hash_kurz(&[0xab; 32]), "abababababab");
         assert_eq!(groesse(2048), "2.0 KiB");
+        assert_eq!(mb(0), "–");
+        assert_eq!(mb(50_000), "<0.1");
+        assert_eq!(mb(12_345_678), "12.3");
+        assert_eq!(mb(1_234_567_890), "1\u{202f}235");
     }
 }

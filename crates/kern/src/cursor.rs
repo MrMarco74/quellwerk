@@ -1,4 +1,4 @@
-//! Cursor zum Blättern in `/aenderungen` und `/liste`.
+//! Cursor zum Blättern in `/aenderungen`, `/liste` und `/suche`.
 //!
 //! Der Cursor ist für Konsumenten undurchsichtig: Hex-kodierter Text mit
 //! Kennbuchstabe, Zeitstempeln in Mikrosekunden (Auflösung von PostgreSQL)
@@ -62,6 +62,15 @@ pub fn zeitreihe_lesen(text: &str) -> Option<ZeitreiheCursor> {
     })
 }
 
+/// Letzter Schlüssel einer Seite von `/suche` (sortiert nach Schlüssel).
+pub fn suche_kodieren(schluessel: &str) -> String {
+    hex(&format!("s|{schluessel}"))
+}
+
+pub fn suche_lesen(text: &str) -> Option<String> {
+    unhex(text)?.strip_prefix("s|").map(str::to_owned)
+}
+
 fn mikros(t: OffsetDateTime) -> i128 {
     t.unix_timestamp_nanos() / 1000
 }
@@ -122,5 +131,18 @@ mod tests {
         assert!(AenderungCursor::lesen("").is_none());
         assert!(AenderungCursor::lesen(&"61".repeat(CURSOR_MAX)).is_none());
         assert!(AenderungCursor::lesen(&hex("a|keinezahl|x")).is_none());
+        assert!(suche_lesen(&a.kodieren()).is_none());
+        assert!(AenderungCursor::lesen(&suche_kodieren("x")).is_none());
+    }
+
+    #[test]
+    fn suche_hin_und_zurueck() {
+        for s in [
+            "yara/a.yar:Regel",
+            "iocs/c2-iocs.txt#Gruppe | mit Trenner",
+            "",
+        ] {
+            assert_eq!(suche_lesen(&suche_kodieren(s)).as_deref(), Some(s));
+        }
     }
 }

@@ -9,6 +9,7 @@ const RW_LIVE: &[u8] = include_bytes!("fixtures/ransomware_live.json");
 const RANSOMLOOK: &[u8] = include_bytes!("fixtures/ransomlook.json");
 const KB: &[u8] = include_bytes!("fixtures/konbriefing.html");
 const KB_UMGEBAUT: &[u8] = include_bytes!("fixtures/konbriefing_umgebaut.html");
+const KB_KOMPAKT: &[u8] = include_bytes!("fixtures/konbriefing_kompakt.html");
 const SEC: &[u8] = include_bytes!("fixtures/sec_edgar.json");
 const RADAR: &[u8] = include_bytes!("fixtures/cloudflare_radar.json");
 const SEARXNG: &[u8] = include_bytes!("fixtures/searxng.json");
@@ -123,6 +124,35 @@ fn konbriefing_vorfaelle() {
     assert_eq!(jahr.inhalt["genauigkeit"], "jahr");
     assert_eq!(jahr.inhalt["ort"], serde_json::Value::Null);
     assert_eq!(jahr.inhalt["organisation"], "Musterversicherung Inc.");
+}
+
+#[test]
+fn konbriefing_kompakte_zeitleiste() {
+    // Seit 2026-12-20: Vorfall als <details>, Datum als span.kb-timeline-compact-date.
+    let z = konbriefing::zerlegen(KB_KOMPAKT, 1).unwrap();
+    let ids: Vec<&str> = z.saetze.iter().map(|s| s.schluessel.as_str()).collect();
+    assert_eq!(ids, ["Res2001", "Res2002"]);
+    assert!(z.warnungen.is_empty(), "{:?}", z.warnungen);
+    let erster = &z.saetze[0];
+    assert_eq!(erster.quellzeit, Some(datetime!(2026-12-19 00:00 UTC)));
+    assert_eq!(erster.inhalt["datum_text"], "19. Dezember 2026");
+    assert_eq!(erster.inhalt["land"], "Australien");
+    assert_eq!(
+        erster.inhalt["titel"],
+        "IT-Sicherheitsvorfall bei einem Händler in Australien"
+    );
+    assert_eq!(erster.inhalt["organisation"], "Beispiel Handel Pty Ltd");
+    assert_eq!(
+        erster.inhalt["text"],
+        "Interne Anwendungen waren beeinträchtigt."
+    );
+    assert_eq!(
+        erster.inhalt["links"][0]["url"],
+        "https://news.example/kompakt-1"
+    );
+    let zweiter = &z.saetze[1];
+    assert_eq!(zweiter.inhalt["genauigkeit"], "monat");
+    assert_eq!(zweiter.inhalt["land"], "Deutschland");
 }
 
 #[test]

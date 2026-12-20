@@ -6,6 +6,11 @@
 //!   (`totalResults`, `resultsPerPage=1`), Schlüssel `quartal:2025-Q1`.
 //! - `{"art": "quartale_aktuell"}`: dasselbe für das laufende Quartal und alle,
 //!   deren Ende höchstens `nachlauf_monate` (Standard 6) zurückliegt.
+//! - `{"art": "wochen_aktuell", "wochen": N}`: Zahl der veröffentlichten CVEs
+//!   je ISO-Woche (Montag bis Sonntag, UTC) für die laufende und die N − 1
+//!   Wochen davor (Standard 12, höchstens 520), Schlüssel
+//!   `zeitraum:<Montag>..<Sonntag>`. Vergleichswert für die Wochenzählung aus
+//!   dem Bestand (NVD zählt abgelehnte CVEs mit).
 //! - `{"art": "geaendert", "tage": N, "ueberlappung_s": S}`: alle CVEs, die seit
 //!   dem letzten erfolgreichen Lauf dieses Parametersatzes geändert wurden
 //!   (`lastModStartDate`/`lastModEndDate`), Beginn = letzter Erfolg − S Sekunden
@@ -119,17 +124,7 @@ impl Nvd {
     }
 
     fn url(&self, abfrage: &[(&str, String)]) -> String {
-        let Ok(mut u) = Url::parse(&self.basis) else {
-            // Ungültige Basis: der Abruf scheitert dann mit klarer Meldung.
-            return self.basis.clone();
-        };
-        {
-            let mut q = u.query_pairs_mut();
-            for (k, v) in abfrage {
-                q.append_pair(k, v);
-            }
-        }
-        u.to_string()
+        url_mit(&self.basis, abfrage)
     }
 
     fn zahl_anfrage(&self, von: Date, bis: Date) -> Seitenanfrage {
@@ -165,6 +160,21 @@ impl Nvd {
             daten: json!({ "art": "voll", "start": start, "anfang": anfang, "ende": ende }),
         }
     }
+}
+
+/// `basis` mit angehängten Abfrageparametern (auch für die CPE-API).
+pub(crate) fn url_mit(basis: &str, abfrage: &[(&str, String)]) -> String {
+    let Ok(mut u) = Url::parse(basis) else {
+        // Ungültige Basis: der Abruf scheitert dann mit klarer Meldung.
+        return basis.to_owned();
+    };
+    {
+        let mut q = u.query_pairs_mut();
+        for (k, v) in abfrage {
+            q.append_pair(k, v);
+        }
+    }
+    u.to_string()
 }
 
 /// Quartal `JJJJ-Qn` als (Beginn, Ende).
@@ -213,6 +223,18 @@ pub fn aktuelle_quartale(heute: Date, nachlauf: u32) -> Vec<String> {
     alle
 }
 
+/// Die laufende ISO-Woche und die `anzahl − 1` davor als (Montag, Sonntag),
+/// jüngste zuerst.
+pub fn aktuelle_wochen(heute: Date, anzahl: u32) -> Vec<(Date, Date)> {
+    let montag = heute - time::Duration::days(i64::from(heute.weekday().number_days_from_monday()));
+    (0..i64::from(anzahl))
+        .map(|i| {
+            let mo = montag - time::Duration::weeks(i);
+            (mo, mo + time::Duration::days(6))
+        })
+        .collect()
+}
+
 fn nvd_zeit(z: OffsetDateTime) -> String {
     z.format(format_description!(
         "[year]-[month]-[day]T[hour]:[minute]:[second].[subsecond digits:3]Z"
@@ -254,41 +276,48 @@ fn datum_aus(wert: &str) -> Result<Date, AbrufFehler> {
     parser::zeit::datum(wert.get(..10).unwrap_or(wert)).map_err(zerlegfehler)
 }
 
-impl Nvd {
-    /// Beginn der Änderungsabfrage: letzter Erfolg dieses Parametersatzes minus
-    /// Überlappung, sonst `tage` zurück.
-    async fn aenderungsbeginn(&self, p: &Value) -> Result<OffsetDateTime, AbrufFehler> {
-        let jetzt = self.uhr.jetzt();
-        let tage = p
-            .get("tage")
-            .and_then(Value::as_u64)
-            .unwrap_or(8)
-            .clamp(1, MAX_RUECKBLICK_TAGE as u64);
-        let ueberlappung = p
-            .get("ueberlappung_s")
-            .and_then(Value::as_u64)
-            .unwrap_or(UEBERLAPPUNG_S)
-            .min(30 * 86400);
-        let letzter = match &self.buch {
-            Some(b) => b
-                .letzter_erfolg(&self.quelle, p)
-                .await
-                .map_err(|e| AbrufFehler::Abruf {
-                    url: "datenbank".into(),
-                    grund: format!("letzter Erfolg: {e}"),
-                })?,
-            None => None,
-        };
-        Ok(match letzter {
-            Some(t) => {
-                let beginn = t - time::Duration::seconds(ueberlappung as i64);
-                tracing::info!(quelle = %self.quelle, letzter_erfolg = %t, "Änderungen seit letztem Erfolg");
-                beginn
-            }
-            None => jetzt - time::Duration::days(tage as i64),
-        })
-    }
+/// Beginn einer Änderungsabfrage (`lastModStartDate`): letzter Erfolg des
+/// Parametersatzes `p` laut `buch` minus Überlappung (`ueberlappung_s`,
+/// Standard [`UEBERLAPPUNG_S`]), sonst `tage` (Standard 8) vor `jetzt`.
+/// Gemeinsam für die CVE- und die CPE-API.
+pub(crate) async fn aenderungsbeginn(
+    buch: Option<&Arc<dyn IntakeBuch>>,
+    quelle: &str,
+    p: &Value,
+    jetzt: OffsetDateTime,
+    tage_standard: u64,
+) -> Result<OffsetDateTime, AbrufFehler> {
+    let tage = p
+        .get("tage")
+        .and_then(Value::as_u64)
+        .unwrap_or(tage_standard)
+        .clamp(1, MAX_RUECKBLICK_TAGE as u64);
+    let ueberlappung = p
+        .get("ueberlappung_s")
+        .and_then(Value::as_u64)
+        .unwrap_or(UEBERLAPPUNG_S)
+        .min(30 * 86400);
+    let letzter = match buch {
+        Some(b) => b
+            .letzter_erfolg(quelle, p)
+            .await
+            .map_err(|e| AbrufFehler::Abruf {
+                url: "datenbank".into(),
+                grund: format!("letzter Erfolg: {e}"),
+            })?,
+        None => None,
+    };
+    Ok(match letzter {
+        Some(t) => {
+            let beginn = t - time::Duration::seconds(ueberlappung as i64);
+            tracing::info!(quelle, letzter_erfolg = %t, "Änderungen seit letztem Erfolg");
+            beginn
+        }
+        None => jetzt - time::Duration::days(tage as i64),
+    })
+}
 
+impl Nvd {
     fn seiten_zu(
         &self,
         p: &Value,
@@ -318,6 +347,19 @@ impl Nvd {
                 Ok(aktuelle_quartale(self.uhr.jetzt().date(), nachlauf)
                     .iter()
                     .filter_map(|q| quartal(q))
+                    .map(|(von, bis)| self.zahl_anfrage(von, bis))
+                    .collect())
+            }
+            Some("wochen_aktuell") => {
+                let wochen = match p.get("wochen") {
+                    None => 12,
+                    Some(v) => v
+                        .as_u64()
+                        .filter(|n| (1..=520).contains(n))
+                        .ok_or_else(falsch)?,
+                };
+                Ok(aktuelle_wochen(self.uhr.jetzt().date(), wochen as u32)
+                    .into_iter()
                     .map(|(von, bis)| self.zahl_anfrage(von, bis))
                     .collect())
             }
@@ -371,7 +413,10 @@ impl Abrufer for Nvd {
                 && p.get("cve").is_none()
                 && p.get("quartal").is_none()
             {
-                Some(self.aenderungsbeginn(p).await?)
+                Some(
+                    aenderungsbeginn(self.buch.as_ref(), &self.quelle, p, self.uhr.jetzt(), 8)
+                        .await?,
+                )
             } else {
                 None
             };
@@ -475,6 +520,23 @@ mod tests {
             assert_eq!(aktuelle_quartale(heute, 6), erwartet, "{heute}");
         }
         assert_eq!(aktuelle_quartale(date!(2026 - 12 - 14), 0), vec!["2026-Q4"]);
+    }
+
+    #[test]
+    fn wochen_montag_bis_sonntag() {
+        let w = aktuelle_wochen(date!(2026 - 12 - 20), 3);
+        assert_eq!(
+            w,
+            vec![
+                (date!(2026 - 12 - 14), date!(2026 - 12 - 20)),
+                (date!(2026 - 12 - 07), date!(2026 - 12 - 13)),
+                (date!(2026 - 11 - 30), date!(2026 - 12 - 06)),
+            ]
+        );
+        assert_eq!(
+            aktuelle_wochen(date!(2027 - 01 - 01), 1),
+            vec![(date!(2026 - 12 - 28), date!(2027 - 01 - 03))]
+        );
     }
 
     #[test]
