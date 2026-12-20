@@ -47,6 +47,8 @@ quellwerk-admin frische
 
 Referenzdaten für andere Werkzeuge (z. B. YADS): `GET /v1/cve?ids=CVE-…,CVE-…` liefert bis zu 100 CVEs auf einmal mit den jüngsten Sätzen aus `cve_org`, `nvd` und `cisa_kev` (andere Quellen über `quellen=`, VulnCheck nur ausdrücklich), dazu den letzten Erfolg je Quelle und ein `ETag` für `If-None-Match` (304). Unbekannte CVEs stehen mit leerer Liste da; der Konsument fragt sie dann selbst ab. EPSS und eine Produktsuche bietet quellwerk noch nicht. Schlüssel dafür nur mit Recht `lesen`, z. B. `quellwerk-admin schluessel anlegen yads --rechte lesen`.
 
+Blättern in `GET /v1/quellen/<q>/aenderungen` und `/liste`: Ist eine Seite voll (`limit` erreicht), steht in der Antwort `naechster_cursor`; die nächste Seite holt man mit denselben Parametern und `cursor=<naechster_cursor>` (bei `/aenderungen` darf `seit` dann fehlen), bis kein Cursor mehr kommt. Nie die letzte Abrufzeit als neues `seit` nehmen: Ein Abruf schreibt viele Sätze mit derselben Abrufzeit, und `seit` ist exklusiv, der Rest dieses Abrufs ginge verloren. Der Cursor merkt sich Abrufzeit und Schlüssel des letzten Satzes. Mit `praefix=` filtert man auf Schlüssel mit diesem Anfang, z. B. `praefix=CVE-`, um bei `nvd` die Zählsätze `quartal:*` zu überspringen.
+
 Ein neuer Schlüssel wird erzeugt und einmal ausgegeben oder aus `QUELLWERK_NEUER_SCHLUESSEL` übernommen; gespeichert wird nur sein Hash. Der Dienst startet nicht, solange Migrationen fehlen. Protokoll nach stderr, unter journald mit Priorität für den logsink-Weiterleiter; Stufe aus `QUELLWERK_LOG` (Standard `info`). SIGTERM beendet geordnet (`auslauf_s`).
 
 ## Oberfläche (Web und Terminal)

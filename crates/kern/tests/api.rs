@@ -725,3 +725,173 @@ async fn cve_sammelabfrage() {
     .unwrap();
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+/// Folgt `naechster_cursor` bis zur letzten Seite und sammelt die Schlüssel.
+async fn alle_seiten(app: &Router, basis: &str) -> Vec<String> {
+    let mut schluessel = Vec::new();
+    let mut pfad = basis.to_owned();
+    for _ in 0..20 {
+        let (s, a) = aufruf(app, Method::GET, &pfad, Some(LESEN), None).await;
+        assert_eq!(s, StatusCode::OK, "{pfad}: {a}");
+        let daten = a["daten"].as_array().unwrap();
+        assert!(daten.len() <= 2, "{pfad}: {a}");
+        schluessel.extend(
+            daten
+                .iter()
+                .map(|d| d["schluessel"].as_str().unwrap().to_owned()),
+        );
+        match a["naechster_cursor"].as_str() {
+            Some(c) => {
+                assert_eq!(daten.len(), 2, "Cursor nur bei voller Seite: {a}");
+                pfad = format!("{basis}&cursor={c}");
+            }
+            None => return schluessel,
+        }
+    }
+    panic!("{basis}: Blättern endet nicht");
+}
+
+/// Blättern per Cursor mit Präfix-Filter: `/aenderungen` und `/liste` liefern
+/// alle Sätze eines Abrufs (gleiche Abrufzeit) genau einmal, ohne die vom
+/// Präfix ausgeschlossenen Zählsätze; falsche Cursor und fehlender Anfang 400.
+#[tokio::test]
+#[ignore = "braucht DATABASE_URL (PostgreSQL 16 + TimescaleDB)"]
+async fn blaettern_mit_cursor_und_praefix() {
+    let url = std::env::var("DATABASE_URL").expect("DATABASE_URL");
+    let basis = PgConnectOptions::from_str(&url).unwrap();
+    let name = format!("qw_kern_cursor_{}", std::process::id());
+    let mut admin = basis.connect().await.unwrap();
+    sqlx::raw_sql(AssertSqlSafe(format!("CREATE DATABASE {name}")))
+        .execute(&mut admin)
+        .await
+        .unwrap();
+    let pool = PgPoolOptions::new()
+        .max_connections(4)
+        .connect_with(basis.clone().database(&name))
+        .await
+        .unwrap();
+    let speicher = Speicher::aus_pool(pool);
+    speicher.migrieren().await.unwrap();
+    let konfig = Konfig::aus_text(KONFIG).unwrap();
+    quellen_anlegen(&speicher, &konfig).await.unwrap();
+    let dir = std::env::temp_dir().join(format!("quellwerk_kern_cursor_{}", std::process::id()));
+    let rohablage = Arc::new(Rohablage::neu(&dir).unwrap());
+    let uhr: Arc<dyn Uhr> = Arc::new(Systemuhr);
+    let buch: Arc<dyn IntakeBuch> = Arc::new(DbBuch {
+        speicher: speicher.clone(),
+    });
+    let planer = Planer::neu(
+        Arc::new(konfig.limits()),
+        Arc::new(DbAblage {
+            speicher: speicher.clone(),
+            rohablage: Arc::clone(&rohablage),
+        }),
+        Arc::clone(&buch),
+        Arc::clone(&uhr),
+        konfig.planer_konfig(),
+    );
+
+    // Ein Abruf: fünf CVEs und ein Zählsatz, alle mit derselben Abrufzeit
+    // und derselben Quellzeit.
+    let jetzt = time::OffsetDateTime::now_utc();
+    let abgerufen = jetzt - time::Duration::hours(2);
+    let quellzeit = jetzt - time::Duration::hours(3);
+    let cves: Vec<String> = (1..=5).map(|i| format!("CVE-2026-000{i}")).collect();
+    let saetze: Vec<speicher::NeuerRohsatz> = cves
+        .iter()
+        .map(String::as_str)
+        .chain(["quartal:2026-Q4"])
+        .map(|k| speicher::NeuerRohsatz {
+            quelle_id: "test_q".into(),
+            schluessel: k.into(),
+            quellzeit: Some(quellzeit),
+            inhalt: json!({ "id": k }),
+            rohdatei_id: None,
+        })
+        .collect();
+    speicher
+        .rohsaetze_schreiben(abgerufen, &saetze)
+        .await
+        .unwrap();
+    speicher
+        .schluessel_anlegen("leser", &schluessel_hash(LESEN), &[Recht::Lesen], None)
+        .await
+        .unwrap()
+        .unwrap();
+    let app = router(Arc::new(ApiZustand {
+        speicher: speicher.clone(),
+        rohablage,
+        planer,
+        buch,
+        uhr,
+        max_warten: Duration::from_secs(2),
+    }));
+
+    // 1. /aenderungen: Seiten zu zwei, nur CVEs, jede genau einmal, sortiert.
+    let gesehen = alle_seiten(
+        &app,
+        "/v1/quellen/test_q/aenderungen?seit=2000-01-01T00:00:00Z&praefix=CVE-&limit=2",
+    )
+    .await;
+    assert_eq!(gesehen, cves);
+    // Cursor allein (ohne seit) reicht für Folgeseiten.
+    let (s, a) = aufruf(
+        &app,
+        Method::GET,
+        "/v1/quellen/test_q/aenderungen?seit=2000-01-01T00:00:00Z&praefix=CVE-&limit=2",
+        Some(LESEN),
+        None,
+    )
+    .await;
+    assert_eq!(s, StatusCode::OK, "{a}");
+    let c = a["naechster_cursor"].as_str().expect("Cursor fehlt");
+    let gesehen = alle_seiten(
+        &app,
+        &format!("/v1/quellen/test_q/aenderungen?praefix=CVE-&limit=2&cursor={c}"),
+    )
+    .await;
+    assert_eq!(gesehen, cves[2..]);
+
+    // 2. /liste: dasselbe über die Zeitreihe.
+    let gesehen = alle_seiten(
+        &app,
+        "/v1/quellen/test_q/liste?von=2000-01-01T00:00:00Z&praefix=CVE-&limit=2",
+    )
+    .await;
+    assert_eq!(gesehen, cves);
+
+    // 3. Ohne Präfix ist der Zählsatz dabei (Gegenprobe zum Filter).
+    let (s, a) = aufruf(
+        &app,
+        Method::GET,
+        "/v1/quellen/test_q/aenderungen?seit=2000-01-01T00:00:00Z&limit=10",
+        Some(LESEN),
+        None,
+    )
+    .await;
+    assert_eq!(s, StatusCode::OK, "{a}");
+    assert_eq!(a["daten"].as_array().unwrap().len(), 6, "{a}");
+    assert!(a.get("naechster_cursor").is_none(), "Seite nicht voll: {a}");
+
+    // 4. Fehler: unsinniger Cursor, weder seit noch cursor, leerer Präfix.
+    for p in [
+        "/v1/quellen/test_q/aenderungen?cursor=kaputt&limit=2",
+        "/v1/quellen/test_q/aenderungen?cursor=7a7a&limit=2",
+        "/v1/quellen/test_q/aenderungen?limit=2",
+        "/v1/quellen/test_q/aenderungen?seit=2000-01-01T00:00:00Z&praefix=",
+        "/v1/quellen/test_q/liste?von=2000-01-01T00:00:00Z&cursor=kaputt",
+    ] {
+        let (s, a) = aufruf(&app, Method::GET, p, Some(LESEN), None).await;
+        assert_eq!(s, StatusCode::BAD_REQUEST, "{p}: {a}");
+        assert!(a["fehler"].is_string(), "{p}: {a}");
+    }
+
+    speicher.pool().close().await;
+    sqlx::raw_sql(AssertSqlSafe(format!(
+        "DROP DATABASE IF EXISTS {name} WITH (FORCE)"
+    )))
+    .execute(&mut admin)
+    .await
+    .unwrap();
+    let _ = std::fs::remove_dir_all(&dir);
+}
