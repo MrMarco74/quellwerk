@@ -3,6 +3,7 @@
 
 pub mod ablage;
 pub mod api;
+pub mod cursor;
 pub mod intake;
 pub mod konfig;
 pub mod mcp;

@@ -195,13 +195,17 @@ impl Speicher {
     }
 
     /// Zeitreihe nach Quellzeit im Fenster `[von, bis)`, optional für einen
-    /// Schlüssel. Versionen ohne Quellzeit fehlen. Höchstens `limit` Sätze.
+    /// Schlüssel und nur für Schlüssel mit `praefix`. Versionen ohne Quellzeit
+    /// fehlen. Sortiert nach `(quellzeit, schluessel, abgerufen_von)`; mit
+    /// `nach` (letzte Zeile der Vorseite) beginnt die Seite strikt danach.
+    /// Höchstens `limit` Sätze.
     pub async fn zeitreihe(
         &self,
         quelle: &str,
-        schluessel: Option<&str>,
+        filter: &SatzFilter<'_>,
         von: OffsetDateTime,
         bis: OffsetDateTime,
+        nach: Option<&ZeitreiheCursor>,
         limit: i64,
     ) -> Ergebnis<Vec<Rohsatz>> {
         let sql = concat!(
@@ -211,26 +215,42 @@ impl Speicher {
                FROM rohsatz r
                JOIN rohsatz_stand s ON s.quelle_id = r.quelle_id AND s.schluessel = r.schluessel
               WHERE r.quelle_id = $1 AND ($2::text IS NULL OR r.schluessel = $2)
-                AND r.quellzeit >= $3 AND r.quellzeit < $4
+                AND ($3::text IS NULL OR starts_with(r.schluessel, $3))
+                AND r.quellzeit >= $4 AND r.quellzeit < $5
+                AND ($6::timestamptz IS NULL
+                     OR (r.quellzeit, r.schluessel, r.abgerufen_von) > ($6::timestamptz, $7::text, $8::timestamptz))
               ORDER BY r.quellzeit, r.schluessel, r.abgerufen_von
-              LIMIT $5"
+              LIMIT $9"
         );
         Ok(sqlx::query_as(sql)
             .bind(quelle)
-            .bind(schluessel)
+            .bind(filter.schluessel)
+            .bind(filter.praefix)
             .bind(von)
             .bind(bis)
+            .bind(nach.map(|c| c.quellzeit))
+            .bind(nach.map(|c| c.schluessel.as_str()))
+            .bind(nach.map(|c| c.abgerufen_von))
             .bind(limit)
             .fetch_all(&self.pool)
             .await?)
     }
 
     /// Versionen einer Quelle, die nach `seit` (Abrufzeit) entstanden sind,
-    /// älteste zuerst, höchstens `limit`.
+    /// älteste zuerst (`abgerufen_von, schluessel`), höchstens `limit`, nur
+    /// Schlüssel mit `praefix`.
+    ///
+    /// Alle Sätze eines Abrufs teilen sich dasselbe `abgerufen_von`. Ohne
+    /// `nach_schluessel` gilt `abgerufen_von > seit`; mit `nach_schluessel`
+    /// (letzte Zeile der Vorseite, `seit` = deren Abrufzeit) beginnt die Seite
+    /// strikt nach `(seit, nach_schluessel)`. So geht beim Blättern nichts
+    /// verloren, auch wenn ein Abruf mehr als `limit` Versionen erzeugt hat.
     pub async fn aenderungen_seit(
         &self,
         quelle: &str,
         seit: OffsetDateTime,
+        nach_schluessel: Option<&str>,
+        praefix: Option<&str>,
         limit: i64,
     ) -> Ergebnis<Vec<Rohsatz>> {
         let sql = concat!(
@@ -239,17 +259,39 @@ impl Speicher {
             "
                FROM rohsatz r
                JOIN rohsatz_stand s ON s.quelle_id = r.quelle_id AND s.schluessel = r.schluessel
-              WHERE r.quelle_id = $1 AND r.abgerufen_von > $2
+              WHERE r.quelle_id = $1
+                AND (($3::text IS NULL AND r.abgerufen_von > $2)
+                     OR ($3::text IS NOT NULL AND (r.abgerufen_von, r.schluessel) > ($2, $3)))
+                AND ($4::text IS NULL OR starts_with(r.schluessel, $4))
               ORDER BY r.abgerufen_von, r.schluessel
-              LIMIT $3"
+              LIMIT $5"
         );
         Ok(sqlx::query_as(sql)
             .bind(quelle)
             .bind(seit)
+            .bind(nach_schluessel)
+            .bind(praefix)
             .bind(limit)
             .fetch_all(&self.pool)
             .await?)
     }
+}
+
+/// Filter auf Schlüssel für Listenabfragen.
+#[derive(Debug, Clone, Copy, Default)]
+pub struct SatzFilter<'a> {
+    /// Genau dieser Schlüssel.
+    pub schluessel: Option<&'a str>,
+    /// Nur Schlüssel mit diesem Anfang, z. B. `CVE-` (ohne `quartal:*`).
+    pub praefix: Option<&'a str>,
+}
+
+/// Letzte Zeile einer Seite der Zeitreihe; die nächste Seite beginnt danach.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ZeitreiheCursor {
+    pub quellzeit: OffsetDateTime,
+    pub schluessel: String,
+    pub abgerufen_von: OffsetDateTime,
 }
 
 impl Speicher {

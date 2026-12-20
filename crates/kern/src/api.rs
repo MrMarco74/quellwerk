@@ -30,7 +30,12 @@ use modell::Recht;
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
-use speicher::{NeueBewertung, QuelleInfo, Rohablage, RohdateiInfo, Rohsatz, Speicher, Zugang};
+use speicher::{
+    NeueBewertung, QuelleInfo, Rohablage, RohdateiInfo, Rohsatz, SatzFilter, Speicher,
+    ZeitreiheCursor, Zugang,
+};
+
+use crate::cursor::{AenderungCursor, zeitreihe_kodieren, zeitreihe_lesen};
 use time::OffsetDateTime;
 use time::serde::rfc3339;
 
@@ -252,6 +257,9 @@ pub struct Liste<T> {
     pub abgeschnitten: bool,
     #[serde(with = "rfc3339")]
     pub abgefragt_am: OffsetDateTime,
+    /// Bei abgeschnittenen Listen mit Blättern: Cursor für die nächste Seite.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub naechster_cursor: Option<String>,
     pub daten: Vec<T>,
 }
 
@@ -260,8 +268,67 @@ fn liste_aus<T>(daten: Vec<T>, limit: Option<i64>, jetzt: OffsetDateTime) -> axu
         anzahl: daten.len(),
         abgeschnitten: limit.is_some_and(|l| daten.len() as i64 >= l),
         abgefragt_am: jetzt,
+        naechster_cursor: None,
         daten,
     })
+}
+
+/// Längster zulässiger Präfix-Filter.
+const PRAEFIX_MAX: usize = 200;
+
+/// Prüft den Präfix-Filter (nicht leer, begrenzt).
+pub fn praefix_pruefen(p: Option<&str>) -> Ergebnis<Option<&str>> {
+    match p {
+        Some(p) if p.is_empty() || p.len() > PRAEFIX_MAX => Err(ApiFehler::Ungueltig(format!(
+            "praefix: 1 bis {PRAEFIX_MAX} Zeichen"
+        ))),
+        p => Ok(p),
+    }
+}
+
+/// Ausgangspunkt für `/aenderungen`: Cursor der Vorseite oder `seit`.
+pub fn aenderung_start(
+    seit: Option<OffsetDateTime>,
+    cursor: Option<&str>,
+) -> Ergebnis<(OffsetDateTime, Option<String>)> {
+    match (cursor, seit) {
+        (Some(c), _) => {
+            let c = AenderungCursor::lesen(c)
+                .ok_or_else(|| ApiFehler::Ungueltig("cursor ungültig".into()))?;
+            Ok((c.abgerufen_von, Some(c.schluessel)))
+        }
+        (None, Some(t)) => Ok((t, None)),
+        (None, None) => Err(ApiFehler::Ungueltig("seit oder cursor fehlt".into())),
+    }
+}
+
+/// Cursor der nächsten Seite von `/aenderungen`, wenn `limit` erreicht ist.
+pub fn aenderung_weiter(saetze: &[Rohsatz], limit: i64) -> Option<String> {
+    let letzte = saetze.last().filter(|_| saetze.len() as i64 >= limit)?;
+    Some(
+        AenderungCursor {
+            abgerufen_von: letzte.abgerufen_von,
+            schluessel: letzte.schluessel.clone(),
+        }
+        .kodieren(),
+    )
+}
+
+/// Cursor der Vorseite von `/liste` lesen.
+pub fn zeitreihe_start(cursor: Option<&str>) -> Ergebnis<Option<ZeitreiheCursor>> {
+    cursor
+        .map(|c| zeitreihe_lesen(c).ok_or_else(|| ApiFehler::Ungueltig("cursor ungültig".into())))
+        .transpose()
+}
+
+/// Cursor der nächsten Seite von `/liste`, wenn `limit` erreicht ist.
+pub fn zeitreihe_weiter(saetze: &[Rohsatz], limit: i64) -> Option<String> {
+    let letzte = saetze.last().filter(|_| saetze.len() as i64 >= limit)?;
+    Some(zeitreihe_kodieren(&ZeitreiheCursor {
+        quellzeit: letzte.quellzeit?,
+        schluessel: letzte.schluessel.clone(),
+        abgerufen_von: letzte.abgerufen_von,
+    }))
 }
 
 /// Stammdaten der Quelle als Teil jeder Herkunft.
@@ -769,8 +836,10 @@ async fn stand(
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct SeitAbfrage {
-    #[serde(with = "rfc3339")]
-    seit: OffsetDateTime,
+    #[serde(default, with = "rfc3339::option")]
+    seit: Option<OffsetDateTime>,
+    cursor: Option<String>,
+    praefix: Option<String>,
     limit: Option<i64>,
 }
 
@@ -782,8 +851,16 @@ async fn aenderungen(
 ) -> Ergebnis<Response> {
     quelle_pruefen(&z, &quelle).await?;
     let l = limit(a.limit)?;
-    let saetze = z.speicher.aenderungen_seit(&quelle, a.seit, l).await?;
-    Ok(satz_liste(&z, saetze, Some(l)).await?.into_response())
+    let praefix = praefix_pruefen(a.praefix.as_deref())?;
+    let (seit, nach) = aenderung_start(a.seit, a.cursor.as_deref())?;
+    let saetze = z
+        .speicher
+        .aenderungen_seit(&quelle, seit, nach.as_deref(), praefix, l)
+        .await?;
+    let weiter = aenderung_weiter(&saetze, l);
+    let mut liste = satz_liste(&z, saetze, Some(l)).await?;
+    liste.0.naechster_cursor = weiter;
+    Ok(liste.into_response())
 }
 
 #[derive(Deserialize)]
@@ -794,6 +871,8 @@ struct FensterAbfrage {
     #[serde(default, with = "rfc3339::option")]
     bis: Option<OffsetDateTime>,
     schluessel: Option<String>,
+    praefix: Option<String>,
+    cursor: Option<String>,
     limit: Option<i64>,
 }
 
@@ -806,11 +885,19 @@ async fn liste(
     quelle_pruefen(&z, &quelle).await?;
     let l = limit(a.limit)?;
     let bis = a.bis.unwrap_or_else(|| z.uhr.jetzt());
+    let filter = SatzFilter {
+        schluessel: a.schluessel.as_deref(),
+        praefix: praefix_pruefen(a.praefix.as_deref())?,
+    };
+    let nach = zeitreihe_start(a.cursor.as_deref())?;
     let saetze = z
         .speicher
-        .zeitreihe(&quelle, a.schluessel.as_deref(), a.von, bis, l)
+        .zeitreihe(&quelle, &filter, a.von, bis, nach.as_ref(), l)
         .await?;
-    Ok(satz_liste(&z, saetze, Some(l)).await?.into_response())
+    let weiter = zeitreihe_weiter(&saetze, l);
+    let mut liste = satz_liste(&z, saetze, Some(l)).await?;
+    liste.0.naechster_cursor = weiter;
+    Ok(liste.into_response())
 }
 
 #[derive(Deserialize)]

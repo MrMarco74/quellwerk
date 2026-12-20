@@ -155,9 +155,15 @@ paths:
   /v1/quellen/{quelle}/aenderungen:
     get:
       summary: Änderungen seit (neue Versionen nach Abrufzeit), älteste zuerst
+      description: |
+        Ist die Seite voll, steht in `naechster_cursor` der Cursor für die
+        nächste Seite. Blättern nur über `cursor`, nie über `seit` mit der
+        letzten Abrufzeit: Sätze eines Abrufs teilen die Abrufzeit.
       parameters:
         - { $ref: "#/components/parameters/Quelle" }
-        - { name: seit, in: query, required: true, schema: { type: string, format: date-time } }
+        - { name: seit, in: query, required: false, description: "Pflicht ohne cursor", schema: { type: string, format: date-time } }
+        - { $ref: "#/components/parameters/Cursor" }
+        - { $ref: "#/components/parameters/Praefix" }
         - { $ref: "#/components/parameters/Limit" }
       responses:
         "200":
@@ -181,6 +187,8 @@ paths:
         - { name: von, in: query, required: true, schema: { type: string, format: date-time } }
         - { name: bis, in: query, required: false, description: "Standard: jetzt", schema: { type: string, format: date-time } }
         - { name: schluessel, in: query, required: false, schema: { type: string } }
+        - { $ref: "#/components/parameters/Praefix" }
+        - { $ref: "#/components/parameters/Cursor" }
         - { $ref: "#/components/parameters/Limit" }
       responses:
         "200":
@@ -325,6 +333,10 @@ components:
       description: Werkzeugschlüssel `qw_…`; nur der Hash liegt in quellwerk.
 
   parameters:
+    Cursor:
+      { name: cursor, in: query, required: false, description: "naechster_cursor der Vorseite (undurchsichtig)", schema: { type: string, maxLength: 2048 } }
+    Praefix:
+      { name: praefix, in: query, required: false, description: "nur Schlüssel mit diesem Anfang, z. B. CVE- (ohne NVD-Zählsätze quartal:*)", schema: { type: string, minLength: 1, maxLength: 200 } }
     Quelle:
       { name: quelle, in: path, required: true, schema: { type: string, pattern: "^[a-z0-9_]+$" }, example: cisa_kev }
     Stichtag:
@@ -432,6 +444,7 @@ components:
         - type: object
           required: [daten]
           properties:
+            naechster_cursor: { type: string, description: "nur bei voller Seite von /aenderungen und /liste" }
             daten: { type: array, items: { $ref: "#/components/schemas/Satz" } }
 
     CveSammlung:

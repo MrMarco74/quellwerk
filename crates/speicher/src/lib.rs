@@ -33,7 +33,7 @@ pub use import::{ImportAbgleich, ImportErgebnis, MARKE as IMPORT_MARKE, ist_impo
 pub use intake::{IntakeZeile, NeueIntakeAnfrage, VERWAIST};
 pub use pruefsumme::pruefsumme;
 pub use rohablage::{Abgelegt, NeueRohdatei, Rohablage, dateiname};
-pub use rohsatz::{NeuerRohsatz, Rohsatz, SchreibErgebnis};
+pub use rohsatz::{NeuerRohsatz, Rohsatz, SatzFilter, SchreibErgebnis, ZeitreiheCursor};
 pub use schluessel::{
     SCHLUESSEL_PRAEFIX, SchluesselFehler, SchluesselInfo, Zugang, schluessel_hash,
 };

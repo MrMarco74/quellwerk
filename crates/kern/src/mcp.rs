@@ -406,8 +406,10 @@ struct StichtagArg {
 #[serde(deny_unknown_fields)]
 struct SeitArg {
     quelle: String,
-    #[serde(with = "rfc3339")]
-    seit: OffsetDateTime,
+    #[serde(default, with = "rfc3339::option")]
+    seit: Option<OffsetDateTime>,
+    cursor: Option<String>,
+    praefix: Option<String>,
     limit: Option<i64>,
 }
 
@@ -420,6 +422,8 @@ struct FensterArg {
     #[serde(default, with = "rfc3339::option")]
     bis: Option<OffsetDateTime>,
     schluessel: Option<String>,
+    praefix: Option<String>,
+    cursor: Option<String>,
     limit: Option<i64>,
 }
 
@@ -439,6 +443,7 @@ impl McpZustand {
             anzahl: daten.len(),
             abgeschnitten: limit.is_some_and(|l| daten.len() as i64 >= l),
             abgefragt_am: self.uhr.jetzt(),
+            naechster_cursor: None,
             daten,
         };
         serde_json::to_value(liste).map_err(|e| ApiFehler::Intern(e.to_string()))
@@ -453,6 +458,20 @@ impl McpZustand {
             .collect();
         let daten: Vec<Satz> = saetze_einhuellen(&self.speicher, saetze).await?;
         self.liste(daten, limit)
+    }
+
+    /// Wie `saetze`, mit Cursor für die nächste Seite.
+    async fn saetze_mit_cursor(
+        &self,
+        saetze: Vec<speicher::Rohsatz>,
+        limit: Option<i64>,
+        weiter: Option<String>,
+    ) -> Ergebnis<Value> {
+        let mut v = self.saetze(saetze, limit).await?;
+        if let (Some(c), Some(o)) = (weiter, v.as_object_mut()) {
+            o.insert("naechster_cursor".into(), Value::String(c));
+        }
+        Ok(v)
     }
 }
 
@@ -518,18 +537,29 @@ async fn aufrufen(z: &McpZustand, name: &str, args: Value) -> Ergebnis<Value> {
             let a: SeitArg = argumente(args)?;
             z.quelle_pruefen(&a.quelle)?;
             let l = mcp_limit(a.limit)?;
-            let saetze = s.aenderungen_seit(&a.quelle, a.seit, l).await?;
-            z.saetze(saetze, Some(l)).await
+            let praefix = crate::api::praefix_pruefen(a.praefix.as_deref())?;
+            let (seit, nach) = crate::api::aenderung_start(a.seit, a.cursor.as_deref())?;
+            let saetze = s
+                .aenderungen_seit(&a.quelle, seit, nach.as_deref(), praefix, l)
+                .await?;
+            let weiter = crate::api::aenderung_weiter(&saetze, l);
+            z.saetze_mit_cursor(saetze, Some(l), weiter).await
         }
         "qw_liste" => {
             let a: FensterArg = argumente(args)?;
             z.quelle_pruefen(&a.quelle)?;
             let l = mcp_limit(a.limit)?;
             let bis = a.bis.unwrap_or_else(|| z.uhr.jetzt());
+            let filter = speicher::SatzFilter {
+                schluessel: a.schluessel.as_deref(),
+                praefix: crate::api::praefix_pruefen(a.praefix.as_deref())?,
+            };
+            let nach = crate::api::zeitreihe_start(a.cursor.as_deref())?;
             let saetze = s
-                .zeitreihe(&a.quelle, a.schluessel.as_deref(), a.von, bis, l)
+                .zeitreihe(&a.quelle, &filter, a.von, bis, nach.as_ref(), l)
                 .await?;
-            z.saetze(saetze, Some(l)).await
+            let weiter = crate::api::zeitreihe_weiter(&saetze, l);
+            z.saetze_mit_cursor(saetze, Some(l), weiter).await
         }
         _ => Err(ApiFehler::Unbekannt(format!("Werkzeug {name}"))),
     }

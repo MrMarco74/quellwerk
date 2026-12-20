@@ -16,7 +16,7 @@ mod gemeinsam;
 
 use gemeinsam::{TestDb, satz, tag};
 use serde_json::json;
-use speicher::{NeueBewertung, SchreibErgebnis, Speicher};
+use speicher::{NeueBewertung, SatzFilter, SchreibErgebnis, Speicher, ZeitreiheCursor};
 use sqlx::postgres::PgPoolOptions;
 use sqlx::{AssertSqlSafe, ConnectOptions};
 use time::{Duration, OffsetDateTime};
@@ -186,7 +186,14 @@ async fn zeitreihe_nach_quellzeit_und_aenderungen_seit() {
     .unwrap();
 
     let reihe = s
-        .zeitreihe("test_kev", None, tag(1), tag(9), 1000)
+        .zeitreihe(
+            "test_kev",
+            &SatzFilter::default(),
+            tag(1),
+            tag(9),
+            None,
+            1000,
+        )
         .await
         .unwrap();
     let r: Vec<_> = reihe
@@ -198,22 +205,94 @@ async fn zeitreihe_nach_quellzeit_und_aenderungen_seit() {
         vec![("CVE-C", tag(1)), ("CVE-A", tag(2)), ("CVE-B", tag(8))]
     );
     let nur_b = s
-        .zeitreihe("test_kev", Some("CVE-B"), tag(1), tag(20), 1000)
+        .zeitreihe(
+            "test_kev",
+            &SatzFilter {
+                schluessel: Some("CVE-B"),
+                praefix: None,
+            },
+            tag(1),
+            tag(20),
+            None,
+            1000,
+        )
         .await
         .unwrap();
     assert_eq!(nur_b.len(), 2);
 
-    let seit = s.aenderungen_seit("test_kev", tag(10), 1000).await.unwrap();
+    let seit = s
+        .aenderungen_seit("test_kev", tag(10), None, None, 1000)
+        .await
+        .unwrap();
     let neu: Vec<_> = seit.iter().map(|r| r.schluessel.as_str()).collect();
     assert_eq!(neu, vec!["CVE-B", "CVE-C"]);
     assert_eq!(
-        s.aenderungen_seit("test_kev", tag(9), 1000)
+        s.aenderungen_seit("test_kev", tag(9), None, None, 1000)
             .await
             .unwrap()
             .len(),
         4
     );
 
+    db.aufraeumen().await;
+}
+
+#[tokio::test]
+#[ignore = "braucht DATABASE_URL (PostgreSQL 16 + TimescaleDB)"]
+async fn blaettern_ohne_verlust_bei_gleicher_abrufzeit() {
+    let db = TestDb::neu().await;
+    let s = &db.speicher;
+    // Ein Abruf mit 7 CVEs und einem Zählsatz: alle teilen die Abrufzeit.
+    let mut saetze: Vec<_> = (0..7)
+        .map(|i| satz(&format!("CVE-{i}"), json!({"n": i}), Some(tag(3))))
+        .collect();
+    saetze.push(satz("quartal:2026-Q4", json!({"n": 1}), Some(tag(3))));
+    s.rohsaetze_schreiben(tag(5), &saetze).await.unwrap();
+
+    // /aenderungen seitenweise mit Limit 3 und Präfix-Filter.
+    let mut gesehen = Vec::new();
+    let mut nach: Option<String> = None;
+    let mut seit = tag(4);
+    for _ in 0..10 {
+        let seite = s
+            .aenderungen_seit("test_kev", seit, nach.as_deref(), Some("CVE-"), 3)
+            .await
+            .unwrap();
+        gesehen.extend(seite.iter().map(|r| r.schluessel.clone()));
+        if seite.len() < 3 {
+            break;
+        }
+        let l = seite.last().unwrap();
+        seit = l.abgerufen_von;
+        nach = Some(l.schluessel.clone());
+    }
+    let soll: Vec<String> = (0..7).map(|i| format!("CVE-{i}")).collect();
+    assert_eq!(gesehen, soll);
+
+    // /liste seitenweise (alle haben dieselbe Quellzeit).
+    let mut gesehen = Vec::new();
+    let mut cursor: Option<ZeitreiheCursor> = None;
+    let filter = SatzFilter {
+        schluessel: None,
+        praefix: Some("CVE-"),
+    };
+    for _ in 0..10 {
+        let seite = s
+            .zeitreihe("test_kev", &filter, tag(1), tag(9), cursor.as_ref(), 3)
+            .await
+            .unwrap();
+        gesehen.extend(seite.iter().map(|r| r.schluessel.clone()));
+        if seite.len() < 3 {
+            break;
+        }
+        let l = seite.last().unwrap();
+        cursor = Some(ZeitreiheCursor {
+            quellzeit: l.quellzeit.unwrap(),
+            schluessel: l.schluessel.clone(),
+            abgerufen_von: l.abgerufen_von,
+        });
+    }
+    assert_eq!(gesehen, soll);
     db.aufraeumen().await;
 }
 
