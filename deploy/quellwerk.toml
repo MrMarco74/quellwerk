@@ -478,6 +478,7 @@ stufe = "C"
 nutzung = "grauzone"
 nutzung_hinweis = "Zusammenstellung unter CC BY 4.0 (README), die Inhalte selbst stammen aber von Leak-Seiten (Daten Dritter)"
 takt_s = 21600
+uhrzeiten_utc = ["01:00"]
 # Nur 2 Tage: /api/last/3 und länger bricht seit 2026-12-20 serverseitig bei
 # 81654 Bytes ab (Content-Length stimmt nicht). Bei takt_s 6 h reicht 2 Tage als Überlappung.
 parametersaetze = [{ tage = 2 }]
@@ -715,6 +716,7 @@ nutzung_hinweis = "GitHub Advisory Database unter CC BY 4.0 (nicht erneut nachge
 # Dezember 2026 rund 39 000 geprüfte Advisories, also etwa 400 Anfragen; mit
 # Token Minuten, ohne Token etwa 8 Stunden. Siehe README, Erstbestand GHSA.
 takt_s = 21600
+uhrzeiten_utc = ["01:00"]
 parametersaetze = [{ art = "geaendert" }]
 
 [quelle.ubuntu_usn]
