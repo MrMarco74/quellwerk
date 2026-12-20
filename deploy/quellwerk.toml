@@ -491,6 +491,7 @@ nutzung_hinweis = "Webseite ohne API, keine Nutzungsbedingungen gefunden; Abruf 
 # Weniger als 100 Vorfälle auf der Seite: Warnung (Seitenaufbau prüfen),
 # keiner: Fehler.
 takt_s = 86400
+uhrzeiten_utc = ["01:00"]   # Montag frisch für den Cyberlage-Wochenlauf (Fenster enden Mo 00:00 UTC)
 parametersaetze = [{ mindestens = 100 }]
 
 [quelle.sec_8k]
@@ -500,6 +501,7 @@ stufe = "A"
 nutzung = "offen"
 nutzung_hinweis = "US-Behördenportal; Bedingungen noch nicht nachgelesen, Meldungen verfassen die Unternehmen; Fair-Access-Regeln einhalten"
 takt_s = 86400
+uhrzeiten_utc = ["01:00"]   # Montag frisch für den Cyberlage-Wochenlauf (Fenster enden Mo 00:00 UTC)
 # Die SEC verlangt einen User-Agent mit Firmenname und Kontakt-Adresse des
 # Betreibers; ohne Eintrag geht ein Standard ohne Kontaktangabe hinaus.
 # user_agent = "Beispielbetrieb betrieb@example.org"
@@ -522,6 +524,7 @@ anbieter = "cloudflare"
 nutzung = "kommerziell"
 nutzung_hinweis = "Daten unter CC BY-NC 4.0: nur nicht-kommerziell mit Namensnennung"
 takt_s = 86400
+uhrzeiten_utc = ["01:00"]   # Montag frisch für den Cyberlage-Wochenlauf (Fenster enden Mo 00:00 UTC)
 # Die acht Abfragen der Cyberlage-Seite. Fenster enden heute 00:00 UTC:
 # woche = 7 Tage, vorwoche = die 7 Tage davor, jahr = 52 Wochen.
 parametersaetze = [
