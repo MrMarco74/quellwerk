@@ -324,7 +324,21 @@ const MONATE: [(&str, Month); 12] = [
     ("Dezember", Month::December),
 ];
 
-/// „14. Dezember 2026“, „Dezember 2026“, „2026“, jeweils optional mit „?“.
+/// Ungefähre Angaben vor Jahr bzw. Monat (seit 2026-12 auf der Seite, etwa
+/// „Sommer 2026“): zählen als jahres- bzw. monatsgenau.
+const UNGEFAEHR: [&str; 8] = [
+    "Frühjahr",
+    "Frühling",
+    "Sommer",
+    "Herbst",
+    "Winter",
+    "Anfang",
+    "Mitte",
+    "Ende",
+];
+
+/// „14. Dezember 2026“, „Dezember 2026“, „2026“, jeweils optional mit „?“;
+/// dazu „Sommer 2026“, „Ende 2026“ (Jahr) und „Anfang Dezember 2026“ (Monat).
 fn datum(text: &str) -> Option<Datum> {
     let mut t = text.trim();
     let unsicher = t.ends_with('?');
@@ -336,9 +350,12 @@ fn datum(text: &str) -> Option<Datum> {
             .flatten()
     };
     let monat_aus = |s: &str| MONATE.iter().find(|(n, _)| *n == s).map(|(_, m)| *m);
+    let ungefaehr = |s: &str| UNGEFAEHR.contains(&s);
     let (tag, monat, jahr) = match teile.as_slice() {
         [j] => (None, None, jahr_aus(j)?),
+        [w, j] if ungefaehr(w) => (None, None, jahr_aus(j)?),
         [m, j] => (None, Some(monat_aus(m)?), jahr_aus(j)?),
+        [w, m, j] if ungefaehr(w) => (None, Some(monat_aus(m)?), jahr_aus(j)?),
         [t, m, j] => {
             let tag: u8 = t.strip_suffix('.')?.parse().ok()?;
             let monat = monat_aus(m)?;
@@ -381,7 +398,22 @@ mod tests {
             Some(d(None, Some(Month::July), 2026, true))
         );
         assert_eq!(datum("2026"), Some(d(None, None, 2026, false)));
-        for falsch in ["", "31. Februar 2026", "14 Dezember 2026", "Dec 2026", "26"] {
+        assert_eq!(datum("Sommer 2026"), Some(d(None, None, 2026, false)));
+        assert_eq!(datum("Ende 2026 ?"), Some(d(None, None, 2026, true)));
+        assert_eq!(
+            datum("Anfang Dezember 2026"),
+            Some(d(None, Some(Month::December), 2026, false))
+        );
+        for falsch in [
+            "",
+            "31. Februar 2026",
+            "14 Dezember 2026",
+            "Dec 2026",
+            "26",
+            "Sommer",
+            "Sommer Dezember",
+            "Irgendwann 2026",
+        ] {
             assert_eq!(datum(falsch), None, "{falsch}");
         }
     }

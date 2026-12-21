@@ -1,0 +1,231 @@
+{
+  "version": "https://jsonfeed.org/version/1.1",
+  "title": "AI Threat Watch",
+  "description": "An automated watch on attackers using AI and on attacks against AI systems. Short summaries, direct links to the source.",
+  "home_page_url": "https://ai-threat.watch",
+  "feed_url": "https://ai-threat.watch/feed.json",
+  "language": "en",
+  "items": [
+    {
+      "id": "https://ai-threat.watch/#2026-12-21-microsoft-security-blog-beyond-artex-what-cyberstrikeai-teaches",
+      "url": "https://www.microsoft.com/en-us/security/blog/2026/12/21/beyond-artex-what-cyberstrikeai-teaches-defenders-about-agentic-offensive-frameworks/",
+      "title": "Beyond ARTEX: What CyberStrikeAI teaches defenders about agentic offensive frameworks",
+      "content_text": "Threat actors used CyberStrikeAI, an open-source AI-powered agentic penetration testing framework, in malicious operations. Microsoft linked infrastructure hosting a CyberStrikeAI console to an ISP intrusion where web shells reached three more servers within 13 minutes. Telemetry does not show how much work the AI did versus the operator.",
+      "date_published": "2026-12-21T00:00:00Z",
+      "date_modified": "2026-12-21T18:20:46Z",
+      "tags": [
+        "AI-Enabled",
+        "CyberStrikeAI",
+        "ARTEX",
+        "Hounded",
+        "HexStrike AI",
+        "PentAGI"
+      ],
+      "_atw": {
+        "category": "ai-enabled",
+        "source": {
+          "name": "Microsoft Security Blog",
+          "domain": "microsoft.com",
+          "type": "vendor-report"
+        },
+        "actors": [],
+        "malware": [
+          "CyberStrikeAI",
+          "ARTEX",
+          "Hounded",
+          "HexStrike AI",
+          "PentAGI"
+        ],
+        "vulnerabilities": [],
+        "attribution": [],
+        "also": [],
+        "landmark": false
+      }
+    },
+    {
+      "id": "https://ai-threat.watch/#2026-12-21-check-point-research-21st-december-threat-intelligence-report",
+      "url": "https://research.checkpoint.com/2026/21st-december-threat-intelligence-report/",
+      "title": "21st December- Threat Intelligence Report",
+      "content_text": "Weekly roundup whose AI items include the Oktos AI-assisted attack framework used against Indonesian payment gateways, retailers and gambling sites, and AI-backed attacks that disrupted 17 US state unemployment systems. It also covers a test where unclaimed package names in AI agent skills drew 200,000 downloads in 48 hours.",
+      "date_published": "2026-12-21T00:00:00Z",
+      "date_modified": "2026-12-21T18:20:41Z",
+      "tags": [
+        "AI-Enabled",
+        "StormBamboo",
+        "Oktos",
+        "SLIVER",
+        "CVE-2026-131524",
+        "CVE-2026-127507",
+        "CVE-2026-151084"
+      ],
+      "_atw": {
+        "category": "ai-enabled",
+        "source": {
+          "name": "Check Point Research",
+          "domain": "research.checkpoint.com",
+          "type": "vendor-report"
+        },
+        "actors": [
+          "StormBamboo"
+        ],
+        "malware": [
+          "Oktos",
+          "SLIVER"
+        ],
+        "vulnerabilities": [
+          "CVE-2026-131524",
+          "CVE-2026-127507",
+          "CVE-2026-151084"
+        ],
+        "attribution": [
+          {
+            "country": "China",
+            "claimed_by": "Check Point Research",
+            "confidence": "not-stated"
+          },
+          {
+            "country": "Iran",
+            "claimed_by": "Check Point Research",
+            "confidence": "low"
+          }
+        ],
+        "also": [],
+        "landmark": false
+      }
+    },
+    {
+      "id": "https://ai-threat.watch/#2026-12-18-vero-security-taking-over-litellm-to-compromise-an-org",
+      "url": "https://www.vero.security/blog/litellm-api-key-to-rce-on-every-coding-agent",
+      "title": "Taking over LiteLLM to compromise an organization's whole AI fleet",
+      "content_text": "A critical vulnerability (CVSS 9.9) in the LiteLLM AI gateway lets any low-privilege virtual key bypass body checks via a mixed-case multipart Content-Type. Attackers can leak the master key and provider credentials, then use admin features to rewrite tool calls and run code on coding agents such as Claude Code. Patched versions are available.",
+      "date_published": "2026-12-18T00:00:00Z",
+      "date_modified": "2026-12-21T08:26:05Z",
+      "tags": [
+        "AI-Targeted"
+      ],
+      "_atw": {
+        "category": "ai-targeted",
+        "source": {
+          "name": "Vero Security",
+          "domain": "vero.security",
+          "type": "vendor-report"
+        },
+        "actors": [],
+        "malware": [],
+        "vulnerabilities": [],
+        "attribution": [],
+        "also": [
+          {
+            "name": "i10x News",
+            "domain": "i10x.ai",
+            "url": "https://i10x.ai/news/litellm-cvss-9-9-mixed-case-header-master-key-coding-agent-rce"
+          }
+        ],
+        "landmark": false
+      }
+    },
+    {
+      "id": "https://ai-threat.watch/#2026-12-20-ai-security-times-llama-cpp-vulnerability-cve-2026-155920",
+      "url": "https://aisecuritytimes.com/ai/llama-cpp-cve-2026-155920-ggml-rpc-server-out-of-bounds-read-write",
+      "title": "llama.cpp vulnerability CVE-2026-155920: unauthenticated out-of-bounds read and write in the ggml RPC server",
+      "content_text": "The ggml RPC server in llama.cpp, a widely used engine for running language models locally, has a critical out-of-bounds read and write flaw (CVE-2026-155920, CVSS 9.3). Unauthenticated attackers can send a crafted GRAPH_COMPUTE request with a zero-stride Q8_0 tensor. No fixed build is named and no exploitation was reported.",
+      "date_published": "2026-12-20T00:00:00Z",
+      "date_modified": "2026-12-21T08:25:58Z",
+      "tags": [
+        "AI-Targeted",
+        "CVE-2026-155920"
+      ],
+      "_atw": {
+        "category": "ai-targeted",
+        "source": {
+          "name": "AI Security Times",
+          "domain": "aisecuritytimes.com",
+          "type": "news"
+        },
+        "actors": [],
+        "malware": [],
+        "vulnerabilities": [
+          "CVE-2026-155920"
+        ],
+        "attribution": [],
+        "also": [],
+        "landmark": false
+      }
+    },
+    {
+      "id": "https://ai-threat.watch/#2026-10-19-sekoia-a-honeypot-s-tale-deconstructing-an-atta",
+      "url": "https://www.sekoia.com/blog/a-honeypots-tale-deconstructing-an-attack-on-genai-infrastructure",
+      "title": "A honeypot's tale: Deconstructing an attack on GenAI infrastructure",
+      "content_text": "Sekoia deployed a Flowise honeypot that captured a real attack against a GenAI orchestration platform, where a likely Chinese-speaking threat actor stole API keys and database credentials, manipulated chatflows for persistence, and attempted to jailbreak the LLM agent for system prompt extraction, memory poisoning and reconnaissance tasking.",
+      "date_published": "2026-10-19T00:00:00Z",
+      "date_modified": "2026-10-19T08:30:41Z",
+      "tags": [
+        "AI-Targeted",
+        "CVE-2025-59528",
+        "CVE-2026-41264",
+        "CVE-2024-31621"
+      ],
+      "_atw": {
+        "category": "ai-targeted",
+        "source": {
+          "name": "Sekoia",
+          "domain": "sekoia.com",
+          "type": "vendor-report"
+        },
+        "actors": [],
+        "malware": [],
+        "vulnerabilities": [
+          "CVE-2025-59528",
+          "CVE-2026-41264",
+          "CVE-2024-31621"
+        ],
+        "attribution": [
+          {
+            "country": "China",
+            "claimed_by": "Sekoia",
+            "confidence": "low"
+          }
+        ],
+        "also": [],
+        "landmark": true
+      }
+    },
+    {
+      "id": "https://ai-threat.watch/#2026-10-15-unit-42-ai-powered-espionage-campaign-targets-go",
+      "url": "https://unit42.paloaltonetworks.com/ai-campaign-targets-linux-infrastructure/",
+      "title": "AI-Powered Espionage Campaign Targets Government Linux Infrastructure",
+      "content_text": "Unit 42 tracked a campaign (CL-UNK-1211) against government Linux infrastructure where attackers used AI-generated payloads, with scripts containing conversational AI reasoning comments indicating code was produced or executed via LLMs or an automated agent.",
+      "date_published": "2026-10-15T00:00:00Z",
+      "date_modified": "2026-10-16T00:54:52Z",
+      "tags": [
+        "AI-Enabled",
+        "CL-UNK-1211",
+        "SysGoRAT"
+      ],
+      "_atw": {
+        "category": "ai-enabled",
+        "source": {
+          "name": "Unit 42",
+          "domain": "unit42.paloaltonetworks.com",
+          "type": "vendor-report"
+        },
+        "actors": [
+          "CL-UNK-1211"
+        ],
+        "malware": [
+          "SysGoRAT"
+        ],
+        "vulnerabilities": [],
+        "attribution": [
+          {
+            "country": "not-stated",
+            "claimed_by": "Unit 42",
+            "confidence": "not-stated"
+          }
+        ],
+        "also": [],
+        "landmark": false
+      }
+    }
+  ]
+}

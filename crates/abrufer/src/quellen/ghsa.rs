@@ -20,10 +20,14 @@
 //!   K·100 Advisories, etwa die Massenübernahme im Mai 2022.
 //! - `{"ghsa": "GHSA-…"}`: ein einzelnes Advisory (auf Anforderung).
 //!
-//! `seiten` begrenzt die Seiten je Lauf (Standard 50 für Änderungen, 40 für
+//! `seiten` begrenzt die Seiten je Lauf (Standard 50 für Änderungen, 100 für
 //! den Erstbestand, höchstens 100). Gibt es danach noch eine Folgeseite,
-//! scheitert der Lauf mit klarer Meldung, statt still abzuschneiden: dann den
-//! Bereich teilen oder `seiten` erhöhen. Eine Seite sind etwa 0,25–0,7 MB roh;
+//! scheitert der Lauf mit klarer Meldung, statt still abzuschneiden; die
+//! Meldung nennt den Zeitpunkt des letzten geholten Advisories, ab dem ein
+//! weiteres Stück (`art = "veroeffentlicht"` mit Zeitpunkten) weitermacht.
+//! Das dichteste Quartal (2022-Q2, Massenübernahme im Mai 2022: rund 5700
+//! geprüfte Advisories, gezählt am 20.12.2026) passt mit 100 Seiten in ein
+//! Stück. Eine Seite sind etwa 0,25–0,7 MB roh;
 //! ein Lauf hält seine Seiten bis zum Speichern, 100 Seiten also höchstens
 //! etwa 70 MB roh (Regel: deutlich unter 300 MB mit Zerlegung).
 //!
@@ -52,7 +56,7 @@ pub const URL: &str = "https://api.github.com/advisories";
 pub const JE_SEITE: u64 = 100;
 /// Seiten je Lauf: Änderungen, Erstbestand, Höchstwert.
 pub const SEITEN_GEAENDERT: u64 = 50;
-pub const SEITEN_ERSTBESTAND: u64 = 40;
+pub const SEITEN_ERSTBESTAND: u64 = SEITEN_MAX;
 pub const SEITEN_MAX: u64 = 100;
 /// Rückblick ohne bekannten Erfolg.
 pub const RUECKBLICK_TAGE: u64 = 8;
@@ -126,7 +130,7 @@ impl Ghsa {
                     ("per_page", JE_SEITE.to_string()),
                 ],
             ),
-            daten: json!({ "art": "liste", "seite": 1, "max": max }),
+            daten: json!({ "art": "liste", "seite": 1, "max": max, "feld": sort }),
         }
     }
 
@@ -253,6 +257,18 @@ fn github_zeit(z: OffsetDateTime) -> String {
         .expect("formatierbar")
 }
 
+/// `<feld>_at` (z. B. `published_at`) des letzten Advisories einer Seite,
+/// normalisiert auf das Format der Suche; `None`, wenn nicht lesbar.
+fn letzte_zeit(inhalt: &[u8], feld: &str) -> Option<String> {
+    let liste: Value = serde_json::from_slice(inhalt).ok()?;
+    let text = liste
+        .as_array()?
+        .last()?
+        .get(format!("{feld}_at"))?
+        .as_str()?;
+    parser::zeit::zeitpunkt(text).ok().map(github_zeit)
+}
+
 /// Adresse mit `rel="next"` aus einem `Link`-Kopf.
 pub fn naechster_link(link: &str) -> Option<String> {
     link.split(',').find_map(|teil| {
@@ -337,19 +353,27 @@ impl Abrufer for Ghsa {
             if !einzeln && let Some(naechste) = self.folgelink(&antwortkopf, &anfrage.url)? {
                 let seite = anfrage.daten["seite"].as_u64().unwrap_or(1);
                 let max = anfrage.daten["max"].as_u64().unwrap_or(SEITEN_MAX);
+                let feld = anfrage.daten["feld"].as_str().unwrap_or("published");
                 if seite >= max {
+                    // Nur für `published`: dort macht ein Stück mit Zeitpunkten weiter.
+                    let weiter = match letzte_zeit(&inhalt, feld).filter(|_| feld == "published") {
+                        Some(t) => format!(
+                            "; geholt bis {feld} {t}, weiter mit {{\"art\": \"veroeffentlicht\", \"von\": \"{t}\", \"bis\": …}}"
+                        ),
+                        None => String::new(),
+                    };
                     return Err(AbrufFehler::Abruf {
                         url: crate::http::ohne_abfrage(&anfrage.url),
                         grund: format!(
                             "mehr als {max} Seiten ({} Advisories): Zeitraum teilen \
-                             (z. B. Monate statt Quartal) oder 'seiten' erhöhen",
+                             (z. B. Wochen statt Quartal) oder 'seiten' erhöhen{weiter}",
                             max * JE_SEITE
                         ),
                     });
                 }
                 weitere.push(Seitenanfrage {
                     url: naechste,
-                    daten: json!({ "art": "liste", "seite": seite + 1, "max": max }),
+                    daten: json!({ "art": "liste", "seite": seite + 1, "max": max, "feld": feld }),
                 });
             }
             Ok(Seite { inhalt, weitere })

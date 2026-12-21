@@ -205,7 +205,33 @@ async fn seitendeckel_scheitert_laut() {
         .await
         .unwrap_err();
     assert!(e.to_string().contains("Zeitraum teilen"), "{e}");
+    // Die Meldung nennt, ab wann ein weiteres Stück weitermacht
+    // (published_at des letzten Advisories der letzten Seite).
+    assert!(
+        e.to_string()
+            .contains(r#"weiter mit {"art": "veroeffentlicht", "von": "2026-12-18T23:21:04Z""#),
+        "{e}"
+    );
     assert_eq!(m.anfragen().len(), 2);
+}
+
+/// Ohne `seiten` holt ein Quartal bis 100 Seiten (2022-Q2 hat rund 57),
+/// früher scheiterte es schon nach 40.
+#[tokio::test]
+async fn quartal_standard_bis_100_seiten() {
+    let m = server(57, false).await;
+    let a: Arc<dyn Abrufer> = Arc::new(ghsa(&m.basis, Some("geheim")));
+    let s = alles(&a, json!({ "quartal": "2022-Q2" })).await.unwrap();
+    assert_eq!(s.len(), 57);
+    assert_eq!(m.anfragen().len(), 57);
+
+    let m = server(101, false).await;
+    let a: Arc<dyn Abrufer> = Arc::new(ghsa(&m.basis, Some("geheim")));
+    let e = alles(&a, json!({ "quartal": "2022-Q2" }))
+        .await
+        .unwrap_err();
+    assert!(e.to_string().contains("mehr als 100 Seiten"), "{e}");
+    assert_eq!(m.anfragen().len(), 100);
 }
 
 #[tokio::test]

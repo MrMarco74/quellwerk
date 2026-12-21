@@ -284,6 +284,13 @@ anfragen = 10
 fenster_s = 60
 parallel = 1
 
+[anbieter.sekoia]
+# Sekoia AI Threat Watch (ai-threat.watch): statischer Feed, keine Grenze
+# dokumentiert. Eine Anfrage je Lauf; vorsichtig höchstens 10 je Minute.
+anfragen = 10
+fenster_s = 60
+parallel = 1
+
 [anbieter.endoflife]
 # endoflife.date: keine harte Grenze dokumentiert, die Doku bittet um
 # sparsame Nutzung (Antworten sind gecacht). Eine Anfrage je Lauf.
@@ -344,10 +351,12 @@ parallel = 1
 
 [anbieter.csaf]
 # Alle Hersteller des CSAF-Aggregators teilen sich diese Gruppe (ein Abruf zur
-# Zeit, nacheinander über alle Hersteller): höchstens 1 Anfrage je Sekunde,
-# eine gleichzeitig (Pflicht wegen der Byte-Grenze).
-anfragen = 10
-fenster_s = 10
+# Zeit, nacheinander über alle Hersteller): höchstens 1 Anfrage je 2 Sekunden
+# ohne Bündel, eine gleichzeitig (Pflicht wegen der Byte-Grenze). Am 20.12.2026
+# antwortete Siemens beim Erstbestand mit 1 Anfrage/s (Bündel bis 10) mit
+# HTTP 429; bei 429 pausiert jetzt der ganze Anbieter (bis gut 12 Minuten).
+anfragen = 1
+fenster_s = 2
 parallel = 1
 
 [anbieter.advisory]
@@ -708,9 +717,10 @@ nutzung_hinweis = "GitHub Advisory Database unter CC BY 4.0 (nicht erneut nachge
 # (Standard 50) Seiten lassen den Lauf laut scheitern statt abzuschneiden.
 # Erstbestand einmalig auf Anforderung über POST /v1/intake je Quartal nach
 # Veröffentlichung: { quartal = "2017-Q4" } … { quartal = "2026-Q4" }
-# (seiten Standard 40, höchstens 100, also 4000 bzw. 10 000 Advisories; mehr
-# Seiten lassen das Stück laut scheitern). Dichte Zeiträume (Mai 2022:
-# Massenübernahme, über 3000 an einem Tag) in Wochen, Tagen oder Stunden:
+# (seiten Standard und höchstens 100, also 10 000 Advisories; mehr Seiten
+# lassen das Stück laut scheitern, die Meldung nennt den Zeitpunkt zum
+# Weitermachen). 2022-Q2 (Massenübernahme Mai 2022, rund 5700) passt in ein
+# Stück. Zeiträume lassen sich auch in Wochen, Tagen oder Stunden holen:
 # { art = "veroeffentlicht", von = "2022-05-15", bis = "2022-05-21" } bzw.
 # von/bis als Zeitpunkte ("2022-05-17T00:00:00Z").
 # Dezember 2026 rund 39 000 geprüfte Advisories, also etwa 400 Anfragen; mit
@@ -1144,6 +1154,26 @@ nutzung_hinweis = "öffentliche Tabelle ohne genannte Lizenz; nur interne Nutzun
 # 400 Zeilen, 250 KB) als CSV in einer Anfrage je Lauf; kein Erstbestand
 # nötig. Die Tabelle ändert sich nur einige Male im Monat: täglicher Takt.
 takt_s = 86400
+
+[quelle.ai_threat_watch]
+name = "Sekoia AI Threat Watch (KI-gestützte Angriffe)"
+anbieter = "sekoia"
+stufe = "C"
+nutzung = "grauzone"
+nutzung_hinweis = "keine Lizenz von Sekoia genannt; Zusammenfassungen schreibt Sekoia per LLM ohne menschliche Prüfung; öffentlich nur Zahlen, Titel und Links auf die Originalquellen, nicht die Zusammenfassungen"
+# Ein Satz je Meldung über KI-gestützte Angriffe (kategorie ai-enabled) oder
+# Angriffe auf KI-Systeme (ai-targeted). Schlüssel ist der Anker der
+# Eintrags-ID (z. B. 2026-12-21-microsoft-security-blog-…, Datum vorn;
+# Ersatz: 16 Hex-Zeichen SHA-256 der ID), Quellzeit = date_published (sonst
+# date_modified). Felder: id, link (Originalbericht), titel,
+# zusammenfassung (LLM-Text von Sekoia), veroeffentlicht, geaendert,
+# kategorie, quelle (name, domain, typ: vendor-report, research, news,
+# government, academic), akteure, werkzeuge (Malware/Werkzeuge), cves,
+# zuordnung (land, von, sicherheit; wie geliefert, auch not-stated), auch
+# (weitere Berichte), landmark, tags. Der JSON Feed 1.1 enthält den ganzen
+# Bestand (Dezember 2026 gut 500 Einträge seit 2023, 720 KB) und wird alle
+# 2 h neu erzeugt: eine Anfrage je Lauf, kein Erstbestand nötig.
+takt_s = 7200
 
 [quelle.endoflife]
 name = "endoflife.date"

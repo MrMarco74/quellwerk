@@ -619,7 +619,7 @@ mod tests {
     #[test]
     fn beispielkonfiguration_ist_gueltig() {
         let k = Konfig::aus_text(&beispiel()).unwrap();
-        assert_eq!(k.quelle.len(), 52);
+        assert_eq!(k.quelle.len(), 53);
         // Exploit- und Prüf-Hinweise: offene Lizenzen, täglich, eigener
         // Anbieter je Host (nicht das Kontingent der GitHub-REST-API):
         // raw.githubusercontent.com = github_raw, codeload.github.com =
@@ -652,7 +652,8 @@ mod tests {
         assert_eq!(att.anbieter, "github_raw");
         assert_eq!(att.parametersaetze.len(), 3);
         // Anreicherung: Vulnrichment (CC0) und endoflife.date (MIT) offen,
-        // Project Zero und Repology ohne Datenlizenz; Repology nur auf Anforderung.
+        // Project Zero, Repology und Sekoia AI Threat Watch ohne Datenlizenz;
+        // Repology nur auf Anforderung.
         for (id, an, nutzung, stufe) in [
             (
                 "vulnrichment",
@@ -661,6 +662,12 @@ mod tests {
                 modell::Quellstufe::A,
             ),
             ("p0_itw", "project_zero", "grauzone", modell::Quellstufe::B),
+            (
+                "ai_threat_watch",
+                "sekoia",
+                "grauzone",
+                modell::Quellstufe::C,
+            ),
             ("endoflife", "endoflife", "offen", modell::Quellstufe::B),
             ("repology", "repology", "grauzone", modell::Quellstufe::B),
         ] {

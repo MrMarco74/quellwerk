@@ -16,6 +16,17 @@ pub struct Frische {
 }
 
 impl Frische {
+    /// Fehlertext nur, solange der Fehler noch aktuell ist: nach dem letzten
+    /// Erfolg aufgetreten (oder es gab nie einen Erfolg). Der Text bleibt in der
+    /// Datenbank stehen, wenn ein spaeterer Abruf wieder klappt.
+    pub fn aktueller_fehlertext(&self) -> Option<&str> {
+        let aktuell = match (self.letzter_fehler, self.letzter_erfolg) {
+            (Some(f), Some(e)) => f > e,
+            _ => true,
+        };
+        self.fehlertext.as_deref().filter(|_| aktuell)
+    }
+
     /// Alter des Bestands: Zeit seit dem letzten Erfolg.
     pub fn alter(&self, jetzt: OffsetDateTime) -> Option<time::Duration> {
         self.letzter_erfolg.map(|t| jetzt - t)
@@ -85,5 +96,46 @@ impl Speicher {
         )
         .fetch_all(&self.pool)
         .await?)
+    }
+}
+
+#[cfg(test)]
+mod tests_fehlertext {
+    use super::Frische;
+    use time::macros::datetime;
+
+    fn f(fehler: Option<time::OffsetDateTime>, erfolg: Option<time::OffsetDateTime>) -> Frische {
+        Frische {
+            quelle_id: "q".into(),
+            letzter_versuch: None,
+            letzter_erfolg: erfolg,
+            letzter_fehler: fehler,
+            fehlertext: Some("HTTP 403".into()),
+            fehler_in_folge: 0,
+        }
+    }
+
+    #[test]
+    fn alter_fehler_nach_erfolg_wird_nicht_gezeigt() {
+        let x = f(
+            Some(datetime!(2026-12-20 10:00 UTC)),
+            Some(datetime!(2026-12-20 12:00 UTC)),
+        );
+        assert_eq!(x.aktueller_fehlertext(), None);
+    }
+
+    #[test]
+    fn fehler_nach_erfolg_wird_gezeigt() {
+        let x = f(
+            Some(datetime!(2026-12-20 13:00 UTC)),
+            Some(datetime!(2026-12-20 12:00 UTC)),
+        );
+        assert_eq!(x.aktueller_fehlertext(), Some("HTTP 403"));
+    }
+
+    #[test]
+    fn ohne_erfolg_wird_gezeigt() {
+        let x = f(Some(datetime!(2026-12-20 13:00 UTC)), None);
+        assert_eq!(x.aktueller_fehlertext(), Some("HTTP 403"));
     }
 }

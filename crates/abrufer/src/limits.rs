@@ -44,6 +44,9 @@ pub struct Anbieterlimit {
     /// Vergabezeitpunkte der Marken im aktuellen Fenster, älteste vorn.
     vergeben: Mutex<VecDeque<Instant>>,
     parallel: Arc<Semaphore>,
+    /// Nach einem vorübergehenden Fehler (429, 5xx, Netz) keine Marke vor
+    /// diesem Zeitpunkt, für alle Anfragen des Anbieters.
+    pause_bis: Mutex<Option<Instant>>,
 }
 
 impl Anbieterlimit {
@@ -58,6 +61,7 @@ impl Anbieterlimit {
             konfig,
             vergeben: Mutex::new(VecDeque::with_capacity(konfig.anfragen as usize)),
             parallel: Arc::new(Semaphore::new(konfig.parallel)),
+            pause_bis: Mutex::new(None),
         }
     }
 
@@ -83,10 +87,33 @@ impl Anbieterlimit {
         }
     }
 
+    /// Hält alle Anfragen an diesen Anbieter bis `jetzt + dauer` zurück (eine
+    /// laufende Pause wird nur verlängert, nie verkürzt). Sonst feuern bei 429
+    /// die übrigen Seiten eines Laufs weiter im Takt und verbrauchen ihre
+    /// Wiederholungen, während eine Seite wartet.
+    pub fn pausieren(&self, jetzt: Instant, dauer: Duration) {
+        let bis = jetzt + dauer;
+        let mut p = self
+            .pause_bis
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner);
+        if p.is_none_or(|alt| alt < bis) {
+            *p = Some(bis);
+        }
+    }
+
+    fn pause_ende(&self, jetzt: Instant) -> Option<Instant> {
+        let p = *self
+            .pause_bis
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner);
+        p.filter(|bis| *bis > jetzt)
+    }
+
     /// Frühester Zeitpunkt, zu dem eine Marke frei ist (verbraucht keine).
     /// Grundlage für `fruehestens` beim Intake (S1-M3).
     pub fn naechster_slot(&self, jetzt: Instant) -> Instant {
-        self.mit_marken(|m| {
+        let slot = self.mit_marken(|m| {
             self.abgelaufene_entfernen(m, jetzt);
             if m.len() < self.konfig.anfragen as usize {
                 jetzt
@@ -94,7 +121,8 @@ impl Anbieterlimit {
                 // Voll: die älteste Marke kehrt als erste zurück.
                 m.front().map_or(jetzt, |t| *t + self.konfig.fenster)
             }
-        })
+        });
+        self.pause_ende(jetzt).map_or(slot, |p| p.max(slot))
     }
 
     /// Mittlerer Abstand der Marken im Dauerbetrieb (`fenster / anfragen`).
@@ -113,6 +141,9 @@ impl Anbieterlimit {
 
     /// Nimmt eine Marke, falls frei.
     fn versuchen(&self, jetzt: Instant) -> bool {
+        if self.pause_ende(jetzt).is_some() {
+            return false;
+        }
         self.mit_marken(|m| {
             self.abgelaufene_entfernen(m, jetzt);
             if m.len() < self.konfig.anfragen as usize {

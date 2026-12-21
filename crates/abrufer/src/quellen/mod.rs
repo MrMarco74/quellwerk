@@ -12,7 +12,8 @@
 //! Tracker), Kataloge (SSVC-Tabellen von CERT/CC, MITRE CWE, MITRE ATT&CK),
 //! Anreicherung (CISA Vulnrichment, Project Zero „0day In the Wild“,
 //! endoflife.date, Repology nur auf Anforderung), beliebige RSS-/Atom-Feeds
-//! aus einer festen Feedliste sowie Quellen mit Zugangsschlüssel (AlienVault
+//! aus einer festen Feedliste, Sekoia AI Threat Watch (KI-gestützte
+//! Angriffe, JSON Feed) sowie Quellen mit Zugangsschlüssel (AlienVault
 //! OTX, GreyNoise, Shadowserver) und einzelne Advisory-Seiten auf
 //! Anforderung (mit SSRF-Schutz).
 //!
@@ -21,6 +22,7 @@
 
 pub mod abusech;
 pub mod advisory_seite;
+pub mod ai_threat_watch;
 pub mod alpine;
 pub mod broadcom_vmsa;
 pub mod cisa_csaf;
@@ -63,6 +65,7 @@ pub mod vulnrichment;
 
 pub use abusech::{AbuseCh, Feodo};
 pub use advisory_seite::{AdvisoryKonfig, AdvisorySeite};
+pub use ai_threat_watch::AiThreatWatch;
 pub use alpine::Alpine;
 pub use broadcom_vmsa::BroadcomVmsa;
 pub use cisa_csaf::CisaCsaf;

@@ -194,7 +194,7 @@ pub fn detail(d: &Detail, csrf: &str, intake_gesperrt: Option<&str>) -> String {
         zeit_lang(f.and_then(|f| f.letzter_fehler)),
         f.map_or(0, |f| f.fehler_in_folge),
     );
-    if let Some(text) = f.and_then(|f| f.fehlertext.as_deref()) {
+    if let Some(text) = f.and_then(|f| f.aktueller_fehlertext()) {
         let _ = writeln!(
             t,
             "<h2>Letzter Fehlertext</h2>\n<pre class=\"fehler\">{}</pre>",

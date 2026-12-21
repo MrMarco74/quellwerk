@@ -10,6 +10,8 @@ const RANSOMLOOK: &[u8] = include_bytes!("fixtures/ransomlook.json");
 const KB: &[u8] = include_bytes!("fixtures/konbriefing.html");
 const KB_UMGEBAUT: &[u8] = include_bytes!("fixtures/konbriefing_umgebaut.html");
 const KB_KOMPAKT: &[u8] = include_bytes!("fixtures/konbriefing_kompakt.html");
+/// Aufbau der echten Seite vom 2026-12-20 (Markup übernommen, Texte ersetzt).
+const KB_ECHT: &[u8] = include_bytes!("fixtures/konbriefing_echt.html");
 const SEC: &[u8] = include_bytes!("fixtures/sec_edgar.json");
 const RADAR: &[u8] = include_bytes!("fixtures/cloudflare_radar.json");
 const SEARXNG: &[u8] = include_bytes!("fixtures/searxng.json");
@@ -153,6 +155,50 @@ fn konbriefing_kompakte_zeitleiste() {
     let zweiter = &z.saetze[1];
     assert_eq!(zweiter.inhalt["genauigkeit"], "monat");
     assert_eq!(zweiter.inhalt["land"], "Deutschland");
+}
+
+#[test]
+fn konbriefing_aufbau_der_echten_seite() {
+    let z = konbriefing::zerlegen(KB_ECHT, 3).unwrap();
+    let ids: Vec<&str> = z.saetze.iter().map(|s| s.schluessel.as_str()).collect();
+    assert_eq!(ids, ["Res3001", "Res3002", "Res3003"]);
+    assert!(z.warnungen.is_empty(), "{:?}", z.warnungen);
+
+    let monat = &z.saetze[0];
+    assert_eq!(monat.quellzeit, None);
+    assert_eq!(monat.inhalt["genauigkeit"], "monat");
+    assert_eq!(monat.inhalt["monat"], 12);
+    assert_eq!(monat.inhalt["land"], "Australien");
+    assert_eq!(monat.inhalt["organisation"], "Beispielbehörde");
+    assert_eq!(
+        monat.inhalt["ort"],
+        "Musterstadt, Beispielterritorium, Australien"
+    );
+    assert_eq!(
+        monat.inhalt["links"][0]["url"],
+        "https://news.example/echt-1"
+    );
+    assert_eq!(
+        monat.inhalt["links"][0]["titel"],
+        "Beispielbehörde von Cyberangriff betroffen"
+    );
+
+    // Folgevorfall (kb-timeline-dependent), Fließtext in mehreren <div>.
+    let folge = &z.saetze[1];
+    assert_eq!(folge.quellzeit, Some(datetime!(2026-12-16 00:00 UTC)));
+    assert_eq!(folge.inhalt["land"], "Österreich");
+    assert_eq!(
+        folge.inhalt["text"],
+        "Gäste erhielten gefälschte Nachrichten. Der Dienstleister warnte."
+    );
+
+    // Ungefähre Angabe „Sommer 2026“ (seit 2026-12 auf der Seite): jahresgenau.
+    let sommer = &z.saetze[2];
+    assert_eq!(sommer.inhalt["datum_text"], "Sommer 2026");
+    assert_eq!(sommer.inhalt["genauigkeit"], "jahr");
+    assert_eq!(sommer.inhalt["jahr"], 2026);
+    assert_eq!(sommer.quellzeit, None);
+    assert_eq!(sommer.inhalt["ort"], "Großbritannien");
 }
 
 #[test]

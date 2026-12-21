@@ -281,6 +281,8 @@ pub async fn abrufen(
                     {
                         versuch += 1;
                         let pause = plan.warten(versuch, warten);
+                        // Ganzen Anbieter zurückhalten, nicht nur diese Seite.
+                        anbieter.pausieren(tokio::time::Instant::now(), pause);
                         tracing::warn!(%url, %grund, versuch, pause_s = pause.as_secs_f64(), "Abruf wird wiederholt");
                         tokio::time::sleep(pause).await;
                     }

@@ -16,7 +16,7 @@ use tokio::time::Instant;
 
 use crate::{
     AblageFehler, AbrufFehler, Abrufer, Anfrageprotokoll, Auftrag, Datensatz, IntakeBuch, IntakeId,
-    IntakeStand, IntakeStatus, Lieferung, Seite, Seitenanfrage, Zukunft,
+    IntakeStand, IntakeStatus, Lieferung, Seite, Seitenanfrage, Wiederholung, Zukunft,
 };
 
 /// Eine protokollierte Anfrage.
@@ -84,6 +84,10 @@ pub struct FakeAbrufer {
     pub protokoll: Arc<Protokoll>,
     /// So viele der nächsten Seitenanfragen schlagen fehl.
     pub fehlschlaege: AtomicU32,
+    /// So viele der nächsten Seitenanfragen enden mit HTTP 429 und
+    /// `Retry-After` [`FakeAbrufer::drossel_warten`] (wiederholbar).
+    pub drosseln: AtomicU32,
+    pub drossel_warten: Duration,
     /// Inhaltsrunde; ändert den gelieferten Inhalt.
     pub runde: AtomicU32,
     /// Fester Inhalt für alle Seiten (statt des Standardinhalts).
@@ -99,6 +103,8 @@ impl FakeAbrufer {
             dauer: Duration::from_secs(1),
             protokoll: Arc::clone(protokoll),
             fehlschlaege: AtomicU32::new(0),
+            drosseln: AtomicU32::new(0),
+            drossel_warten: Duration::from_secs(30),
             runde: AtomicU32::new(0),
             fester_inhalt: None,
         }
@@ -150,6 +156,17 @@ impl Abrufer for FakeAbrufer {
                 .fehlschlaege
                 .try_update(Ordering::SeqCst, Ordering::SeqCst, |n| n.checked_sub(1))
                 .is_ok();
+            let gedrosselt = self
+                .drosseln
+                .try_update(Ordering::SeqCst, Ordering::SeqCst, |n| n.checked_sub(1))
+                .is_ok();
+            if gedrosselt {
+                return Err(AbrufFehler::Wiederholbar {
+                    url: anfrage.url.clone(),
+                    grund: "HTTP 429 Too Many Requests".into(),
+                    warten: Some(self.drossel_warten),
+                });
+            }
             if fehler {
                 return Err(AbrufFehler::Abruf {
                     url: anfrage.url.clone(),
@@ -170,6 +187,12 @@ impl Abrufer for FakeAbrufer {
                 weitere: Vec::new(),
             })
         })
+    }
+
+    fn wiederholung(&self) -> Wiederholung {
+        // Nur relevant, wenn `drosseln` gesetzt ist; `fehlschlaege` liefert
+        // nicht wiederholbare Fehler.
+        Wiederholung::STANDARD
     }
 
     fn zerlegen(&self, lieferung: &Lieferung) -> Result<Vec<Datensatz>, AbrufFehler> {

@@ -1,7 +1,7 @@
 //! Abrufer der Anreicherungsquellen gegen einen lokalen HTTP-Server:
 //! Vulnrichment (Repo-Archiv gestreamt, Erstbestand in Teilen, Änderungen
-//! seit dem letzten Erfolg), Project Zero (CSV), endoflife.date (JSON) und
-//! Repology (nur gezielt, Tagesgrenze).
+//! seit dem letzten Erfolg), Project Zero (CSV), Sekoia AI Threat Watch (JSON
+//! Feed), endoflife.date (JSON) und Repology (nur gezielt, Tagesgrenze).
 
 mod mock;
 
@@ -11,7 +11,7 @@ use std::time::Duration;
 
 use abrufer::fake::RamBuch;
 use abrufer::http::{Http, HttpKonfig};
-use abrufer::quellen::{EndOfLife, P0Itw, Repology, Vulnrichment};
+use abrufer::quellen::{AiThreatWatch, EndOfLife, P0Itw, Repology, Vulnrichment};
 use abrufer::{
     AbrufFehler, Abrufer, AnbieterKonfig, Auftrag, Ausloeser, Datensatz, IntakeBuch, IntakeStand,
     IntakeStatus, Lieferung, Limits, Uhr, Wiederholung, abrufen,
@@ -49,6 +49,7 @@ const VR: &[(&str, &[u8])] = &[
     ),
 ];
 const P0: &[u8] = include_bytes!("../../parser/tests/fixtures/p0_itw.csv");
+const ATW: &[u8] = include_bytes!("../../parser/tests/fixtures/ai_threat_watch.json");
 const EOL: &[u8] = include_bytes!("../../parser/tests/fixtures/endoflife.json");
 const REPOLOGY: &[u8] = include_bytes!("../../parser/tests/fixtures/repology_zstd.json");
 
@@ -79,7 +80,13 @@ impl Uhr for Stelluhr {
 
 fn limits() -> Arc<Limits> {
     let mut m = HashMap::new();
-    for a in ["github_archiv", "project_zero", "endoflife", "repology"] {
+    for a in [
+        "github_archiv",
+        "project_zero",
+        "sekoia",
+        "endoflife",
+        "repology",
+    ] {
         m.insert(
             a.to_owned(),
             AnbieterKonfig {
@@ -339,6 +346,39 @@ async fn p0_tabelle_als_csv() {
 
     let m = Mock::starten(|_| Antwort::ok(b"<html>Anmelden</html>".to_vec())).await;
     let a: Arc<dyn Abrufer> = Arc::new(P0Itw::neu("p0_itw", "project_zero", &m.basis, http()));
+    let e = alles(&a, json!({})).await.unwrap_err();
+    assert!(matches!(e, AbrufFehler::Zerlegen(_)), "{e:?}");
+}
+
+#[tokio::test]
+async fn ai_threat_watch_ganzer_feed() {
+    let m = Mock::starten(|_| Antwort::ok(ATW)).await;
+    let a: Arc<dyn Abrufer> = Arc::new(
+        AiThreatWatch::neu(
+            "ai_threat_watch",
+            "sekoia",
+            &format!("{}/feed.json", m.basis),
+            http(),
+        )
+        .mit_wiederholung(SCHNELL),
+    );
+    let s = alles(&a, json!({})).await.unwrap();
+    assert_eq!(s.len(), 6);
+    assert!(s[0].schluessel.starts_with("2026-12-21-"));
+    assert_eq!(s[3].inhalt["cves"], json!(["CVE-2026-155920"]));
+    let r = &m.anfragen()[0];
+    assert_eq!(r.pfad, "/feed.json");
+    assert!(r.kopf["accept"].contains("application/feed+json"));
+    let e = alles(&a, json!({"teil": 1})).await.unwrap_err();
+    assert!(matches!(e, AbrufFehler::Parametersatz(_)), "{e:?}");
+
+    let m = Mock::starten(|_| Antwort::ok(b"<html>Anmelden</html>".to_vec())).await;
+    let a: Arc<dyn Abrufer> = Arc::new(AiThreatWatch::neu(
+        "ai_threat_watch",
+        "sekoia",
+        &m.basis,
+        http(),
+    ));
     let e = alles(&a, json!({})).await.unwrap_err();
     assert!(matches!(e, AbrufFehler::Zerlegen(_)), "{e:?}");
 }

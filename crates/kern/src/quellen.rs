@@ -8,7 +8,7 @@
 //! `broadcom_vmsa`, `exploitdb`, `metasploit`, `poc_github`, `nuclei_templates`,
 //! `threatfox`, `urlhaus`, `malwarebazaar`, `feodo`, `ssvc_certcc`, `cwe`,
 //! `mitre_attack`, `fortinet_psirt`, `oracle_cpu`, `ivanti_advisory`,
-//! `vulnrichment`, `p0_itw`, `endoflife`, `repology`, `rss`,
+//! `vulnrichment`, `p0_itw`, `ai_threat_watch`, `endoflife`, `repology`, `rss`,
 //! `cisa_ics_csaf`, `otx`, `greynoise`, `shadowserver`,
 //! `csaf_aggregator`, `bsi_wid`, `signature_base`,
 //! `sigmahq`, `advisory_seite` (nur auf Anforderung, siehe
@@ -57,19 +57,20 @@ use std::time::Duration;
 
 use abrufer::http::{Geheimnis, Http, HttpFehler, HttpKonfig, STANDARD_MAX_BYTES};
 use abrufer::quellen::{
-    AbuseCh, AdvisoryKonfig, AdvisorySeite, Alpine, BroadcomVmsa, CisaCsaf, CisaKev, CiscoPsirt,
-    CloudflareRadar, Csaf, CveOrg, CveVorrat, Cwe, Debian, EndOfLife, Epss, Euvd, EuvdAusgenutzt,
-    Feodo, FortinetPsirt, Gesamtdatei, Ghsa, Greynoise, IvantiAdvisory, KonBriefing, MitreAttack,
-    Msrc, Nvd, NvdCpe, OracleCpu, Osv, Otx, P0Itw, RansomLook, RansomwareLive, RedHatCsaf,
-    RegelArchiv, Regelwerk, Repology, Rss, Searxng, SecEdgar, Shadowserver, SsvcCertcc, UbuntuUsn,
-    VulnCheck, Vulnrichment, abusech, alpine, broadcom_vmsa, cisa_csaf, cisa_kev, cisco_psirt,
-    cloudflare_radar, csaf, cve_org, cwe, debian, endoflife, epss, euvd, fortinet_psirt,
-    gesamtdatei, ghsa, greynoise, ivanti_advisory, konbriefing, leakseiten, mitre_attack, msrc,
-    nvd, nvd_cpe, oracle_cpu, osv, otx, p0_itw, redhat_csaf, regelarchiv, repology, rss, sec_edgar,
-    shadowserver, ssvc_certcc, ubuntu_usn, vulncheck, vulnrichment,
+    AbuseCh, AdvisoryKonfig, AdvisorySeite, AiThreatWatch, Alpine, BroadcomVmsa, CisaCsaf, CisaKev,
+    CiscoPsirt, CloudflareRadar, Csaf, CveOrg, CveVorrat, Cwe, Debian, EndOfLife, Epss, Euvd,
+    EuvdAusgenutzt, Feodo, FortinetPsirt, Gesamtdatei, Ghsa, Greynoise, IvantiAdvisory,
+    KonBriefing, MitreAttack, Msrc, Nvd, NvdCpe, OracleCpu, Osv, Otx, P0Itw, RansomLook,
+    RansomwareLive, RedHatCsaf, RegelArchiv, Regelwerk, Repology, Rss, Searxng, SecEdgar,
+    Shadowserver, SsvcCertcc, UbuntuUsn, VulnCheck, Vulnrichment, abusech, ai_threat_watch, alpine,
+    broadcom_vmsa, cisa_csaf, cisa_kev, cisco_psirt, cloudflare_radar, csaf, cve_org, cwe, debian,
+    endoflife, epss, euvd, fortinet_psirt, gesamtdatei, ghsa, greynoise, ivanti_advisory,
+    konbriefing, leakseiten, mitre_attack, msrc, nvd, nvd_cpe, oracle_cpu, osv, otx, p0_itw,
+    redhat_csaf, regelarchiv, repology, rss, sec_edgar, shadowserver, ssvc_certcc, ubuntu_usn,
+    vulncheck, vulnrichment,
 };
 use abrufer::zielpruefung::Zielregeln;
-use abrufer::{AbrufFehler, Abrufer, IntakeBuch, Uhr, Zukunft};
+use abrufer::{AbrufFehler, Abrufer, IntakeBuch, Uhr, Wiederholung, Zukunft};
 use speicher::{Klartext, Speicher, UMGEBUNG_ZUGANGSSCHLUESSEL, Zugangsschluessel};
 
 use crate::konfig::{Anbieter, Konfig};
@@ -271,6 +272,17 @@ pub struct Bezuege {
     /// Letzter Erfolg je Parametersatz (NVD-Änderungsabfrage, SEC-Zeitraum).
     pub buch: Option<Arc<dyn IntakeBuch>>,
 }
+
+/// Wiederholungen für den CSAF-Aggregator: Hersteller-Server (etwa Siemens
+/// hinter einer Ratenbremse) antworten bei Erstbeständen mit 429, womöglich ohne
+/// `Retry-After`, und geben erst nach Minuten wieder frei. Der ganze Anbieter
+/// pausiert dabei (siehe `Anbieterlimit::pausieren`); 30 s, 60 s, 120 s,
+/// 240 s, 300 s, zusammen gut 12 Minuten.
+pub const CSAF_DROSSEL: Wiederholung = Wiederholung {
+    versuche: 5,
+    basis: std::time::Duration::from_secs(30),
+    hoechstens: std::time::Duration::from_secs(300),
+};
 
 /// Standardgrenze einer ganz gelesenen Antwort je Quelle in Bytes. Die
 /// Werte liegen mit Reserve über den heutigen Größen der jeweils größten
@@ -547,6 +559,12 @@ pub fn abrufer_bauen(
                 &url(p0_itw::URL),
                 http.clone(),
             ))),
+            "ai_threat_watch" => abrufer.push(Arc::new(AiThreatWatch::neu(
+                id,
+                anbieter,
+                &url(ai_threat_watch::URL),
+                http.clone(),
+            ))),
             "endoflife" => abrufer.push(Arc::new(EndOfLife::neu(
                 id,
                 anbieter,
@@ -587,6 +605,9 @@ pub fn abrufer_bauen(
                     Arc::clone(&uhr),
                     http.clone(),
                 );
+                if id == "csaf_aggregator" {
+                    a = a.mit_wiederholung(CSAF_DROSSEL);
+                }
                 if let Some(b) = &bezuege.buch {
                     a = a.mit_buch(Arc::clone(b));
                 }
@@ -969,8 +990,9 @@ mod tests {
             .join("\n")
     }
 
-    const OHNE_GEHEIMNISSE: [&str; 43] = [
+    const OHNE_GEHEIMNISSE: [&str; 44] = [
         "advisory_seite",
+        "ai_threat_watch",
         "alpine_secdb",
         "broadcom_vmsa",
         "bsi_wid",
@@ -1047,11 +1069,11 @@ mod tests {
         // nuclei-templates je 1, Feodo 1 (ohne Schlüssel). ThreatFox, URLhaus und
         // MalwareBazaar fehlen ohne abuse.ch Auth-Key. SSVC 1, CWE 1, ATT&CK 3
         // (je Domäne). Fortinet 1, Oracle 1, Ivanti 1. Vulnrichment 1, Project
-        // Zero 1, endoflife.date 1. Repology und die Advisory-Seite nur auf
+        // Zero 1, AI Threat Watch 1, endoflife.date 1. Repology und die Advisory-Seite nur auf
         // Anforderung: kein Planeintrag, aber angemeldet.
         // RSS 22 (je Feed), CISA-ICS-CSAF 1. BSI WID 1, CSAF-Aggregator 4 (je
         // Herausgeber). signature-base 1, Sigma 1.
-        assert_eq!(k.planeintraege(&a).unwrap().len(), 92);
+        assert_eq!(k.planeintraege(&a).unwrap().len(), 93);
         assert_eq!(ids(&k.auf_anforderung(&a)), ["advisory_seite", "repology"]);
     }
 
@@ -1073,6 +1095,7 @@ mod tests {
             ids(&a),
             [
                 "advisory_seite",
+                "ai_threat_watch",
                 "alpine_secdb",
                 "broadcom_vmsa",
                 "bsi_wid",
@@ -1130,7 +1153,7 @@ mod tests {
         // Cloudflare mit 8 festen Abfragen, ThreatFox, URLhaus, MalwareBazaar,
         // OTX und Shadowserver dazu; GreyNoise (nur auf Anforderung) hat
         // keinen Planeintrag, wird aber angemeldet.
-        assert_eq!(k.planeintraege(&a).unwrap().len(), 106);
+        assert_eq!(k.planeintraege(&a).unwrap().len(), 107);
         assert_eq!(
             ids(&k.auf_anforderung(&a)),
             ["advisory_seite", "greynoise", "repology"]
@@ -1152,8 +1175,8 @@ mod tests {
         )
         .unwrap();
         assert!(ids(&a).contains(&"news_searxng"));
-        // Die drei Beispiel-Suchbegriffe kommen zu den 92 Einträgen dazu.
-        assert_eq!(k.planeintraege(&a).unwrap().len(), 95);
+        // Die drei Beispiel-Suchbegriffe kommen zu den 93 Einträgen dazu.
+        assert_eq!(k.planeintraege(&a).unwrap().len(), 96);
     }
 
     #[test]

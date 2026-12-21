@@ -136,6 +136,47 @@ async fn seitenfehler_bricht_abruf_ab() {
     assert!(matches!(e, AbrufFehler::Abruf { .. }));
 }
 
+/// Ein 429 mit `Retry-After` hält den ganzen Anbieter zurück, nicht nur die
+/// betroffene Seite: keine andere Seite startet vor Ablauf der Wartezeit.
+#[tokio::test(start_paused = true)]
+async fn drosselung_pausiert_den_ganzen_anbieter() {
+    let p = Protokoll::neu();
+    let l = limits(4, &[("x", konfig(1, 1, 1))]);
+    let f = FakeAbrufer::neu("q", "x", 4, &p);
+    f.drosseln.store(1, std::sync::atomic::Ordering::SeqCst);
+    let a: Arc<dyn Abrufer> = Arc::new(f);
+    let start = Instant::now();
+    let r = abrufen(&l, &a, &Auftrag::default()).await.unwrap();
+    assert_eq!(r.len(), 4);
+    let anfragen = p.anfragen();
+    // 4 Seiten + 1 Wiederholung
+    assert_eq!(anfragen.len(), 5);
+    // Erste Anfrage bei 0 s, Antwort 429 bei 1 s, Pause 30 s: danach nichts
+    // vor 31 s (ohne Pause liefe die nächste Seite schon bei 1 s).
+    for a in &anfragen[1..] {
+        assert!(
+            a.start - start >= Duration::from_secs(31),
+            "Anfrage nach {:?} trotz Pause",
+            a.start - start
+        );
+    }
+}
+
+/// Eine Pause wird verlängert, nie verkürzt, und gilt auch für `fruehestens`.
+#[tokio::test(start_paused = true)]
+async fn pause_wird_nur_verlaengert() {
+    let l = limits(4, &[("x", konfig(5, 1, 1))]);
+    let a = l.anbieter("x");
+    let t0 = Instant::now();
+    a.pausieren(t0, Duration::from_secs(30));
+    a.pausieren(t0, Duration::from_secs(10));
+    assert_eq!(a.naechster_slot(t0), t0 + Duration::from_secs(30));
+    assert_eq!(
+        a.naechster_slot(t0 + Duration::from_secs(31)),
+        t0 + Duration::from_secs(31)
+    );
+}
+
 /// `fruehestens` nennt den Zeitpunkt, ab dem der Anbieter wieder frei ist.
 #[tokio::test(start_paused = true)]
 async fn fruehestens_nach_verbrauchtem_limit() {

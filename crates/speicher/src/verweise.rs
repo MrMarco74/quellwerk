@@ -1,7 +1,7 @@
 //! CVE-Verweise: welche CVEs ein Satz mit eigener Kennung (GHSA, OSV, EUVD,
 //! USN, RHSA, Cisco, VMSA, Exploit-DB, Metasploit-Modul, ThreatFox, URLhaus,
 //! Fortinet, Oracle, Ivanti, CISA-ICS, OTX-Pulse, BSI-WID, CSAF-Advisories aus
-//! dem BSI-Aggregator) betrifft. Daraus entsteht die Verknüpfung `objekt` (art
+//! dem BSI-Aggregator, Meldungen von Sekoia AI Threat Watch) betrifft. Daraus entsteht die Verknüpfung `objekt` (art
 //! `cve`) ↔ `objekt_quelle`, über die die zusammengeführte Sicht
 //! (`/v1/objekt`, `qw_objekt`) auch diese Sätze findet.
 //!
@@ -62,6 +62,8 @@ const VERWEISE: &[(&str, &[Feld])] = &[
     ("csaf_aggregator", &[Feld::Liste("cves")]),
     ("signature_base", &[Feld::Liste("cves")]),
     ("sigmahq", &[Feld::Liste("cves")]),
+    // Sekoia AI Threat Watch: CVEs, die die Meldung nennt (`vulnerabilities`).
+    ("ai_threat_watch", &[Feld::Liste("cves")]),
 ];
 
 /// Quellen, deren Sätze auf CVEs verweisen können.
@@ -175,6 +177,7 @@ mod tests {
             "csaf_aggregator",
             "signature_base",
             "sigmahq",
+            "ai_threat_watch",
         ] {
             assert_eq!(cve_verweise(q, "ID-1", &i), ["CVE-2026-0005"], "{q}");
         }

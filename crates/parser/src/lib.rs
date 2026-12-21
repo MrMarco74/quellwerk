@@ -37,6 +37,7 @@
 //! - [`ivanti_advisory`] – Ivanti-Sicherheitsmeldungen (Blog-RSS, ein Satz je Beitrag).
 //! - [`vulnrichment`] – CISA Vulnrichment (Repo-Archiv, ein Satz je CVE mit SSVC/ADP-CVSS/CWE).
 //! - [`p0_itw`] – Project Zero „0day In the Wild“ (CSV, ein Satz je CVE).
+//! - [`ai_threat_watch`] – Sekoia AI Threat Watch (JSON Feed, ein Satz je Meldung zu KI-gestützten Angriffen).
 //! - [`endoflife`] – endoflife.date (alle Produkte, ein Satz je Produkt mit Zyklen).
 //! - [`repology`] – Repology (Pakete eines Projekts, ein Satz je Projekt).
 //! - [`tar`] – Streamender TAR-Leser (für Archive wie Vulnrichment).
@@ -54,6 +55,7 @@
 
 pub mod abusech;
 pub mod advisory_seite;
+pub mod ai_threat_watch;
 pub mod alpine;
 pub mod broadcom_vmsa;
 pub mod cisa_csaf;

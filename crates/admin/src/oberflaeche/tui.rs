@@ -200,7 +200,7 @@ letzter Versuch {}\n  letzter Erfolg  {}\n  letzter Fehler  {} · Fehler in Folg
         zeit_lang(f.and_then(|f| f.letzter_fehler)),
         f.map_or(0, |f| f.fehler_in_folge),
     );
-    if let Some(text) = f.and_then(|f| f.fehlertext.as_deref()) {
+    if let Some(text) = f.and_then(|f| f.aktueller_fehlertext()) {
         let _ = writeln!(t, "  Fehlertext: {text}");
     }
     let intakes: Vec<Vec<String>> = d
