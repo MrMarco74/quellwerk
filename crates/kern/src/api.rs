@@ -77,6 +77,7 @@ pub fn router(zustand: Arc<ApiZustand>) -> Router {
         .route("/v1/objekt", get(objekt))
         .route("/v1/cve", get(cve_sammel))
         .route("/v1/cve/suche", get(cve_suche))
+        .route("/v1/suche", get(quellen_suche))
         .route("/v1/epss", get(epss_liste))
         .route("/v1/nvd/wochen", get(nvd_wochen))
         .route("/v1/quellen/{quelle}/satz", get(satz))
@@ -994,6 +995,18 @@ async fn cve_suche(
 ) -> Ergebnis<Response> {
     let l = limit_pruefen(a.limit, SUCHE_LIMIT_STANDARD, SUCHE_LIMIT_MAX)?;
     let antwort = crate::cve_suche::cve_suche(&z.speicher, z.uhr.jetzt(), &a, l, |_| true).await?;
+    Ok(axum::Json(antwort).into_response())
+}
+
+/// Suche über alle Quellen mit Suchprofil ([`crate::quellen_suche`]).
+async fn quellen_suche(
+    State(z): Z,
+    _: Berechtigt<Lesen>,
+    Abfrage(a): Abfrage<crate::quellen_suche::QuellenSuchAbfrage>,
+) -> Ergebnis<Response> {
+    let l = limit_pruefen(a.limit, SUCHE_LIMIT_STANDARD, SUCHE_LIMIT_MAX)?;
+    let antwort =
+        crate::quellen_suche::quellen_suche(&z.speicher, z.uhr.jetzt(), &a, l, |_| true).await?;
     Ok(axum::Json(antwort).into_response())
 }
 

@@ -220,6 +220,82 @@ paths:
         "401": { $ref: "#/components/responses/Unangemeldet" }
         "403": { $ref: "#/components/responses/Verboten" }
 
+  /v1/suche:
+    get:
+      summary: Ein Begriff über alle Quellen
+      description: |
+        Sucht in Advisories, Vorfällen, Meldungen, Exploits, Regeln und
+        ATT&CK-Techniken (aktuelle Version je Satz, ohne zurückgezogene und
+        veraltete). Alle Parameter sind freiwillig und mit UND verknüpft.
+        CVEs selbst stehen in `/v1/cve/suche`.
+
+        Sätze ohne Datum (`veroeffentlicht` null) fallen aus jedem Zeitfilter.
+        Blättern mit `cursor` = `naechster_cursor` und sonst unveränderten
+        Parametern. `treffer_gesamt`, `treffer_je_quelle`, `cve_suche` und
+        `ausstehend` stehen nur auf der ersten Seite.
+      parameters:
+        - { name: text, in: query, schema: { type: string, minLength: 3, maxLength: 200 }, description: "höchstens 10 Wörter; jedes muss als Teiltext in Titel, Namen, Kennungen oder Text vorkommen, \"…\" als Wortfolge", example: "fortinet \"path traversal\"" }
+        - { name: art, in: query, schema: { type: string }, description: "advisory, vorfall, meldung, exploit, regel, technik; mehrere mit Komma" }
+        - { name: quelle, in: query, schema: { type: string }, description: "mehrere mit Komma; Quellen ohne Suchprofil: 404", example: "bsi_wid,ghsa" }
+        - { name: schwere, in: query, schema: { type: string }, description: "CRITICAL, HIGH, MEDIUM, LOW; mehrere mit Komma" }
+        - { name: land, in: query, schema: { type: string }, description: "ISO-Kürzel oder Name; nur ransomware_live und konbriefing", example: "DE" }
+        - { name: branche, in: query, schema: { type: string, minLength: 2, maxLength: 200 }, description: "Teiltext" }
+        - { name: gruppe, in: query, schema: { type: string, minLength: 2, maxLength: 200 }, description: "Teiltext" }
+        - { name: von, in: query, schema: { type: string, format: date }, description: "veröffentlicht ab (UTC)" }
+        - { name: bis, in: query, schema: { type: string, format: date }, description: "veröffentlicht bis einschließlich (UTC)" }
+        - { name: sort, in: query, schema: { type: string, enum: [relevanz, datum] }, description: "absteigend; Standard relevanz mit text, sonst datum" }
+        - { name: cursor, in: query, schema: { type: string } }
+        - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 500, default: 50 } }
+      responses:
+        "200":
+          description: Treffer mit Herkunft und Frische der beteiligten Quellen
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [anzahl, abgeschnitten, abgefragt_am, quellen, daten]
+                properties:
+                  anzahl: { type: integer }
+                  abgeschnitten: { type: boolean }
+                  abgefragt_am: { type: string, format: date-time }
+                  treffer_gesamt: { type: integer }
+                  treffer_je_quelle:
+                    type: array
+                    items: { type: object, properties: { quelle: { type: string }, treffer: { type: integer } } }
+                  cve_suche:
+                    type: object
+                    description: Zahl der CVEs zu denselben Wörtern und Zeiten; fehlt, sobald ein anderer Filter gesetzt ist
+                    properties: { treffer: { type: integer }, gekappt: { type: boolean } }
+                  ausstehend: { type: integer, description: "Sätze, deren neueste Version die Suche noch nicht kennt" }
+                  naechster_cursor: { type: string }
+                  quellen: { type: array, items: { type: object }, description: "wie /v1/frische" }
+                  daten:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        quelle: { type: string }
+                        schluessel: { type: string, description: "für /v1/quellen/<q>/satz" }
+                        art: { type: string }
+                        titel: { type: string }
+                        auszug: { type: string, description: "höchstens 400 Zeichen" }
+                        veroeffentlicht: { type: string, format: date-time, nullable: true }
+                        geaendert: { type: string, format: date-time, nullable: true }
+                        namen: { type: array, items: { type: string }, description: "Hersteller, Produkte, Organisationen; höchstens 20" }
+                        namen_anzahl: { type: integer }
+                        cves: { type: array, items: { type: string }, description: "höchstens 20" }
+                        cves_anzahl: { type: integer }
+                        schwere: { type: string, nullable: true }
+                        cvss: { type: number, nullable: true }
+                        land: { type: string, nullable: true }
+                        branche: { type: string, nullable: true }
+                        gruppe: { type: string, nullable: true }
+                        link: { type: string, nullable: true }
+        "400": { $ref: "#/components/responses/Ungueltig" }
+        "401": { $ref: "#/components/responses/Unangemeldet" }
+        "403": { $ref: "#/components/responses/Verboten" }
+        "404": { $ref: "#/components/responses/Unbekannt" }
+
   /v1/nvd/wochen:
     get:
       summary: CVEs je ISO-Woche aus dem NVD-Bestand

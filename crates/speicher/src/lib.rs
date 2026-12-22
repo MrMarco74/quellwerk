@@ -21,6 +21,7 @@ mod import;
 mod intake;
 mod nvd_wochen;
 mod pruefsumme;
+mod quellen_suche;
 mod rohablage;
 #[macro_use]
 mod rohsatz;
@@ -43,6 +44,10 @@ pub use import::{ImportAbgleich, ImportErgebnis, MARKE as IMPORT_MARKE, ist_impo
 pub use intake::{IntakeZeile, NeueIntakeAnfrage, VERWAIST};
 pub use nvd_wochen::{NvdWoche, montag as iso_montag, nvd_einstufen};
 pub use pruefsumme::pruefsumme;
+pub use quellen_suche::{
+    QUELLEN_SUCHAUSDRUCK, QuellenCursor, QuellenFilter, QuellenSortierung, QuellenTreffer,
+    Sucheintrag,
+};
 pub use rohablage::{Abgelegt, NeueRohdatei, Rohablage, dateiname};
 pub use rohsatz::{
     NeuerRohsatz, Rohsatz, SatzFilter, SchreibErgebnis, ZeitreiheCursor, like_teiltext,

@@ -394,9 +394,33 @@ const WERKZEUGE: &[Werkzeug] = &[
             )
         },
     },
+    Werkzeug {
+        name: "qw_suche_alle",
+        titel: "Suche über alle Quellen",
+        beschreibung: "Ein Begriff über alle Quellen: Advisories (BSI, CSAF, CISA ICS, Microsoft, Fortinet, Cisco, VMware, Ivanti, Oracle, GHSA, Ubuntu, Red Hat), Vorfälle und Opfer (Ransomware-Leakseiten, KonBriefing, SEC 8-K), Meldungen (RSS, News, OTX), Exploits, Regeln und ATT&CK. Alle Filter freiwillig und mit UND verknüpft. text: jedes Wort muss in Titel, Namen, Kennungen oder Text vorkommen, \"in Anführungszeichen\" als Wortfolge. treffer_je_quelle zeigt die Verteilung, cve_suche die Zahl der CVEs dazu (Einzelheiten mit qw_cve_suche). Treffer sind Auszüge, voller Inhalt mit qw_satz. Einträge von Leakseiten sind Behauptungen der Täter.",
+        schema: || {
+            schema(
+                json!({
+                    "text": { "type": "string", "minLength": SUCHTEXT_MIN, "maxLength": SUCHTEXT_MAX, "description": "z. B. fortinet \"path traversal\" oder CVE-2021-44228" },
+                    "art": { "type": "string", "description": "advisory, vorfall, meldung, exploit, regel, technik; mehrere mit Komma" },
+                    "quelle": { "type": "string", "description": "z. B. bsi_wid; mehrere mit Komma" },
+                    "schwere": { "type": "string", "description": "CRITICAL, HIGH, MEDIUM, LOW; mehrere mit Komma (Angabe der Quelle)" },
+                    "land": { "type": "string", "description": "DE oder Deutschland; nur ransomware_live und konbriefing" },
+                    "branche": { "type": "string", "description": "Teiltext, meist englisch, z. B. healthcare" },
+                    "gruppe": { "type": "string", "description": "Ransomware-Gruppe, Teiltext" },
+                    "von": { "type": "string", "format": "date", "description": "veröffentlicht ab (JJJJ-MM-TT, UTC)" },
+                    "bis": { "type": "string", "format": "date", "description": "veröffentlicht bis einschließlich" },
+                    "sort": { "type": "string", "enum": ["relevanz", "datum"], "description": "absteigend; Standard relevanz mit text, sonst datum" },
+                    "cursor": { "type": "string", "description": "naechster_cursor der Vorseite, übrige Parameter unverändert" },
+                    "limit": { "type": "integer", "minimum": 1, "maximum": MCP_SUCHE_LIMIT_MAX, "default": MCP_SUCHE_LIMIT_STANDARD },
+                }),
+                &[],
+            )
+        },
+    },
 ];
 
-/// `qw_suche` und `qw_cve_suche`: Standard und Obergrenze von `limit` (ganze Regeltexte, der
+/// Standard und Obergrenze von `limit` der Suchwerkzeuge (ganze Regeltexte, der
 /// Kontext eines Modells ist knapp).
 pub const MCP_SUCHE_LIMIT_STANDARD: i64 = 20;
 pub const MCP_SUCHE_LIMIT_MAX: i64 = 100;
@@ -722,6 +746,15 @@ async fn aufrufen(z: &McpZustand, name: &str, args: Value) -> Ergebnis<Value> {
                     .await?;
             serde_json::to_value(antwort).map_err(|e| ApiFehler::Intern(e.to_string()))
         }
+        "qw_suche_alle" => {
+            let a: crate::quellen_suche::QuellenSuchAbfrage = argumente(args)?;
+            let l = limit_pruefen(a.limit, MCP_SUCHE_LIMIT_STANDARD, MCP_SUCHE_LIMIT_MAX)?;
+            let antwort = crate::quellen_suche::quellen_suche(s, z.uhr.jetzt(), &a, l, |q| {
+                z.freigegeben.contains(q)
+            })
+            .await?;
+            serde_json::to_value(antwort).map_err(|e| ApiFehler::Intern(e.to_string()))
+        }
         _ => Err(ApiFehler::Unbekannt(format!("Werkzeug {name}"))),
     }
 }
@@ -733,7 +766,7 @@ mod tests {
     #[test]
     fn werkzeuge_nur_lesend_und_beschrieben() {
         let w = werkzeuge();
-        assert_eq!(w.len(), 10);
+        assert_eq!(w.len(), 11);
         for t in &w {
             assert_eq!(t["annotations"]["readOnlyHint"], json!(true), "{t}");
             assert!(

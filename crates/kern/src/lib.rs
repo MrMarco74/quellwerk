@@ -10,6 +10,7 @@ pub mod konfig;
 pub mod mcp;
 pub mod protokoll;
 pub mod quellen;
+pub mod quellen_suche;
 pub mod server;
 
 pub use ablage::{

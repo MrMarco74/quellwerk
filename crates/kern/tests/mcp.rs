@@ -309,6 +309,7 @@ async fn nur_lesend_mit_herkunft_ohne_lizenzierte_quellen() {
         "qw_liste",
         "qw_suche",
         "qw_cve_suche",
+        "qw_suche_alle",
     ]);
     assert_eq!(namen, erwartet);
 
@@ -317,6 +318,7 @@ async fn nur_lesend_mit_herkunft_ohne_lizenzierte_quellen() {
     let vorher = bestand(&speicher).await;
     let aufrufe = [
         ("qw_quellen", json!({})),
+        ("qw_suche_alle", json!({"text": "fortios"})),
         ("qw_frische", json!({})),
         ("qw_objekt", json!({"art": "paket", "schluessel": "a"})),
         (
@@ -371,9 +373,10 @@ async fn nur_lesend_mit_herkunft_ohne_lizenzierte_quellen() {
             "{name} liefert VulnCheck: {wert}"
         );
         let daten = wert["daten"].as_array().unwrap();
-        // Die Testsätze haben keine Quellzeit, das Zeitfenster bleibt leer.
+        // Die Testsätze haben keine Quellzeit, das Zeitfenster bleibt leer;
+        // `test_q` hat kein Suchprofil (Treffer in tests/quellen_suche.rs).
         assert!(
-            name == "qw_liste" || !daten.is_empty(),
+            ["qw_liste", "qw_suche_alle"].contains(&name) || !daten.is_empty(),
             "{name}: keine Daten"
         );
         for d in daten {

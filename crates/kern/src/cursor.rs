@@ -1,15 +1,19 @@
-//! Cursor zum Blättern in `/aenderungen`, `/liste`, `/suche` und `/v1/cve/suche`.
+//! Cursor zum Blättern in `/aenderungen`, `/liste`, `/suche` `/v1/cve/suche` und
+//! `/v1/suche`.
 //!
 //! Der Cursor ist für Konsumenten undurchsichtig: Hex-kodierter Text mit
 //! Kennbuchstabe, Zeitstempeln in Mikrosekunden (Auflösung von PostgreSQL)
 //! und Schlüssel. Er hält die letzte Zeile einer Seite fest; die nächste
 //! Seite beginnt strikt danach.
 
-use speicher::{CveSortierung, CveSuchCursor, CveTreffer, ZeitreiheCursor};
+use speicher::{
+    CveSortierung, CveSuchCursor, CveTreffer, QuellenCursor, QuellenSortierung, QuellenTreffer,
+    ZeitreiheCursor,
+};
 use time::OffsetDateTime;
 
 /// Längster zulässiger Cursor (Hex), schützt vor übergroßen Anfragen.
-const CURSOR_MAX: usize = 2048;
+const CURSOR_MAX: usize = 8192;
 
 /// Letzte Zeile einer Seite von `/aenderungen`.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -107,6 +111,43 @@ pub fn cve_suche_lesen(text: &str, sortierung: CveSortierung) -> Option<CveSuchC
         wert,
         veroeffentlicht,
         cve: cve.to_owned(),
+    })
+}
+
+fn quellen_kennung(s: QuellenSortierung) -> &'static str {
+    match s {
+        QuellenSortierung::Datum => "d",
+        QuellenSortierung::Relevanz => "r",
+    }
+}
+
+/// Letzter Treffer einer Seite von `/v1/suche`.
+pub fn quellen_suche_kodieren(sortierung: QuellenSortierung, t: &QuellenTreffer) -> String {
+    // Schlüssel zuletzt, er darf `|` enthalten.
+    hex(&format!(
+        "q|{}|{}|{}|{}|{}",
+        quellen_kennung(sortierung),
+        t.wert,
+        mikros(t.zeit),
+        t.quelle_id,
+        t.schluessel
+    ))
+}
+
+/// `None` auch, wenn der Cursor von einer anderen Sortierung stammt.
+pub fn quellen_suche_lesen(text: &str, sortierung: QuellenSortierung) -> Option<QuellenCursor> {
+    let roh = unhex(text)?;
+    let mut teile = roh.strip_prefix("q|")?.splitn(5, '|');
+    if teile.next()? != quellen_kennung(sortierung) {
+        return None;
+    }
+    // Nullbytes lehnt die Datenbank ab.
+    (!roh.contains('\0')).then_some(())?;
+    Some(QuellenCursor {
+        wert: teile.next()?.parse().ok()?,
+        zeit: aus_mikros(teile.next()?)?,
+        quelle: teile.next()?.to_owned(),
+        schluessel: teile.next()?.to_owned(),
     })
 }
 

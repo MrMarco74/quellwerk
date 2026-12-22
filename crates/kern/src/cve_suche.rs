@@ -15,13 +15,13 @@ use crate::cursor::{cve_suche_kodieren, cve_suche_lesen};
 
 const NVD: &str = "nvd";
 const EPSS: &str = "epss";
-const STUFEN: [&str; 4] = ["CRITICAL", "HIGH", "MEDIUM", "LOW"];
+pub(crate) const STUFEN: [&str; 4] = ["CRITICAL", "HIGH", "MEDIUM", "LOW"];
 /// Höchstzahl Wörter je Suchtext.
-const WOERTER_MAX: usize = 10;
+pub(crate) const WOERTER_MAX: usize = 10;
 /// So viele Hersteller und Produkte nennt ein Treffer höchstens.
 const NAMEN_MAX: usize = 20;
 /// Bis hierhin wird die Gesamtzahl der Treffer gezählt.
-const ZAEHLEN_BIS: i64 = 10_000;
+pub(crate) const ZAEHLEN_BIS: i64 = 10_000;
 
 type Ergebnis<T> = Result<T, ApiFehler>;
 
@@ -92,7 +92,7 @@ pub struct CveSuchAntwort {
     daten: Vec<Treffer>,
 }
 
-fn ungueltig<T>(text: impl Into<String>) -> Ergebnis<T> {
+pub(crate) fn ungueltig<T>(text: impl Into<String>) -> Ergebnis<T> {
     Err(ApiFehler::Ungueltig(text.into()))
 }
 
@@ -114,6 +114,26 @@ fn mindestwert(wert: Option<f64>, max: f64, feld: &str) -> Ergebnis<Option<f64>>
         Some(w) if !(0.0..=max).contains(&w) => ungueltig(format!("{feld} zwischen 0 und {max}")),
         w => Ok(w),
     }
+}
+
+/// `von` und `bis` (JJJJ-MM-TT, beide einschließlich) als halboffener Zeitraum.
+pub(crate) fn zeitraum(
+    von: Option<&str>,
+    bis: Option<&str>,
+) -> Ergebnis<(Option<OffsetDateTime>, Option<OffsetDateTime>)> {
+    let von = von.map(|t| tag(t, "von")).transpose()?;
+    let bis = bis.map(|t| tag(t, "bis")).transpose()?;
+    if von.zip(bis).is_some_and(|(v, b)| v > b) {
+        return ungueltig("von liegt nach bis");
+    }
+    let bis = match bis {
+        None => None,
+        Some(b) => match b.next_day() {
+            Some(t) => Some(t.midnight().assume_utc()),
+            None => return ungueltig("bis außerhalb des Bereichs"),
+        },
+    };
+    Ok((von.map(|t| t.midnight().assume_utc()), bis))
 }
 
 /// Prüft die Parameter; Exploit-Quellen setzt der Aufrufer.
@@ -160,18 +180,7 @@ fn filter(a: &CveSuchAbfrage) -> Ergebnis<(CveFilter, CveSortierung)> {
             Some(format!("CWE-{nr}"))
         }
     };
-    let von = a.von.as_deref().map(|t| tag(t, "von")).transpose()?;
-    let bis = a.bis.as_deref().map(|t| tag(t, "bis")).transpose()?;
-    if von.zip(bis).is_some_and(|(v, b)| v > b) {
-        return ungueltig("von liegt nach bis");
-    }
-    let bis = match bis {
-        None => None,
-        Some(b) => match b.next_day() {
-            Some(t) => Some(t.midnight().assume_utc()),
-            None => return ungueltig("bis außerhalb des Bereichs"),
-        },
-    };
+    let (von, bis) = zeitraum(a.von.as_deref(), a.bis.as_deref())?;
     Ok((
         CveFilter {
             woerter,
@@ -184,7 +193,7 @@ fn filter(a: &CveSuchAbfrage) -> Ergebnis<(CveFilter, CveSortierung)> {
             exploit: a.exploit,
             exploit_quellen: Vec::new(),
             cwe,
-            von: von.map(|t| t.midnight().assume_utc()),
+            von,
             bis,
         },
         sortierung,
