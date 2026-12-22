@@ -235,7 +235,7 @@ paths:
       parameters:
         - { name: produkt, in: query, required: true, schema: { type: string, minLength: 2, maxLength: 200 }, description: "genauer Name, Groß-/Kleinschreibung und Unterstriche egal", example: "fortios" }
         - { name: version, in: query, required: true, schema: { type: string }, example: "7.4.3" }
-        - { name: hersteller, in: query, schema: { type: string, minLength: 2, maxLength: 200 }, description: "Teiltext", example: "fortinet" }
+        - { name: hersteller, in: query, schema: { type: string, minLength: 2, maxLength: 200 }, description: "Teiltext; Angaben ohne Hersteller bleiben enthalten", example: "fortinet" }
         - { name: unklare, in: query, schema: { type: boolean, default: false }, description: "auch CVEs ohne auswertbare Versionsangabe" }
         - { name: stufe, in: query, schema: { type: string }, description: "CRITICAL, HIGH, MEDIUM, LOW; mehrere mit Komma" }
         - { name: min_cvss, in: query, schema: { type: number, minimum: 0, maximum: 10 } }

@@ -172,7 +172,8 @@ struct HerstellerAnzahl {
 pub struct BetroffenAntwort {
     produkt: String,
     version: String,
-    /// Hersteller der ausgewerteten Angaben, die häufigsten zuerst.
+    /// Hersteller der ausgewerteten Angaben, die häufigsten zuerst; leer, wo
+    /// die Quelle keinen nennt.
     hersteller: Vec<HerstellerAnzahl>,
     /// CVEs des Produkts ohne auswertbare Versionsangabe, nach Filtern (erste
     /// Seite).
@@ -298,14 +299,20 @@ pub async fn cve_betroffen(
     };
     if let Some(h) = &hersteller {
         let alle = je_hersteller(&zeilen);
-        zeilen.retain(|z| z.hersteller.contains(h.as_str()));
-        if zeilen.is_empty() {
-            let namen: Vec<String> = alle.into_iter().map(|h| h.hersteller).collect();
+        if !zeilen.iter().any(|z| z.hersteller.contains(h.as_str())) {
+            let namen: Vec<String> = alle
+                .into_iter()
+                .map(|h| h.hersteller)
+                .filter(|h| !h.is_empty())
+                .collect();
             return Err(ApiFehler::Unbekannt(format!(
                 "Hersteller {h} zu {produkt}; vorhanden: {}",
                 namen.join(", ")
             )));
         }
+        // Angaben ohne Hersteller bleiben: Der Filter kann sie nicht
+        // ausschließen, und sie still wegzulassen verschwiege CVEs.
+        zeilen.retain(|z| z.hersteller.is_empty() || z.hersteller.contains(h.as_str()));
     }
     let genannte = je_hersteller(&zeilen);
     // Rechenarbeit (beim Linux-Kernel Zehntausende Regeln) neben der Laufzeit.

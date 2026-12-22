@@ -218,6 +218,16 @@ async fn produkt_und_version() {
                 "2.4.58",
             ),
         ),
+        // Angabe ohne Hersteller: ein Herstellerfilter darf sie nicht verstecken.
+        nvd(10, "HIGH", 8.0, leer(), cna("", "Widget", "1.0", "2.0")),
+        nvd(11, "HIGH", 8.0, leer(), cna("Acme", "Widget", "1.0", "2.0")),
+        nvd(
+            12,
+            "HIGH",
+            8.0,
+            leer(),
+            cna("Beispiel", "Widget", "1.0", "2.0"),
+        ),
         // Ohne Produktangabe: gilt trotzdem als übernommen.
         nvd(9, "LOW", 2.0, leer(), leer()),
     ];
@@ -258,8 +268,11 @@ async fn produkt_und_version() {
     let ziel = "/v1/cve/betroffen?produkt=FortiOS&hersteller=fortinet&version=7.4.3";
     let (s, _) = holen(&api, ziel).await;
     assert_eq!(s, StatusCode::NOT_FOUND);
-    assert_eq!(speicher.cve_betroffen_ausstehend().await.unwrap(), 9);
-    assert_eq!(kern::cve_betroffen::nachziehen(&speicher).await.unwrap(), 9);
+    assert_eq!(speicher.cve_betroffen_ausstehend().await.unwrap(), 12);
+    assert_eq!(
+        kern::cve_betroffen::nachziehen(&speicher).await.unwrap(),
+        12
+    );
     assert_eq!(kern::cve_betroffen::nachziehen(&speicher).await.unwrap(), 0);
     assert_eq!(speicher.cve_betroffen_ausstehend().await.unwrap(), 0);
 
@@ -328,6 +341,12 @@ async fn produkt_und_version() {
         let (s, a) = holen(&api, &format!("/v1/cve/betroffen?produkt={p}&version={v}")).await;
         assert_eq!((s, cves(&a).len()), (StatusCode::OK, n), "{a}");
     }
+
+    let widget = "/v1/cve/betroffen?produkt=widget&version=1.5&hersteller";
+    let (_, a) = holen(&api, &format!("{widget}=acme")).await;
+    assert_eq!(cves(&a), ["CVE-2026-0011", "CVE-2026-0010"], "{a}");
+    let (s, a) = holen(&api, &format!("{widget}=fremd")).await;
+    assert_eq!(s, StatusCode::NOT_FOUND, "{a}");
 
     // 5. Unbekanntes nennt Ähnliches statt einer leeren Liste.
     let (s, a) = holen(&api, "/v1/cve/betroffen?produkt=fortois&version=7.4.3").await;
