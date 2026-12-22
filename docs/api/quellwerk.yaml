@@ -296,6 +296,72 @@ paths:
         "403": { $ref: "#/components/responses/Verboten" }
         "404": { $ref: "#/components/responses/Unbekannt" }
 
+  /v1/ioc:
+    get:
+      summary: Hash, IP, Domain oder URL in allen IOC-Quellen
+      description: |
+        Sucht in URLhaus, MalwareBazaar, ThreatFox, Feodo Tracker und OTX
+        (aktuelle Version je Satz). Der Typ wird erkannt, entschärfte
+        Schreibweisen (`hxxp`, `[.]`) gehen. Kein Treffer heißt nicht, dass
+        der Wert harmlos ist.
+      parameters:
+        - { name: werte, in: query, required: true, schema: { type: string }, description: "1 bis 20 Werte, durch Leerraum getrennt; URLs prozentkodiert", example: "192.0.2.7 evil[.]example" }
+        - { name: quelle, in: query, schema: { type: string }, description: "urlhaus, malwarebazaar, threatfox, feodo, otx; mehrere mit Komma; andere: 404" }
+        - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 100, default: 10 }, description: "Treffer je Wert" }
+      responses:
+        "200":
+          description: Ein Eintrag je Wert, mit Frische aller durchsuchten Quellen
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [anzahl, abgefragt_am, durchsuchte_quellen, grenzen, ausstehend, quellen, daten]
+                properties:
+                  anzahl: { type: integer, description: "Zahl der Werte" }
+                  abgefragt_am: { type: string, format: date-time }
+                  durchsuchte_quellen: { type: array, items: { type: string } }
+                  grenzen: { type: array, items: { type: string } }
+                  ausstehend:
+                    type: array
+                    description: Sätze, deren neueste Version die Suche noch nicht kennt
+                    items: { type: object, properties: { quelle: { type: string }, saetze: { type: integer } } }
+                  quellen: { type: array, items: { type: object }, description: "wie /v1/frische" }
+                  daten:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        eingabe: { type: string }
+                        typ: { type: string, nullable: true, enum: [hash, ip, domain, url, null], description: "null: nicht erkannt, nicht gesucht" }
+                        wert: { type: string, nullable: true, description: vereinheitlicht }
+                        treffer_gesamt: { type: integer }
+                        abgeschnitten: { type: boolean }
+                        treffer_je_quelle:
+                          type: array
+                          items: { type: object, properties: { quelle: { type: string }, beziehung: { type: string }, treffer: { type: integer } } }
+                        treffer:
+                          type: array
+                          description: engste Beziehung zuerst, darin die neuesten
+                          items:
+                            type: object
+                            properties:
+                              quelle: { type: string }
+                              schluessel: { type: string, description: "für /v1/quellen/<q>/satz" }
+                              beziehung: { type: string, enum: [exakt, imphash, host_gemeldet, url_auf_host, uebergeordnete_domain, subdomain] }
+                              gemeldet: { type: string, nullable: true, description: "Indikator, wie ihn die Quelle schreibt" }
+                              bedrohung: { type: string, nullable: true }
+                              malware: { type: string, nullable: true }
+                              status: { type: string, nullable: true }
+                              vertrauen: { type: integer, nullable: true, description: "0 bis 100, nur threatfox" }
+                              aufgenommen: { type: string, format: date-time, nullable: true, description: "bei otx die letzte Änderung" }
+                              zuletzt_gesehen: { type: string, nullable: true }
+                              tags: { type: array, items: { type: string } }
+                              link: { type: string, nullable: true }
+        "400": { $ref: "#/components/responses/Ungueltig" }
+        "401": { $ref: "#/components/responses/Unangemeldet" }
+        "403": { $ref: "#/components/responses/Verboten" }
+        "404": { $ref: "#/components/responses/Unbekannt" }
+
   /v1/nvd/wochen:
     get:
       summary: CVEs je ISO-Woche aus dem NVD-Bestand

@@ -281,8 +281,8 @@ pub async fn vermessjob(
 const EINSTUFEN_VERZOEGERUNG: Duration = Duration::from_secs(120);
 const EINSTUFEN_TAKT: Duration = Duration::from_secs(900);
 
-/// Hält `nvd_einstufung` (NVD-Wochenzählung) und `cve_suche` (CVE-Suche)
-/// und `quellen_suche` (Suche über alle Quellen) aktuell.
+/// Hält `nvd_einstufung` (NVD-Wochenzählung), `cve_suche` (CVE-Suche),
+/// `quellen_suche` (Suche über alle Quellen) und `ioc_suche` (IOC-Suche) aktuell.
 pub async fn einstufjob(speicher: Speicher, mut stopp: watch::Receiver<bool>) {
     let mut warten = EINSTUFEN_VERZOEGERUNG;
     loop {
@@ -317,6 +317,15 @@ pub async fn einstufjob(speicher: Speicher, mut stopp: watch::Receiver<bool>) {
                 uebernommen = n,
                 dauer_ms = start.elapsed().as_millis() as u64,
                 "Quellensuche nachgezogen"
+            );
+        }
+        let start = std::time::Instant::now();
+        let n = crate::ioc_suche::nachziehen(&speicher).await;
+        if n > 0 {
+            tracing::info!(
+                uebernommen = n,
+                dauer_ms = start.elapsed().as_millis() as u64,
+                "IOC-Suche nachgezogen"
             );
         }
         warten = EINSTUFEN_TAKT;

@@ -19,6 +19,7 @@ mod fehlt;
 mod frische;
 mod import;
 mod intake;
+mod ioc_suche;
 mod nvd_wochen;
 mod pruefsumme;
 mod quellen_suche;
@@ -42,6 +43,7 @@ pub use fehlt::{FEHLT_RUECKOFF_TAGE, fehlt_wartezeit};
 pub use frische::Frische;
 pub use import::{ImportAbgleich, ImportErgebnis, MARKE as IMPORT_MARKE, ist_import};
 pub use intake::{IntakeZeile, NeueIntakeAnfrage, VERWAIST};
+pub use ioc_suche::IocTreffer;
 pub use nvd_wochen::{NvdWoche, montag as iso_montag, nvd_einstufen};
 pub use pruefsumme::pruefsumme;
 pub use quellen_suche::{

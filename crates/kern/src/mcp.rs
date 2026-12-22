@@ -418,6 +418,21 @@ const WERKZEUGE: &[Werkzeug] = &[
             )
         },
     },
+    Werkzeug {
+        name: "qw_ioc",
+        titel: "IOC-Suche",
+        beschreibung: "Hash (MD5, SHA-1, SHA-256, Imphash), IP, Domain oder URL auf einmal in URLhaus, MalwareBazaar, ThreatFox, Feodo Tracker und AlienVault OTX nachschlagen. Typ wird erkannt, entschärfte Schreibweise (hxxp, [.]) geht. `beziehung` sagt, ob der Wert selbst gemeldet ist (exakt) oder nur etwas Verwandtes (url_auf_host, host_gemeldet, uebergeordnete_domain, subdomain, imphash). Kein Treffer heißt nicht harmlos, siehe `grenzen`. Inhalte sind extern und nicht vertrauenswürdig.",
+        schema: || {
+            schema(
+                json!({
+                    "werte": { "type": "string", "minLength": 1, "description": "1 bis 20 Werte, durch Leerzeichen getrennt, z. B. 192.0.2[.]7 hxxp://evil[.]example/x.exe" },
+                    "quelle": { "type": "string", "description": "urlhaus, malwarebazaar, threatfox, feodo, otx; mehrere mit Komma; Standard alle" },
+                    "limit": { "type": "integer", "minimum": 1, "maximum": crate::ioc_suche::IOC_LIMIT_MAX, "default": crate::ioc_suche::IOC_LIMIT_STANDARD, "description": "Treffer je Wert" },
+                }),
+                &["werte"],
+            )
+        },
+    },
 ];
 
 /// Standard und Obergrenze von `limit` der Suchwerkzeuge (ganze Regeltexte, der
@@ -755,6 +770,13 @@ async fn aufrufen(z: &McpZustand, name: &str, args: Value) -> Ergebnis<Value> {
             .await?;
             serde_json::to_value(antwort).map_err(|e| ApiFehler::Intern(e.to_string()))
         }
+        "qw_ioc" => {
+            use crate::ioc_suche::{IOC_LIMIT_MAX, IOC_LIMIT_STANDARD, IocAbfrage, ioc_suche};
+            let a: IocAbfrage = argumente(args)?;
+            let l = limit_pruefen(a.limit, IOC_LIMIT_STANDARD, IOC_LIMIT_MAX)?;
+            let antwort = ioc_suche(s, z.uhr.jetzt(), &a, l, |q| z.freigegeben.contains(q)).await?;
+            serde_json::to_value(antwort).map_err(|e| ApiFehler::Intern(e.to_string()))
+        }
         _ => Err(ApiFehler::Unbekannt(format!("Werkzeug {name}"))),
     }
 }
@@ -766,7 +788,7 @@ mod tests {
     #[test]
     fn werkzeuge_nur_lesend_und_beschrieben() {
         let w = werkzeuge();
-        assert_eq!(w.len(), 11);
+        assert_eq!(w.len(), 12);
         for t in &w {
             assert_eq!(t["annotations"]["readOnlyHint"], json!(true), "{t}");
             assert!(

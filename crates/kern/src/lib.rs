@@ -6,6 +6,7 @@ pub mod api;
 pub mod cursor;
 pub mod cve_suche;
 pub mod intake;
+pub mod ioc_suche;
 pub mod konfig;
 pub mod mcp;
 pub mod protokoll;

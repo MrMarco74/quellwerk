@@ -76,6 +76,7 @@ pub mod fortinet_psirt;
 pub mod ghsa;
 pub mod greynoise;
 pub mod hersteller_feed;
+pub mod ioc;
 pub mod ivanti_advisory;
 pub mod konbriefing;
 pub mod land;

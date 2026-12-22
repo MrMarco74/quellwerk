@@ -78,6 +78,7 @@ pub fn router(zustand: Arc<ApiZustand>) -> Router {
         .route("/v1/cve", get(cve_sammel))
         .route("/v1/cve/suche", get(cve_suche))
         .route("/v1/suche", get(quellen_suche))
+        .route("/v1/ioc", get(ioc_suche))
         .route("/v1/epss", get(epss_liste))
         .route("/v1/nvd/wochen", get(nvd_wochen))
         .route("/v1/quellen/{quelle}/satz", get(satz))
@@ -995,6 +996,18 @@ async fn cve_suche(
 ) -> Ergebnis<Response> {
     let l = limit_pruefen(a.limit, SUCHE_LIMIT_STANDARD, SUCHE_LIMIT_MAX)?;
     let antwort = crate::cve_suche::cve_suche(&z.speicher, z.uhr.jetzt(), &a, l, |_| true).await?;
+    Ok(axum::Json(antwort).into_response())
+}
+
+/// IOC-Suche ([`crate::ioc_suche`]).
+async fn ioc_suche(
+    State(z): Z,
+    _: Berechtigt<Lesen>,
+    Abfrage(a): Abfrage<crate::ioc_suche::IocAbfrage>,
+) -> Ergebnis<Response> {
+    use crate::ioc_suche::{IOC_LIMIT_MAX, IOC_LIMIT_STANDARD, ioc_suche};
+    let l = limit_pruefen(a.limit, IOC_LIMIT_STANDARD, IOC_LIMIT_MAX)?;
+    let antwort = ioc_suche(&z.speicher, z.uhr.jetzt(), &a, l, |_| true).await?;
     Ok(axum::Json(antwort).into_response())
 }
 

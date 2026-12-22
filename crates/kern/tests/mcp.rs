@@ -310,6 +310,7 @@ async fn nur_lesend_mit_herkunft_ohne_lizenzierte_quellen() {
         "qw_suche",
         "qw_cve_suche",
         "qw_suche_alle",
+        "qw_ioc",
     ]);
     assert_eq!(namen, erwartet);
 
@@ -364,6 +365,13 @@ async fn nur_lesend_mit_herkunft_ohne_lizenzierte_quellen() {
         "{wert}"
     );
     gesehen.insert("qw_cve_suche");
+    // Ebenso ohne IOC-Quellen (Treffer in tests/ioc_suche.rs).
+    let (fehler, wert) = werkzeug(&app, "qw_ioc", json!({"werte": "192.0.2.7"})).await;
+    assert!(
+        fehler && wert.as_str().unwrap().contains("unbekannt"),
+        "{wert}"
+    );
+    gesehen.insert("qw_ioc");
     for (name, argumente) in aufrufe {
         let (fehler, wert) = werkzeug(&app, name, argumente).await;
         assert!(!fehler, "{name}: {wert}");
