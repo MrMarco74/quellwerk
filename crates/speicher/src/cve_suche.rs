@@ -243,6 +243,11 @@ fn sortierwert(q: &mut Abfrage, sortierung: CveSortierung, woerter: &[String]) {
                 q.push(" + (c.produkttext ILIKE ");
                 q.push_bind(like_teiltext(w));
                 q.push(")::int");
+                // Mehr als alle Wörter zusammen: die gesuchte CVE steht vor
+                // denen, die sie nur nennen.
+                q.push(" + 100 * (c.cve = ");
+                q.push_bind(w.to_uppercase());
+                q.push(")::int");
             }
             q.push(")::float8");
         }

@@ -404,6 +404,26 @@ async fn cve_suche_text_filter_und_blaettern() {
     let (_, a) = holen(&api, "/v1/cve/suche?text=fortiproxy").await;
     assert_eq!(a["daten"][0]["cvss"], json!(6.1), "{a}");
 
+    // Die gesuchte CVE steht vor jüngeren, die sie nur nennen.
+    speicher
+        .rohsaetze_schreiben(
+            datetime!(2026-12-16 11:00 UTC),
+            &[nvd(
+                "CVE-2026-0020",
+                datetime!(2026-12-14 10:00 UTC),
+                "Analyzed",
+                "Incomplete fix for CVE-2026-0001.",
+                "a:acme:cve-2026-0001-hotpatch",
+                8.8,
+                "HIGH",
+            )],
+        )
+        .await
+        .unwrap();
+    assert_eq!(speicher.cve_suche_nachziehen().await.unwrap(), 1);
+    let (_, a) = holen(&api, "/v1/cve/suche?text=cve-2026-0001").await;
+    assert_eq!(cves(&a), ["CVE-2026-0001", "CVE-2026-0020"], "{a}");
+
     // 5. Ungültige Abfragen.
     let (_, a) = holen(&api, "/v1/cve/suche?limit=1&sort=cvss").await;
     let fremd = format!(
