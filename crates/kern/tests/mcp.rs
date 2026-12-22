@@ -309,6 +309,7 @@ async fn nur_lesend_mit_herkunft_ohne_lizenzierte_quellen() {
         "qw_liste",
         "qw_suche",
         "qw_cve_suche",
+        "qw_cve_betroffen",
         "qw_suche_alle",
         "qw_ioc",
     ]);
@@ -365,6 +366,17 @@ async fn nur_lesend_mit_herkunft_ohne_lizenzierte_quellen() {
         "{wert}"
     );
     gesehen.insert("qw_cve_suche");
+    let (fehler, wert) = werkzeug(
+        &app,
+        "qw_cve_betroffen",
+        json!({"produkt": "fortios", "version": "7.4.3"}),
+    )
+    .await;
+    assert!(
+        fehler && wert.as_str().unwrap().contains("unbekannt"),
+        "{wert}"
+    );
+    gesehen.insert("qw_cve_betroffen");
     // Ebenso ohne IOC-Quellen (Treffer in tests/ioc_suche.rs).
     let (fehler, wert) = werkzeug(&app, "qw_ioc", json!({"werte": "192.0.2.7"})).await;
     assert!(

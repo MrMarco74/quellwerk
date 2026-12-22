@@ -220,6 +220,82 @@ paths:
         "401": { $ref: "#/components/responses/Unangemeldet" }
         "403": { $ref: "#/components/responses/Verboten" }
 
+  /v1/cve/betroffen:
+    get:
+      summary: CVEs zu Produkt und Version
+      description: |
+        CVEs, die laut NVD (CPE-Bereiche) oder Hersteller (`affected`) die
+        Version betreffen. `unklar` zählt CVEs des Produkts ohne auswertbare
+        Versionsangabe. Rückportierte Korrekturen von Distributionen,
+        Plattform, Module und Einstellungen werden nicht geprüft; keine
+        Treffer sind keine Entwarnung.
+
+        Filter und Blättern wie `/v1/cve/suche`. Unbekanntes Produkt oder
+        unbekannter Hersteller: 404 mit vorhandenen Namen.
+      parameters:
+        - { name: produkt, in: query, required: true, schema: { type: string, minLength: 2, maxLength: 200 }, description: "genauer Name, Groß-/Kleinschreibung und Unterstriche egal", example: "fortios" }
+        - { name: version, in: query, required: true, schema: { type: string }, example: "7.4.3" }
+        - { name: hersteller, in: query, schema: { type: string, minLength: 2, maxLength: 200 }, description: "Teiltext", example: "fortinet" }
+        - { name: unklare, in: query, schema: { type: boolean, default: false }, description: "auch CVEs ohne auswertbare Versionsangabe" }
+        - { name: stufe, in: query, schema: { type: string }, description: "CRITICAL, HIGH, MEDIUM, LOW; mehrere mit Komma" }
+        - { name: min_cvss, in: query, schema: { type: number, minimum: 0, maximum: 10 } }
+        - { name: min_epss, in: query, schema: { type: number, minimum: 0, maximum: 1 } }
+        - { name: kev, in: query, schema: { type: boolean } }
+        - { name: exploit, in: query, schema: { type: boolean } }
+        - { name: cwe, in: query, schema: { type: string }, example: "CWE-79" }
+        - { name: von, in: query, schema: { type: string, format: date }, description: "veröffentlicht ab (UTC)" }
+        - { name: bis, in: query, schema: { type: string, format: date }, description: "veröffentlicht bis einschließlich (UTC)" }
+        - { name: sort, in: query, schema: { type: string, enum: [datum, cvss, epss], default: datum }, description: "absteigend" }
+        - { name: cursor, in: query, schema: { type: string } }
+        - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 500, default: 50 } }
+      responses:
+        "200":
+          description: Treffer wie bei `/v1/cve/suche`, ergänzt um das Urteil
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [produkt, version, hersteller, grenzen, anzahl, abgeschnitten, abgefragt_am, quellen, daten]
+                properties:
+                  produkt: { type: string }
+                  version: { type: string }
+                  hersteller: { type: array, items: { type: object, properties: { hersteller: { type: string }, cves: { type: integer } } }, description: "höchstens 10, häufigste zuerst" }
+                  unklar: { type: integer, description: "nur auf der ersten Seite" }
+                  grenzen: { type: array, items: { type: string } }
+                  anzahl: { type: integer }
+                  abgeschnitten: { type: boolean }
+                  abgefragt_am: { type: string, format: date-time }
+                  treffer_gesamt: { type: integer, description: "gezählt bis 10000" }
+                  treffer_gekappt: { type: boolean }
+                  ausstehend: { type: integer }
+                  naechster_cursor: { type: string }
+                  quellen: { type: array, items: { type: object }, description: "wie /v1/frische" }
+                  daten:
+                    type: array
+                    items:
+                      type: object
+                      description: "Felder von /v1/cve/suche, dazu:"
+                      properties:
+                        cve: { type: string }
+                        urteil: { type: string, enum: [betroffen, unklar] }
+                        widerspruch: { type: boolean, description: "eine Quelle sagt betroffen, die andere nicht" }
+                        nur_in_kombination: { type: boolean, description: "laut NVD nur zusammen mit anderen Produkten" }
+                        grundlage:
+                          type: array
+                          items:
+                            type: object
+                            properties:
+                              quelle: { type: string, enum: [nvd, cna] }
+                              hersteller: { type: array, items: { type: string } }
+                              urteil: { type: string, enum: [betroffen, nicht_betroffen, unklar] }
+                              bereich: { type: string }
+                              behoben_ab: { type: string }
+                              grund: { type: string }
+        "400": { $ref: "#/components/responses/Ungueltig" }
+        "401": { $ref: "#/components/responses/Unangemeldet" }
+        "403": { $ref: "#/components/responses/Verboten" }
+        "404": { description: "Produkt oder Hersteller unbekannt" }
+
   /v1/suche:
     get:
       summary: Ein Begriff über alle Quellen

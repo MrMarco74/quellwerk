@@ -178,6 +178,8 @@ pub struct CveFilter {
     /// Veröffentlicht ab (einschließlich) und bis (ausschließlich).
     pub von: Option<OffsetDateTime>,
     pub bis: Option<OffsetDateTime>,
+    /// Nur diese CVEs.
+    pub cves: Option<Vec<String>>,
 }
 
 /// Letzte Zeile einer Seite; die nächste beginnt strikt danach.
@@ -313,6 +315,11 @@ fn bedingungen(q: &mut Abfrage, f: &CveFilter) {
     if let Some(t) = f.bis {
         q.push(" AND c.veroeffentlicht < ");
         q.push_bind(t);
+    }
+    if let Some(cves) = &f.cves {
+        q.push(" AND c.cve = ANY(");
+        q.push_bind(cves.clone());
+        q.push(")");
     }
 }
 

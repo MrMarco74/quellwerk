@@ -29,27 +29,27 @@ type Ergebnis<T> = Result<T, ApiFehler>;
 #[derive(Debug, Default, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct CveSuchAbfrage {
-    text: Option<String>,
-    hersteller: Option<String>,
-    produkt: Option<String>,
+    pub(crate) text: Option<String>,
+    pub(crate) hersteller: Option<String>,
+    pub(crate) produkt: Option<String>,
     /// Eine oder mehrere Stufen, durch Komma getrennt.
-    stufe: Option<String>,
-    min_cvss: Option<f64>,
-    min_epss: Option<f64>,
-    kev: Option<bool>,
-    exploit: Option<bool>,
-    cwe: Option<String>,
+    pub(crate) stufe: Option<String>,
+    pub(crate) min_cvss: Option<f64>,
+    pub(crate) min_epss: Option<f64>,
+    pub(crate) kev: Option<bool>,
+    pub(crate) exploit: Option<bool>,
+    pub(crate) cwe: Option<String>,
     /// Veröffentlicht von/bis (JJJJ-MM-TT, UTC, beide einschließlich).
-    von: Option<String>,
-    bis: Option<String>,
-    sort: Option<String>,
-    cursor: Option<String>,
+    pub(crate) von: Option<String>,
+    pub(crate) bis: Option<String>,
+    pub(crate) sort: Option<String>,
+    pub(crate) cursor: Option<String>,
     pub limit: Option<i64>,
 }
 
 #[derive(Serialize)]
-struct Treffer {
-    cve: String,
+pub struct Treffer {
+    pub(crate) cve: String,
     #[serde(with = "rfc3339")]
     veroeffentlicht: OffsetDateTime,
     #[serde(with = "rfc3339::option")]
@@ -71,32 +71,48 @@ struct Treffer {
 }
 
 #[derive(Serialize)]
-pub struct CveSuchAntwort {
+pub struct CveSuchAntwort<T = Treffer> {
     anzahl: usize,
     abgeschnitten: bool,
     #[serde(with = "rfc3339")]
     abgefragt_am: OffsetDateTime,
     /// Nur auf der ersten Seite; gezählt bis [`ZAEHLEN_BIS`].
     #[serde(skip_serializing_if = "Option::is_none")]
-    treffer_gesamt: Option<i64>,
+    pub(crate) treffer_gesamt: Option<i64>,
     /// `true`: es gibt mindestens `treffer_gesamt` Treffer.
     #[serde(skip_serializing_if = "Option::is_none")]
     treffer_gekappt: Option<bool>,
     /// NVD-CVEs, deren neueste Version die Suche noch nicht kennt (erste Seite).
     #[serde(skip_serializing_if = "Option::is_none")]
-    ausstehend: Option<i64>,
+    pub(crate) ausstehend: Option<i64>,
     #[serde(skip_serializing_if = "Option::is_none")]
     naechster_cursor: Option<String>,
     /// Herkunft und Frische der beteiligten Quellen.
     quellen: Vec<FrischeEintrag>,
-    daten: Vec<Treffer>,
+    daten: Vec<T>,
+}
+
+impl<T> CveSuchAntwort<T> {
+    pub(crate) fn abbilden<U>(self, f: impl FnMut(T) -> U) -> CveSuchAntwort<U> {
+        CveSuchAntwort {
+            anzahl: self.anzahl,
+            abgeschnitten: self.abgeschnitten,
+            abgefragt_am: self.abgefragt_am,
+            treffer_gesamt: self.treffer_gesamt,
+            treffer_gekappt: self.treffer_gekappt,
+            ausstehend: self.ausstehend,
+            naechster_cursor: self.naechster_cursor,
+            quellen: self.quellen,
+            daten: self.daten.into_iter().map(f).collect(),
+        }
+    }
 }
 
 pub(crate) fn ungueltig<T>(text: impl Into<String>) -> Ergebnis<T> {
     Err(ApiFehler::Ungueltig(text.into()))
 }
 
-fn name_pruefen(name: Option<&str>, feld: &str) -> Ergebnis<Option<String>> {
+pub(crate) fn name_pruefen(name: Option<&str>, feld: &str) -> Ergebnis<Option<String>> {
     let Some(name) = name else { return Ok(None) };
     if name.chars().any(char::is_control) {
         return ungueltig(format!("{feld} mit Steuerzeichen"));
@@ -195,6 +211,7 @@ fn filter(a: &CveSuchAbfrage) -> Ergebnis<(CveFilter, CveSortierung)> {
             cwe,
             von,
             bis,
+            cves: None,
         },
         sortierung,
     ))
@@ -237,7 +254,20 @@ pub async fn cve_suche(
     limit: i64,
     sichtbar: impl Fn(&str) -> bool,
 ) -> Ergebnis<CveSuchAntwort> {
+    cve_suche_unter(speicher, jetzt, a, limit, sichtbar, None).await
+}
+
+/// Wie [`cve_suche`], mit `cves` nur unter diesen.
+pub(crate) async fn cve_suche_unter(
+    speicher: &Speicher,
+    jetzt: OffsetDateTime,
+    a: &CveSuchAbfrage,
+    limit: i64,
+    sichtbar: impl Fn(&str) -> bool,
+    cves: Option<Vec<String>>,
+) -> Ergebnis<CveSuchAntwort> {
     let (mut f, sortierung) = filter(a)?;
+    f.cves = cves;
     f.exploit_quellen = EXPLOIT_QUELLEN
         .into_iter()
         .filter(|q| sichtbar(q))

@@ -105,6 +105,7 @@ pub mod ssvc;
 pub mod suchfelder;
 pub mod tar;
 pub mod ubuntu_usn;
+pub mod versionen;
 pub mod vulncheck;
 pub mod vulnrichment;
 mod xml;

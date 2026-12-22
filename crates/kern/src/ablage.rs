@@ -282,7 +282,8 @@ const EINSTUFEN_VERZOEGERUNG: Duration = Duration::from_secs(120);
 const EINSTUFEN_TAKT: Duration = Duration::from_secs(900);
 
 /// Hält `nvd_einstufung` (NVD-Wochenzählung), `cve_suche` (CVE-Suche),
-/// `quellen_suche` (Suche über alle Quellen) und `ioc_suche` (IOC-Suche) aktuell.
+/// `cve_betroffen` (Produkt und Version), `quellen_suche` (Suche über alle
+/// Quellen) und `ioc_suche` (IOC-Suche) aktuell.
 pub async fn einstufjob(speicher: Speicher, mut stopp: watch::Receiver<bool>) {
     let mut warten = EINSTUFEN_VERZOEGERUNG;
     loop {
@@ -309,6 +310,16 @@ pub async fn einstufjob(speicher: Speicher, mut stopp: watch::Receiver<bool>) {
                 "CVE-Suche nachgezogen"
             ),
             Err(e) => tracing::warn!(fehler = %e, "CVE-Suche: Nachziehen fehlgeschlagen"),
+        }
+        let start = std::time::Instant::now();
+        match crate::cve_betroffen::nachziehen(&speicher).await {
+            Ok(0) => {}
+            Ok(n) => tracing::info!(
+                uebernommen = n,
+                dauer_ms = start.elapsed().as_millis() as u64,
+                "Versionsangaben nachgezogen"
+            ),
+            Err(e) => tracing::warn!(fehler = %e, "Versionsangaben: Nachziehen fehlgeschlagen"),
         }
         let start = std::time::Instant::now();
         let n = crate::quellen_suche::nachziehen(&speicher).await;

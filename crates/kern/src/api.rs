@@ -77,6 +77,7 @@ pub fn router(zustand: Arc<ApiZustand>) -> Router {
         .route("/v1/objekt", get(objekt))
         .route("/v1/cve", get(cve_sammel))
         .route("/v1/cve/suche", get(cve_suche))
+        .route("/v1/cve/betroffen", get(cve_betroffen))
         .route("/v1/suche", get(quellen_suche))
         .route("/v1/ioc", get(ioc_suche))
         .route("/v1/epss", get(epss_liste))
@@ -996,6 +997,18 @@ async fn cve_suche(
 ) -> Ergebnis<Response> {
     let l = limit_pruefen(a.limit, SUCHE_LIMIT_STANDARD, SUCHE_LIMIT_MAX)?;
     let antwort = crate::cve_suche::cve_suche(&z.speicher, z.uhr.jetzt(), &a, l, |_| true).await?;
+    Ok(axum::Json(antwort).into_response())
+}
+
+/// CVEs zu Produkt und Version ([`crate::cve_betroffen`]).
+async fn cve_betroffen(
+    State(z): Z,
+    _: Berechtigt<Lesen>,
+    Abfrage(a): Abfrage<crate::cve_betroffen::BetroffenAbfrage>,
+) -> Ergebnis<Response> {
+    let l = limit_pruefen(a.limit, SUCHE_LIMIT_STANDARD, SUCHE_LIMIT_MAX)?;
+    let antwort =
+        crate::cve_betroffen::cve_betroffen(&z.speicher, z.uhr.jetzt(), &a, l, |_| true).await?;
     Ok(axum::Json(antwort).into_response())
 }
 

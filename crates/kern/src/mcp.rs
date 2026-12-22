@@ -395,6 +395,33 @@ const WERKZEUGE: &[Werkzeug] = &[
         },
     },
     Werkzeug {
+        name: "qw_cve_betroffen",
+        titel: "CVEs zu Produkt und Version",
+        beschreibung: "Welche CVEs betreffen eine Produktversion, z. B. FortiOS 7.4.3? Wertet die CPE-Bereiche der NVD und die Angaben der Hersteller (CNA) aus. Jeder Treffer nennt den zutreffenden Bereich je Quelle, Widersprüche und, wenn bekannt, die erste behobene Version. unklar zählt CVEs des Produkts ohne auswertbare Versionsangabe; unklare=true listet sie mit. Rückportierte Korrekturen von Distributionen kennt die Suche nicht, keine Treffer sind keine Entwarnung.",
+        schema: || {
+            schema(
+                json!({
+                    "produkt": { "type": "string", "description": "genauer Produktname, z. B. fortios, http server, linux kernel; bei unbekanntem Namen nennt der Fehler ähnliche" },
+                    "version": { "type": "string", "description": "z. B. 7.4.3 oder 1.0.2k" },
+                    "hersteller": { "type": "string", "description": "Teiltext, z. B. fortinet; nötig, wenn mehrere Hersteller das Produkt führen" },
+                    "unklare": { "type": "boolean", "description": "auch CVEs ohne auswertbare Versionsangabe; Standard false" },
+                    "stufe": { "type": "string", "description": "CRITICAL, HIGH, MEDIUM, LOW; mehrere mit Komma" },
+                    "min_cvss": { "type": "number", "minimum": 0, "maximum": 10 },
+                    "min_epss": { "type": "number", "minimum": 0, "maximum": 1 },
+                    "kev": { "type": "boolean", "description": "in CISA KEV (true) oder nicht (false)" },
+                    "exploit": { "type": "boolean", "description": "Exploit, PoC oder Prüfvorlage bekannt (true) oder nicht (false)" },
+                    "cwe": { "type": "string", "description": "z. B. CWE-79" },
+                    "von": { "type": "string", "format": "date", "description": "veröffentlicht ab (JJJJ-MM-TT, UTC)" },
+                    "bis": { "type": "string", "format": "date", "description": "veröffentlicht bis einschließlich" },
+                    "sort": { "type": "string", "enum": ["datum", "cvss", "epss"], "description": "absteigend; Standard datum" },
+                    "cursor": { "type": "string", "description": "naechster_cursor der Vorseite, übrige Parameter unverändert" },
+                    "limit": { "type": "integer", "minimum": 1, "maximum": MCP_SUCHE_LIMIT_MAX, "default": MCP_SUCHE_LIMIT_STANDARD },
+                }),
+                &["produkt", "version"],
+            )
+        },
+    },
+    Werkzeug {
         name: "qw_suche_alle",
         titel: "Suche über alle Quellen",
         beschreibung: "Ein Begriff über alle Quellen: Advisories (BSI, CSAF, CISA ICS, Microsoft, Fortinet, Cisco, VMware, Ivanti, Oracle, GHSA, Ubuntu, Red Hat), Vorfälle und Opfer (Ransomware-Leakseiten, KonBriefing, SEC 8-K), Meldungen (RSS, News, OTX), Exploits, Regeln und ATT&CK. Alle Filter freiwillig und mit UND verknüpft. text: jedes Wort muss in Titel, Namen, Kennungen oder Text vorkommen, \"in Anführungszeichen\" als Wortfolge. treffer_je_quelle zeigt die Verteilung, cve_suche die Zahl der CVEs dazu (Einzelheiten mit qw_cve_suche). Treffer sind Auszüge, voller Inhalt mit qw_satz. Einträge von Leakseiten sind Behauptungen der Täter.",
@@ -761,6 +788,15 @@ async fn aufrufen(z: &McpZustand, name: &str, args: Value) -> Ergebnis<Value> {
                     .await?;
             serde_json::to_value(antwort).map_err(|e| ApiFehler::Intern(e.to_string()))
         }
+        "qw_cve_betroffen" => {
+            let a: crate::cve_betroffen::BetroffenAbfrage = argumente(args)?;
+            let l = limit_pruefen(a.limit, MCP_SUCHE_LIMIT_STANDARD, MCP_SUCHE_LIMIT_MAX)?;
+            let antwort = crate::cve_betroffen::cve_betroffen(s, z.uhr.jetzt(), &a, l, |q| {
+                z.freigegeben.contains(q)
+            })
+            .await?;
+            serde_json::to_value(antwort).map_err(|e| ApiFehler::Intern(e.to_string()))
+        }
         "qw_suche_alle" => {
             let a: crate::quellen_suche::QuellenSuchAbfrage = argumente(args)?;
             let l = limit_pruefen(a.limit, MCP_SUCHE_LIMIT_STANDARD, MCP_SUCHE_LIMIT_MAX)?;
@@ -788,7 +824,7 @@ mod tests {
     #[test]
     fn werkzeuge_nur_lesend_und_beschrieben() {
         let w = werkzeuge();
-        assert_eq!(w.len(), 12);
+        assert_eq!(w.len(), 13);
         for t in &w {
             assert_eq!(t["annotations"]["readOnlyHint"], json!(true), "{t}");
             assert!(

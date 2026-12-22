@@ -13,6 +13,7 @@
 //! komprimierte Chunks werden nie nachträglich geändert.
 
 mod bewertung;
+mod cve_betroffen;
 mod cve_suche;
 mod epss;
 mod fehlt;
@@ -34,6 +35,7 @@ mod zugang;
 
 pub use abfrage::{BewertungZeile, Datenstand, QuelleInfo, RohdateiInfo};
 pub use bewertung::NeueBewertung;
+pub use cve_betroffen::{BetroffenAngabe, BetroffenZeile};
 pub use cve_suche::{
     CveFilter, CveSortierung, CveSuchCursor, CveTreffer, EXPLOIT_QUELLEN, KEV_QUELLE, SUCHAUSDRUCK,
     name_normalisieren, suchwoerter,
