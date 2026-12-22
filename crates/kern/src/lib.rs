@@ -4,6 +4,7 @@
 pub mod ablage;
 pub mod api;
 pub mod cursor;
+pub mod cve_suche;
 pub mod intake;
 pub mod konfig;
 pub mod mcp;

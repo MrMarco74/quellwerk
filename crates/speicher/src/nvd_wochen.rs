@@ -46,6 +46,11 @@ type Inhaltszeile = (
 /// außer CISA-ADP), dann CISA-ADP; je Gruppe CVSS 3.1, 3.0, 4.0. Eine leere
 /// Schwere wird übersprungen, `NONE` zählt als `LOW`.
 pub fn nvd_einstufen(metrics: &Value) -> Option<(&'static str, &'static str)> {
+    nvd_metrik(metrics).map(|(stufe, herkunft, _)| (stufe, herkunft))
+}
+
+/// Wie [`nvd_einstufen`], dazu der CVSS-Basiswert desselben Eintrags.
+pub(crate) fn nvd_metrik(metrics: &Value) -> Option<(&'static str, &'static str, Option<f64>)> {
     let feld = |m: &Value, k: &str| m.get(k).and_then(Value::as_str).map(str::to_owned);
     let gruppen: [(&'static str, Passt); 3] = [
         ("nvd", |typ, quelle| {
@@ -80,10 +85,10 @@ pub fn nvd_einstufen(metrics: &Value) -> Option<(&'static str, &'static str)> {
                 let schwere = if schwere == "NONE" { "LOW" } else { &schwere };
                 // Wie cve_wochen.py: die erste Schwere entscheidet; eine
                 // unbekannte zählt als "ohne", es wird nicht weitergesucht.
-                return STUFEN
-                    .iter()
-                    .find(|s| **s == schwere)
-                    .map(|s| (*s, herkunft));
+                return STUFEN.iter().find(|s| **s == schwere).map(|s| {
+                    let wert = m.pointer("/cvssData/baseScore").and_then(Value::as_f64);
+                    (*s, herkunft, wert)
+                });
             }
         }
     }

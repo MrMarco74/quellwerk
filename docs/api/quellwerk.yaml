@@ -150,6 +150,76 @@ paths:
         "401": { $ref: "#/components/responses/Unangemeldet" }
         "403": { $ref: "#/components/responses/Verboten" }
 
+  /v1/cve/suche:
+    get:
+      summary: CVEs nach Text und Merkmalen suchen
+      description: |
+        Sucht im NVD-Bestand (aktuelle Version je CVE, ohne abgelehnte). Alle
+        Parameter sind freiwillig und mit UND verknüpft. EPSS, KEV und
+        Exploit-Quellen (`exploitdb`, `metasploit`, `nuclei_templates`,
+        `poc_github`) werden bei der Abfrage dazugenommen. Produktversionen
+        werden nicht geprüft.
+
+        Blättern mit `cursor` = `naechster_cursor` und sonst unveränderten
+        Parametern. `treffer_gesamt`, `treffer_gekappt` und `ausstehend`
+        stehen nur auf der ersten Seite.
+      parameters:
+        - { name: text, in: query, schema: { type: string, minLength: 3, maxLength: 200 }, description: "höchstens 10 Wörter; jedes muss als Teiltext in CVE-ID, Hersteller, Produkt oder Beschreibung vorkommen, \"…\" als Wortfolge", example: "fortios \"path traversal\"" }
+        - { name: hersteller, in: query, schema: { type: string, minLength: 2, maxLength: 200 }, description: "Teiltext", example: "fortinet" }
+        - { name: produkt, in: query, schema: { type: string, minLength: 2, maxLength: 200 }, description: "Teiltext", example: "fortios" }
+        - { name: stufe, in: query, schema: { type: string }, description: "CRITICAL, HIGH, MEDIUM, LOW; mehrere mit Komma" }
+        - { name: min_cvss, in: query, schema: { type: number, minimum: 0, maximum: 10 } }
+        - { name: min_epss, in: query, schema: { type: number, minimum: 0, maximum: 1 } }
+        - { name: kev, in: query, schema: { type: boolean } }
+        - { name: exploit, in: query, schema: { type: boolean } }
+        - { name: cwe, in: query, schema: { type: string }, example: "CWE-79" }
+        - { name: von, in: query, schema: { type: string, format: date }, description: "veröffentlicht ab (UTC)" }
+        - { name: bis, in: query, schema: { type: string, format: date }, description: "veröffentlicht bis einschließlich (UTC)" }
+        - { name: sort, in: query, schema: { type: string, enum: [relevanz, datum, cvss, epss] }, description: "absteigend; Standard relevanz mit text, sonst datum" }
+        - { name: cursor, in: query, schema: { type: string } }
+        - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 500, default: 50 } }
+      responses:
+        "200":
+          description: Treffer mit Herkunft und Frische der beteiligten Quellen
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [anzahl, abgeschnitten, abgefragt_am, quellen, daten]
+                properties:
+                  anzahl: { type: integer }
+                  abgeschnitten: { type: boolean }
+                  abgefragt_am: { type: string, format: date-time }
+                  treffer_gesamt: { type: integer, description: "gezählt bis 10000" }
+                  treffer_gekappt: { type: boolean }
+                  ausstehend: { type: integer, description: "NVD-CVEs, deren neueste Version die Suche noch nicht kennt" }
+                  naechster_cursor: { type: string }
+                  quellen: { type: array, items: { type: object }, description: "wie /v1/frische" }
+                  daten:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        cve: { type: string }
+                        veroeffentlicht: { type: string, format: date-time }
+                        geaendert: { type: string, format: date-time, nullable: true }
+                        beschreibung: { type: string }
+                        hersteller: { type: array, items: { type: string }, description: "höchstens 20" }
+                        hersteller_anzahl: { type: integer }
+                        produkte: { type: array, items: { type: string }, description: "höchstens 20" }
+                        produkte_anzahl: { type: integer }
+                        cwe: { type: array, items: { type: string } }
+                        cvss: { type: number, nullable: true }
+                        stufe: { type: string, nullable: true }
+                        cvss_herkunft: { type: string, enum: [nvd, cna, adp], nullable: true }
+                        epss: { type: number, nullable: true }
+                        epss_perzentil: { type: number, nullable: true }
+                        kev: { type: boolean, nullable: true }
+                        exploits: { type: array, items: { type: string } }
+        "400": { $ref: "#/components/responses/Ungueltig" }
+        "401": { $ref: "#/components/responses/Unangemeldet" }
+        "403": { $ref: "#/components/responses/Verboten" }
+
   /v1/nvd/wochen:
     get:
       summary: CVEs je ISO-Woche aus dem NVD-Bestand

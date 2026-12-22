@@ -76,6 +76,7 @@ pub fn router(zustand: Arc<ApiZustand>) -> Router {
         .route("/v1/frische", get(frische))
         .route("/v1/objekt", get(objekt))
         .route("/v1/cve", get(cve_sammel))
+        .route("/v1/cve/suche", get(cve_suche))
         .route("/v1/epss", get(epss_liste))
         .route("/v1/nvd/wochen", get(nvd_wochen))
         .route("/v1/quellen/{quelle}/satz", get(satz))
@@ -977,12 +978,23 @@ struct NvdWochenAbfrage {
     bis: Option<String>,
 }
 
-fn tag(text: &str, feld: &str) -> Ergebnis<time::Date> {
+pub fn tag(text: &str, feld: &str) -> Ergebnis<time::Date> {
     time::Date::parse(
         text,
         time::macros::format_description!("[year]-[month]-[day]"),
     )
     .map_err(|_| ApiFehler::Ungueltig(format!("{feld}: Datum als JJJJ-MM-TT")))
+}
+
+/// CVE-Suche über NVD, EPSS, KEV und Exploit-Quellen ([`crate::cve_suche`]).
+async fn cve_suche(
+    State(z): Z,
+    _: Berechtigt<Lesen>,
+    Abfrage(a): Abfrage<crate::cve_suche::CveSuchAbfrage>,
+) -> Ergebnis<Response> {
+    let l = limit_pruefen(a.limit, SUCHE_LIMIT_STANDARD, SUCHE_LIMIT_MAX)?;
+    let antwort = crate::cve_suche::cve_suche(&z.speicher, z.uhr.jetzt(), &a, l, |_| true).await?;
+    Ok(axum::Json(antwort).into_response())
 }
 
 /// CVEs je ISO-Woche (Montag bis Sonntag, UTC) aus dem NVD-Bestand, nach der

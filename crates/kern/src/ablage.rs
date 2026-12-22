@@ -281,7 +281,7 @@ pub async fn vermessjob(
 const EINSTUFEN_VERZOEGERUNG: Duration = Duration::from_secs(120);
 const EINSTUFEN_TAKT: Duration = Duration::from_secs(900);
 
-/// Hält `nvd_einstufung` für die NVD-Wochenzählung aktuell.
+/// Hält `nvd_einstufung` (NVD-Wochenzählung) und `cve_suche` (CVE-Suche) aktuell.
 pub async fn einstufjob(speicher: Speicher, mut stopp: watch::Receiver<bool>) {
     let mut warten = EINSTUFEN_VERZOEGERUNG;
     loop {
@@ -298,6 +298,16 @@ pub async fn einstufjob(speicher: Speicher, mut stopp: watch::Receiver<bool>) {
                 "NVD-Einstufung nachgezogen"
             ),
             Err(e) => tracing::warn!(fehler = %e, "NVD-Einstufung fehlgeschlagen"),
+        }
+        let start = std::time::Instant::now();
+        match speicher.cve_suche_nachziehen().await {
+            Ok(0) => {}
+            Ok(n) => tracing::info!(
+                uebernommen = n,
+                dauer_ms = start.elapsed().as_millis() as u64,
+                "CVE-Suche nachgezogen"
+            ),
+            Err(e) => tracing::warn!(fehler = %e, "CVE-Suche: Nachziehen fehlgeschlagen"),
         }
         warten = EINSTUFEN_TAKT;
     }

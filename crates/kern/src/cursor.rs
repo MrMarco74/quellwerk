@@ -1,11 +1,11 @@
-//! Cursor zum Blättern in `/aenderungen`, `/liste` und `/suche`.
+//! Cursor zum Blättern in `/aenderungen`, `/liste`, `/suche` und `/v1/cve/suche`.
 //!
 //! Der Cursor ist für Konsumenten undurchsichtig: Hex-kodierter Text mit
 //! Kennbuchstabe, Zeitstempeln in Mikrosekunden (Auflösung von PostgreSQL)
 //! und Schlüssel. Er hält die letzte Zeile einer Seite fest; die nächste
 //! Seite beginnt strikt danach.
 
-use speicher::ZeitreiheCursor;
+use speicher::{CveSortierung, CveSuchCursor, CveTreffer, ZeitreiheCursor};
 use time::OffsetDateTime;
 
 /// Längster zulässiger Cursor (Hex), schützt vor übergroßen Anfragen.
@@ -69,6 +69,45 @@ pub fn suche_kodieren(schluessel: &str) -> String {
 
 pub fn suche_lesen(text: &str) -> Option<String> {
     unhex(text)?.strip_prefix("s|").map(str::to_owned)
+}
+
+fn sortierkennung(s: CveSortierung) -> &'static str {
+    match s {
+        CveSortierung::Datum => "d",
+        CveSortierung::Relevanz => "r",
+        CveSortierung::Cvss => "c",
+        CveSortierung::Epss => "e",
+    }
+}
+
+/// Letzter Treffer einer Seite von `/v1/cve/suche`. Der Sortierwert steht
+/// bitgenau darin, sonst gingen beim Vergleich Treffer verloren.
+pub fn cve_suche_kodieren(sortierung: CveSortierung, t: &CveTreffer) -> String {
+    hex(&format!(
+        "c|{}|{:x}|{}|{}",
+        sortierkennung(sortierung),
+        t.wert.to_bits(),
+        mikros(t.veroeffentlicht),
+        t.cve
+    ))
+}
+
+/// `None` auch, wenn der Cursor von einer anderen Sortierung stammt.
+pub fn cve_suche_lesen(text: &str, sortierung: CveSortierung) -> Option<CveSuchCursor> {
+    let roh = unhex(text)?;
+    let mut teile = roh.strip_prefix("c|")?.splitn(4, '|');
+    if teile.next()? != sortierkennung(sortierung) {
+        return None;
+    }
+    let wert = f64::from_bits(u64::from_str_radix(teile.next()?, 16).ok()?);
+    let veroeffentlicht = aus_mikros(teile.next()?)?;
+    let cve = teile.next()?;
+    // Nullbytes lehnt die Datenbank ab.
+    (wert.is_finite() && !cve.contains('\0')).then(|| CveSuchCursor {
+        wert,
+        veroeffentlicht,
+        cve: cve.to_owned(),
+    })
 }
 
 fn mikros(t: OffsetDateTime) -> i128 {

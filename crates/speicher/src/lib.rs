@@ -13,6 +13,7 @@
 //! komprimierte Chunks werden nie nachträglich geändert.
 
 mod bewertung;
+mod cve_suche;
 mod epss;
 mod fehlt;
 mod frische;
@@ -31,6 +32,10 @@ mod zugang;
 
 pub use abfrage::{BewertungZeile, Datenstand, QuelleInfo, RohdateiInfo};
 pub use bewertung::NeueBewertung;
+pub use cve_suche::{
+    CveFilter, CveSortierung, CveSuchCursor, CveTreffer, EXPLOIT_QUELLEN, KEV_QUELLE, SUCHAUSDRUCK,
+    name_normalisieren, suchwoerter,
+};
 pub use epss::{EPSS_MINDESTANTEIL, EpssErgebnis, EpssErsatz, EpssStand, EpssZeile};
 pub use fehlt::{FEHLT_RUECKOFF_TAGE, fehlt_wartezeit};
 pub use frische::Frische;

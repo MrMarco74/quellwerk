@@ -368,9 +368,35 @@ const WERKZEUGE: &[Werkzeug] = &[
             )
         },
     },
+    Werkzeug {
+        name: "qw_cve_suche",
+        titel: "CVE-Suche",
+        beschreibung: "Sucht CVEs nach Text, Hersteller, Produkt, Schwere, CVSS, EPSS, KEV, Exploit, CWE und Veröffentlichung; alle Filter freiwillig und mit UND verknüpft. text: jedes Wort muss in CVE-ID, Hersteller, Produkt oder Beschreibung (englisch) vorkommen, \"in Anführungszeichen\" als Wortfolge. Treffer sind Kurzfassungen, Einzelheiten mit qw_cve. Keine Prüfung von Produktversionen. Abgelehnte CVEs fehlen.",
+        schema: || {
+            schema(
+                json!({
+                    "text": { "type": "string", "minLength": SUCHTEXT_MIN, "maxLength": SUCHTEXT_MAX, "description": "z. B. fortios \"path traversal\"" },
+                    "hersteller": { "type": "string", "description": "Teiltext, z. B. fortinet" },
+                    "produkt": { "type": "string", "description": "Teiltext, z. B. fortios" },
+                    "stufe": { "type": "string", "description": "CRITICAL, HIGH, MEDIUM, LOW; mehrere mit Komma" },
+                    "min_cvss": { "type": "number", "minimum": 0, "maximum": 10 },
+                    "min_epss": { "type": "number", "minimum": 0, "maximum": 1 },
+                    "kev": { "type": "boolean", "description": "in CISA KEV (true) oder nicht (false)" },
+                    "exploit": { "type": "boolean", "description": "Exploit, PoC oder Prüfvorlage bekannt (true) oder nicht (false)" },
+                    "cwe": { "type": "string", "description": "z. B. CWE-79" },
+                    "von": { "type": "string", "format": "date", "description": "veröffentlicht ab (JJJJ-MM-TT, UTC)" },
+                    "bis": { "type": "string", "format": "date", "description": "veröffentlicht bis einschließlich" },
+                    "sort": { "type": "string", "enum": ["relevanz", "datum", "cvss", "epss"], "description": "absteigend; Standard relevanz mit text, sonst datum" },
+                    "cursor": { "type": "string", "description": "naechster_cursor der Vorseite, übrige Parameter unverändert" },
+                    "limit": { "type": "integer", "minimum": 1, "maximum": MCP_SUCHE_LIMIT_MAX, "default": MCP_SUCHE_LIMIT_STANDARD },
+                }),
+                &[],
+            )
+        },
+    },
 ];
 
-/// `qw_suche`: Standard und Obergrenze von `limit` (ganze Regeltexte, der
+/// `qw_suche` und `qw_cve_suche`: Standard und Obergrenze von `limit` (ganze Regeltexte, der
 /// Kontext eines Modells ist knapp).
 pub const MCP_SUCHE_LIMIT_STANDARD: i64 = 20;
 pub const MCP_SUCHE_LIMIT_MAX: i64 = 100;
@@ -688,6 +714,14 @@ async fn aufrufen(z: &McpZustand, name: &str, args: Value) -> Ergebnis<Value> {
             let weiter = crate::api::suche_weiter(&saetze, l);
             z.saetze_mit_cursor(saetze, Some(l), weiter).await
         }
+        "qw_cve_suche" => {
+            let a: crate::cve_suche::CveSuchAbfrage = argumente(args)?;
+            let l = limit_pruefen(a.limit, MCP_SUCHE_LIMIT_STANDARD, MCP_SUCHE_LIMIT_MAX)?;
+            let antwort =
+                crate::cve_suche::cve_suche(s, z.uhr.jetzt(), &a, l, |q| z.freigegeben.contains(q))
+                    .await?;
+            serde_json::to_value(antwort).map_err(|e| ApiFehler::Intern(e.to_string()))
+        }
         _ => Err(ApiFehler::Unbekannt(format!("Werkzeug {name}"))),
     }
 }
@@ -699,7 +733,7 @@ mod tests {
     #[test]
     fn werkzeuge_nur_lesend_und_beschrieben() {
         let w = werkzeuge();
-        assert_eq!(w.len(), 9);
+        assert_eq!(w.len(), 10);
         for t in &w {
             assert_eq!(t["annotations"]["readOnlyHint"], json!(true), "{t}");
             assert!(

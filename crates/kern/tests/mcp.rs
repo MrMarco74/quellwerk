@@ -308,6 +308,7 @@ async fn nur_lesend_mit_herkunft_ohne_lizenzierte_quellen() {
         "qw_aenderungen",
         "qw_liste",
         "qw_suche",
+        "qw_cve_suche",
     ]);
     assert_eq!(namen, erwartet);
 
@@ -354,6 +355,13 @@ async fn nur_lesend_mit_herkunft_ohne_lizenzierte_quellen() {
     assert!(!fehler, "qw_cve: {wert}");
     assert_eq!(wert["quellen"], json!([]), "{wert}");
     gesehen.insert("qw_cve");
+    // Ohne freigegebene Quelle nvd: unbekannt (Treffer in tests/cve_suche.rs).
+    let (fehler, wert) = werkzeug(&app, "qw_cve_suche", json!({"text": "fortios"})).await;
+    assert!(
+        fehler && wert.as_str().unwrap().contains("unbekannt"),
+        "{wert}"
+    );
+    gesehen.insert("qw_cve_suche");
     for (name, argumente) in aufrufe {
         let (fehler, wert) = werkzeug(&app, name, argumente).await;
         assert!(!fehler, "{name}: {wert}");
