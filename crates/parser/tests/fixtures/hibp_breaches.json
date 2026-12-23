@@ -1,0 +1,81 @@
+[
+ {
+  "Name": "Adobe",
+  "Title": "Adobe",
+  "Domain": "adobe.com",
+  "BreachDate": "2013-10-04",
+  "AddedDate": "2013-12-04T00:00:00Z",
+  "ModifiedDate": "2022-05-15T23:52:49Z",
+  "PwnCount": 152445165,
+  "Description": "<em>gekürzt</em>",
+  "LogoPath": "https://logos.haveibeenpwned.com/Adobe.png",
+  "Attribution": null,
+  "DisclosureUrl": null,
+  "DataClasses": [
+   "Email addresses",
+   "Password hints",
+   "Passwords",
+   "Usernames"
+  ],
+  "IsVerified": true,
+  "IsFabricated": false,
+  "IsSensitive": false,
+  "IsRetired": false,
+  "IsSpamList": false,
+  "IsMalware": false,
+  "IsSubscriptionFree": false,
+  "IsStealerLog": false
+ },
+ {
+  "Name": "AssuranceRetraite",
+  "Title": "Assurance Retraite",
+  "Domain": "lassuranceretraite.fr",
+  "BreachDate": "2024-09-01",
+  "AddedDate": "2026-10-20T02:29:36Z",
+  "ModifiedDate": "2026-10-20T02:29:36Z",
+  "PwnCount": 70372,
+  "Description": "gekürzt",
+  "LogoPath": "https://logos.haveibeenpwned.com/AssuranceRetraite.png",
+  "Attribution": null,
+  "DisclosureUrl": "https://web.archive.org/web/20241001202009/lassuranceretraite.fr/portail-info/hors-menu/annexe/fuite-donnees-suis-je-concerne.html",
+  "DataClasses": [
+   "Dates of birth",
+   "Email addresses",
+   "Family members' names",
+   "Government issued IDs",
+   "Income levels",
+   "Marital statuses",
+   "Names",
+   "Phone numbers",
+   "Physical addresses"
+  ],
+  "IsVerified": true,
+  "IsFabricated": false,
+  "IsSensitive": false,
+  "IsRetired": false,
+  "IsSpamList": false,
+  "IsMalware": false,
+  "IsSubscriptionFree": false,
+  "IsStealerLog": false
+ },
+ {
+  "Name": "Beispiel",
+  "Title": "Beispiel",
+  "Domain": "",
+  "BreachDate": "unbekannt",
+  "AddedDate": "2026-12-01T10:00:00Z",
+  "PwnCount": 5,
+  "DataClasses": [
+   "Names"
+  ],
+  "DisclosureUrl": "javascript:alert(1)",
+  "IsSpamList": true
+ },
+ {
+  "Title": "ohne Name",
+  "AddedDate": "2026-12-01T10:00:00Z"
+ },
+ {
+  "Name": "OhneDatum"
+ }
+]

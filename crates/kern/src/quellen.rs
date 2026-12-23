@@ -1,7 +1,8 @@
 //! Zusammenbau der echten Abrufer aus der Konfiguration.
 //!
 //! Bekannte Quellkennungen: `cisa_kev`, `vulncheck_kev`, `cve_org`, `nvd`,
-//! `nvd_cpe`, `epss`, `euvd`, `euvd_exploited`,
+//! `nvd_cpe`, `epss`, `euvd`, `euvd_exploited`, `euvd_kev`, `hibp_breaches`,
+//! `ezb_betrug`,
 //! `ransomware_live`, `ransomlook`, `konbriefing`, `sec_8k`,
 //! `cloudflare_radar`, `news_searxng`, `msrc`, `debian_tracker`, `alpine_secdb`,
 //! `rhel_csaf`, `rhel_vex`, `osv`, `ghsa`, `ubuntu_usn`, `cisco_psirt`,
@@ -483,11 +484,15 @@ pub fn abrufer_bauen(
                 Arc::clone(&uhr),
                 http.clone(),
             ))),
-            "exploitdb" | "metasploit" | "poc_github" | "nuclei_templates" => {
+            "exploitdb" | "metasploit" | "poc_github" | "nuclei_templates" | "euvd_kev"
+            | "hibp_breaches" | "ezb_betrug" => {
                 let format = match id.as_str() {
                     "exploitdb" => gesamtdatei::Format::ExploitDb,
                     "metasploit" => gesamtdatei::Format::Metasploit,
                     "poc_github" => gesamtdatei::Format::PocGithub,
+                    "euvd_kev" => gesamtdatei::Format::EuvdKev,
+                    "hibp_breaches" => gesamtdatei::Format::Hibp,
+                    "ezb_betrug" => gesamtdatei::Format::EzbBetrug,
                     _ => gesamtdatei::Format::NucleiTemplates,
                 };
                 abrufer.push(Arc::new(Gesamtdatei::neu(
@@ -990,7 +995,7 @@ mod tests {
             .join("\n")
     }
 
-    const OHNE_GEHEIMNISSE: [&str; 44] = [
+    const OHNE_GEHEIMNISSE: [&str; 47] = [
         "advisory_seite",
         "ai_threat_watch",
         "alpine_secdb",
@@ -1007,10 +1012,13 @@ mod tests {
         "epss",
         "euvd",
         "euvd_exploited",
+        "euvd_kev",
         "exploitdb",
+        "ezb_betrug",
         "feodo",
         "fortinet_psirt",
         "ghsa",
+        "hibp_breaches",
         "ivanti_advisory",
         "konbriefing",
         "metasploit",
@@ -1072,8 +1080,9 @@ mod tests {
         // Zero 1, AI Threat Watch 1, endoflife.date 1. Repology und die Advisory-Seite nur auf
         // Anforderung: kein Planeintrag, aber angemeldet.
         // RSS 22 (je Feed), CISA-ICS-CSAF 1. BSI WID 1, CSAF-Aggregator 4 (je
-        // Herausgeber). signature-base 1, Sigma 1.
-        assert_eq!(k.planeintraege(&a).unwrap().len(), 93);
+        // Herausgeber). signature-base 1, Sigma 1. EUVD-KEV, Have I Been Pwned
+        // und EZB-Betrugsverluste je 1.
+        assert_eq!(k.planeintraege(&a).unwrap().len(), 96);
         assert_eq!(ids(&k.auf_anforderung(&a)), ["advisory_seite", "repology"]);
     }
 
@@ -1111,11 +1120,14 @@ mod tests {
                 "epss",
                 "euvd",
                 "euvd_exploited",
+                "euvd_kev",
                 "exploitdb",
+                "ezb_betrug",
                 "feodo",
                 "fortinet_psirt",
                 "ghsa",
                 "greynoise",
+                "hibp_breaches",
                 "ivanti_advisory",
                 "konbriefing",
                 "malwarebazaar",
@@ -1153,7 +1165,7 @@ mod tests {
         // Cloudflare mit 8 festen Abfragen, ThreatFox, URLhaus, MalwareBazaar,
         // OTX und Shadowserver dazu; GreyNoise (nur auf Anforderung) hat
         // keinen Planeintrag, wird aber angemeldet.
-        assert_eq!(k.planeintraege(&a).unwrap().len(), 107);
+        assert_eq!(k.planeintraege(&a).unwrap().len(), 110);
         assert_eq!(
             ids(&k.auf_anforderung(&a)),
             ["advisory_seite", "greynoise", "repology"]
@@ -1175,8 +1187,8 @@ mod tests {
         )
         .unwrap();
         assert!(ids(&a).contains(&"news_searxng"));
-        // Die drei Beispiel-Suchbegriffe kommen zu den 93 Einträgen dazu.
-        assert_eq!(k.planeintraege(&a).unwrap().len(), 96);
+        // Die drei Beispiel-Suchbegriffe kommen zu den 96 Einträgen dazu.
+        assert_eq!(k.planeintraege(&a).unwrap().len(), 99);
     }
 
     #[test]

@@ -619,7 +619,7 @@ mod tests {
     #[test]
     fn beispielkonfiguration_ist_gueltig() {
         let k = Konfig::aus_text(&beispiel()).unwrap();
-        assert_eq!(k.quelle.len(), 53);
+        assert_eq!(k.quelle.len(), 56);
         // Exploit- und Prüf-Hinweise: offene Lizenzen, täglich, eigener
         // Anbieter je Host (nicht das Kontingent der GitHub-REST-API):
         // raw.githubusercontent.com = github_raw, codeload.github.com =
@@ -637,6 +637,32 @@ mod tests {
             assert_eq!(q.takt_s, Some(86400), "{id}");
             assert!(q.parametersaetze.is_empty(), "{id}");
             assert_eq!(k.anbieter[an].parallel, 1);
+        }
+        // Herkunft und Betrug: EUVD-KEV beim gedrosselten Anbieter der EUVD.
+        for (id, an, nutzung, stufe, takt) in [
+            (
+                "euvd_kev",
+                "enisa",
+                "grauzone",
+                modell::Quellstufe::B,
+                86400,
+            ),
+            (
+                "hibp_breaches",
+                "hibp",
+                "offen",
+                modell::Quellstufe::B,
+                86400,
+            ),
+            ("ezb_betrug", "ezb", "offen", modell::Quellstufe::A, 604_800),
+        ] {
+            let q = &k.quelle[id];
+            assert_eq!(q.anbieter, an, "{id}");
+            assert_eq!(q.nutzung.as_deref(), Some(nutzung), "{id}");
+            assert_eq!(q.stufe(), Some(stufe), "{id}");
+            assert_eq!(q.takt_s, Some(takt), "{id}");
+            assert!(q.parametersaetze.is_empty(), "{id}");
+            assert_eq!(k.anbieter[an].parallel, 1, "{id}");
         }
         // Kataloge: täglich um 01:00 UTC, offen, über MCP abrufbar.
         for id in ["ssvc_certcc", "cwe", "mitre_attack"] {
@@ -762,10 +788,12 @@ mod tests {
                 "epss",
                 "euvd",
                 "euvd_exploited",
+                "euvd_kev",
                 "exploitdb",
                 "feodo",
                 "fortinet_psirt",
                 "ghsa",
+                "hibp_breaches",
                 "konbriefing",
                 "malwarebazaar",
                 "metasploit",

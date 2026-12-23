@@ -1,0 +1,61 @@
+[
+ {
+  "cveId": "CVE-2021-22555",
+  "euvdId": "EUVD-2021-9696",
+  "dateAdded": "2025-10-06",
+  "sources": [
+   "cisa_kev"
+  ]
+ },
+ {
+  "cveId": "CVE-2023-3519",
+  "euvdId": "EUVD-2023-44176",
+  "vendorProject": "Citrix",
+  "product": "NetScaler ADC and NetScaler Gateway",
+  "dateAdded": "2023-07-19",
+  "sources": [
+   "cisa_kev",
+   "eukev_kev"
+  ]
+ },
+ {
+  "cveId": "CVE-2025-25231",
+  "euvdId": "EUVD-2025-24160",
+  "vendorProject": "Omnissa",
+  "product": "Omnissa Workspace ONE UEM",
+  "dateAdded": "2025-09-09",
+  "sources": [
+   "eukev_kev"
+  ]
+ },
+ {
+  "cveId": "CVE-2026-0001",
+  "euvdId": "EUVD-2026-1",
+  "dateAdded": "2026-12-01",
+  "sources": [
+   "neu_kev"
+  ]
+ },
+ {
+  "cveId": "kaputt",
+  "euvdId": "EUVD-2026-2",
+  "dateAdded": "2026-12-01",
+  "sources": [
+   "cisa_kev"
+  ]
+ },
+ {
+  "cveId": "CVE-2026-0002",
+  "euvdId": "EUVD-2026-3",
+  "dateAdded": "2026-12-01",
+  "sources": []
+ },
+ {
+  "cveId": "CVE-2026-0003",
+  "euvdId": "EUVD-2026-4",
+  "dateAdded": "gestern",
+  "sources": [
+   "cisa_kev"
+  ]
+ }
+]

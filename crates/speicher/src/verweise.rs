@@ -13,7 +13,7 @@
 //! (Beschreibungen erwähnen oft verwandte CVEs). Nicht verknüpft:
 //! - Quellen mit CVE-ID als Schlüssel (`cve_org`, `nvd`, `cisa_kev`, `msrc`,
 //!   `debian_tracker`, `rhel_vex`, `vulncheck_kev`, `poc_github`,
-//!   `nuclei_templates`, `vulnrichment`, `p0_itw`, `greynoise` mit CVE-
+//!   `nuclei_templates`, `euvd_kev`, `vulnrichment`, `p0_itw`, `greynoise` mit CVE-
 //!   Abfrage): die Sicht findet sie über den Schlüssel.
 //! - `shadowserver`: Berichtszeilen nennen eigene Adressen. Sie sollen nicht
 //!   in der zusammengeführten CVE-Sicht landen, die Konsumenten nach aussen
@@ -193,6 +193,9 @@ mod tests {
             "alpine_secdb",
             "poc_github",
             "nuclei_templates",
+            "euvd_kev",
+            "hibp_breaches",
+            "ezb_betrug",
             "malwarebazaar",
             "feodo",
             "vulnrichment",

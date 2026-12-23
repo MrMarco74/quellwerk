@@ -1,6 +1,8 @@
 //! Quellen aus einer einzigen Gesamtdatei je Takt, ohne Parameter: Exploit-DB
 //! (`files_exploits.csv`), Metasploit (`modules_metadata_base.json`),
-//! PoC-in-GitHub (ZIP des Repos) und nuclei-templates (`cves.json`).
+//! PoC-in-GitHub (ZIP des Repos), nuclei-templates (`cves.json`), die
+//! EUVD-Liste ausgenutzter Lücken mit Herkunft, die Leckliste von Have I Been
+//! Pwned und die Betrugsverluste der EZB (CSV).
 //!
 //! Ein Abruf ist eine Anfrage auf die ganze Datei; zerlegt wird mit dem
 //! passenden Parser aus `parser`, dessen Warnungen ins Protokoll gehen. Einen
@@ -29,6 +31,12 @@ pub const URL_POC_GITHUB: &str =
 /// nuclei-templates, Index der Templates mit CVE-Bezug (gut 2 MB NDJSON).
 pub const URL_NUCLEI_TEMPLATES: &str =
     "https://raw.githubusercontent.com/projectdiscovery/nuclei-templates/main/cves.json";
+/// ENISA EUVD, ausgenutzte Lücken mit Herkunft (knapp 300 KB JSON).
+pub const URL_EUVD_KEV: &str = "https://euvdservices.enisa.europa.eu/api/kev/dump";
+/// Have I Been Pwned, Liste der Datenlecks (gut 1 MB JSON, ohne Schlüssel).
+pub const URL_HIBP: &str = "https://haveibeenpwned.com/api/v3/breaches";
+/// EZB, Datensatz `PLB`: Verluste durch Zahlungsbetrug (1,3 MB CSV).
+pub const URL_EZB_BETRUG: &str = "https://data-api.ecb.europa.eu/service/data/PLB?format=csvdata";
 
 /// Welche Datei, welcher Parser.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -37,6 +45,9 @@ pub enum Format {
     Metasploit,
     PocGithub,
     NucleiTemplates,
+    EuvdKev,
+    Hibp,
+    EzbBetrug,
 }
 
 impl Format {
@@ -47,6 +58,9 @@ impl Format {
             Format::Metasploit => URL_METASPLOIT,
             Format::PocGithub => URL_POC_GITHUB,
             Format::NucleiTemplates => URL_NUCLEI_TEMPLATES,
+            Format::EuvdKev => URL_EUVD_KEV,
+            Format::Hibp => URL_HIBP,
+            Format::EzbBetrug => URL_EZB_BETRUG,
         }
     }
 
@@ -56,6 +70,9 @@ impl Format {
             Format::Metasploit => parser::metasploit::zerlegen(bytes),
             Format::PocGithub => parser::poc_github::zerlegen(bytes),
             Format::NucleiTemplates => parser::nuclei_templates::zerlegen(bytes),
+            Format::EuvdKev => parser::euvd_kev::zerlegen(bytes),
+            Format::Hibp => parser::hibp::zerlegen(bytes),
+            Format::EzbBetrug => parser::ezb_betrug::zerlegen(bytes),
         }
     }
 }

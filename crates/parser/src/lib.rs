@@ -24,6 +24,9 @@
 //! - [`ubuntu_usn`] – Ubuntu Security Notices (`notices.json`, ein Satz je Notice).
 //! - [`cisco_psirt`] – Cisco Security Advisories (RSS, ein Satz je Advisory).
 //! - [`broadcom_vmsa`] – VMware-Advisories des Broadcom-Portals (JSON-Liste, ein Satz je Advisory).
+//! - [`euvd_kev`] – ENISA EUVD, ausgenutzte Lücken mit Herkunft CISA/EU (ein Satz je CVE).
+//! - [`hibp`] – Have I Been Pwned, Leckliste (ein Satz je Datenleck).
+//! - [`ezb_betrug`] – EZB, Verluste durch Zahlungsbetrug (CSV, ein Satz je Reihe und Halbjahr).
 //! - [`exploitdb`] – Exploit-DB `files_exploits.csv` (ein Satz je EDB-ID).
 //! - [`metasploit`] – Metasploit-Modul-Metadaten (ein Satz je Modul).
 //! - [`poc_github`] – PoC-in-GitHub als ZIP (ein Satz je CVE mit PoC-Repos).
@@ -71,11 +74,14 @@ pub mod debian;
 pub mod endoflife;
 pub mod epss;
 pub mod euvd;
+pub mod euvd_kev;
 pub mod exploitdb;
+pub mod ezb_betrug;
 pub mod fortinet_psirt;
 pub mod ghsa;
 pub mod greynoise;
 pub mod hersteller_feed;
+pub mod hibp;
 pub mod ioc;
 pub mod ivanti_advisory;
 pub mod konbriefing;

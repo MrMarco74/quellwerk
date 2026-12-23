@@ -62,6 +62,9 @@ Stand 14.12.2026. Die zehn Quellen, die Cyberlage heute selbst abruft (Entwurf �
 | 51 | Sigma (`sigmahq`) | wie Nr. 50 mit `SigmaHQ/sigma` (Archiv etwa 10 MB) | GitHub (Anbieter `github_archiv`) | wie Nr. 50 | täglich 01:00 UTC: SHA, Archiv nur bei neuem Commit | B | Detection Rule License 1.1 (offen, Namensnennung) | nein |
 | 52 | Advisory-Seite (`advisory_seite`) | beliebige http/https-Seite, die der Aufrufer im Intake nennt (`{ url = "…" }`) | Anbieter `advisory` (eine Einstellung für alle Seiten) | konfiguriert 30 Abrufe je 60 s, einer gleichzeitig | nur auf Anforderung, nie im Takt; gleiche URL innerhalb von 24 h ⇒ vorhandener Satz | keine feste Stufe (hängt von der Seite ab) | grauzone (fremde Seiten, nur interne Nutzung; nicht über MCP) | nein |
 | 53 | Sekoia AI Threat Watch (`ai_threat_watch`) | `https://ai-threat.watch/feed.json` (JSON Feed 1.1 mit dem ganzen Bestand, Dezember 2026 gut 500 Meldungen, 720 KB; alle 2 h neu erzeugt) | Sekoia (TDR) | offen (keine Grenze dokumentiert; konfiguriert 10 Anfragen je Minute, eine gleichzeitig) | alle 2 h: ganzer Feed | C (automatisch gesammelt, LLM-Zusammenfassungen) | keine Lizenz genannt (grauzone) | nein |
+| 54 | ENISA EUVD, ausgenutzte Lücken mit Herkunft (`euvd_kev`) | `https://euvdservices.enisa.europa.eu/api/kev/dump` (JSON-Liste, 23.12.2026 1 898 CVEs, 287 KB) | ENISA | keine Grenze dokumentiert; wie Nr. 21 (1 Anfrage je 4 s) | täglich 01:00 UTC: ganze Liste | B | keine Nutzungsbedingungen gefunden (grauzone) | nein |
+| 55 | Have I Been Pwned (`hibp_breaches`) | `https://haveibeenpwned.com/api/v3/breaches` (JSON-Liste, 23.12.2026 1 063 Lecks) | Have I Been Pwned | keine Grenze für diese Liste gefunden; konfiguriert 1 Anfrage je Minute | täglich 01:00 UTC: ganze Liste | B | CC BY 4.0, sichtbare Nennung mit Link | nein |
+| 56 | EZB, Verluste durch Zahlungsbetrug (`ezb_betrug`) | `https://data-api.ecb.europa.eu/service/data/PLB?format=csvdata` (CSV, 23.12.2026 3 816 Zeilen, 1,3 MB) | EZB | keine Grenze gefunden; konfiguriert 1 Anfrage je Minute | wöchentlich: ganze Datei | A | Quelle nennen, Änderungen kennzeichnen | nein |
 
 ## Abrufgrenzen (alle Quellen, 20.12.2026)
 - **Größe:** Jede ganz gelesene Antwort ist begrenzt: abuse.ch-Volldumps (`threatfox`, `urlhaus`, `malwarebazaar`) 1 GiB, Repository-Archive und große Kataloge (`exploitdb`, `metasploit`, `poc_github`, `nuclei_templates`, `signature_base`, `sigmahq`, `mitre_attack`, `vulncheck_kev`, `rhel_csaf`, `rhel_vex`, `nvd_cpe`, `msrc`, `debian_tracker`, `cwe`) 256 MiB, alle anderen 64 MiB. Ein größeres `Content-Length` wird vor dem Lesen abgelehnt, sonst bricht das Lesen beim Überschreiten ab; das ist endgültig (keine Wiederholung). Je Quelle mit `max_antwort_bytes` überschreibbar (1 Byte bis 4 GiB; bei `advisory_seite` gilt die eigene Grenze bis 32 MiB). `vulnrichment` liest gestreamt und ist davon nicht betroffen.
@@ -259,6 +262,15 @@ Quellen `fortinet_psirt`, `oracle_cpu` und `ivanti_advisory` (Anbieter `fortinet
 - **Abholen:** `GET /v1/quellen/ai_threat_watch/stand?limit=5000` liefert den aktuellen Stand aller Meldungen (ohne Cursor, höchstens 10 000).
 - **Risiken:** Ändert Sekoia den Titel einer Meldung und damit den Anker, entsteht ein neuer Satz; der alte bleibt im Stand. Die Zusammenfassungen sind ungeprüfte LLM-Texte und nicht für öffentliche Seiten gedacht.
 
+## Umsetzung Herkunft und Betrug: EUVD-KEV, Have I Been Pwned, EZB (23.12.2026)
+Quellen `euvd_kev`, `hibp_breaches` und `ezb_betrug`, Abrufer `crates/abrufer/src/quellen/gesamtdatei.rs` (eine Datei je Takt, ohne Parametersatz, kein Erstbestand).
+- **`euvd_kev`:** ein Satz je CVE, Quellzeit `dateAdded` (Aufnahme in die EUVD, nicht in den CISA-Katalog). `herkunft` nennt die Kataloge, aus denen der Eintrag stammt: `cisa_kev` ist eine Übernahme von der CISA, `eukev_kev` ein Eintrag der EU. Stand 23.12.2026: 1 736 nur CISA, 130 beide, 32 nur EU. Wer Kataloge zählt, darf einen Eintrag mit nur `cisa_kev` nicht als zweiten Beleg werten. Neue Herkunftswerte werden übernommen und gemeldet.
+- **`hibp_breaches`:** ein Satz je Leck, Schlüssel `Name`, Quellzeit `ModifiedDate`. `leckdatum` ist der Tag des Vorfalls, `aufgenommen` der Tag der Aufnahme; dazwischen liegen oft Monate oder Jahre. Auswertungen sollten `erfunden`, `sensibel` und `spamliste` ausschließen. Der Beschreibungstext (HTML) wird nicht übernommen.
+- **`ezb_betrug`:** ein Satz je Reihe und Halbjahr. `wert` gilt in `einheit` mal 10 hoch `zehnerpotenz` (heute Millionen Euro). `traeger`: 1 = meldender Zahlungsdienstleister, 2 = dessen Kunde, 3 = andere (aus dem Titel der EZB). Die Reihe misst **Verluste nach Träger**, nicht den gesamten Betrugswert. Revisionen erscheinen als neue Fassung des Satzes.
+- **Lücken bei der EZB:** 1 364 der 3 816 Werte fehlen (`wert` ist `null`): 1 280 unterdrückt (`Q`), 84 nicht möglich (`M`). **Für Deutschland sind alle 144 Werte unterdrückt.** Aggregate der EU enthalten laut `hinweis` Dänemark und Schweden nicht, für 2022 auch Polen nicht.
+- **Verschwundene Einträge** bleiben im Stand; `abgerufen_bis` bleibt dann hinter dem letzten Erfolg der Quelle zurück (wie bei `euvd_exploited`).
+- **Suche:** alle drei sind nicht Teil der Suche über alle Quellen (`/v1/suche`).
+
 ## Umsetzung RSS/Atom-Feeds (20.12.2026)
 Quelle `rss` (Anbieter `rss`), Abrufer `crates/abrufer/src/quellen/rss.rs`, Parser `crates/parser/src/rss.rs`. Ein generischer Abrufer für RSS 2.0, RSS 1.0 (RDF) und Atom, ohne XML-Bibliothek (kleiner Scanner wie bei Cisco: CDATA, Kommentare, Entitäten, Namensräume als Präfix).
 - **Feedliste:** in `[quelle.rss]` je Feed ein Parametersatz `{ id = "heise_security", url = "https://…" }`, optional `name`, `nutzung` (`offen`/`kommerziell`/`grauzone`, wird in jeden Satz geschrieben) und `hoechstens` (Einträge je Abruf, Standard 200, höchstens 1 000). Die Liste wird beim Start geprüft (Kennung `a-z0-9_` bis 40 Zeichen und eindeutig, Adresse http(s) ohne Leerzeichen, nur bekannte Felder); ist sie fehlerhaft, wird `rss` nicht eingeplant (Fehler im Protokoll).
@@ -357,6 +369,9 @@ Lizenzen am 20.12.2026 an der Primärquelle gelesen, wo nicht anders vermerkt (E
 | `ubuntu_usn` | offen | CC BY-SA 4.0 laut canonical/ubuntu-security-notices: Namensnennung, gleiche Lizenz |
 | `euvd` | grauzone | keine Nutzungsbedingungen gefunden (API-Doku lädt nicht); bei ENISA klären |
 | `euvd_exploited` | grauzone | wie euvd: keine Nutzungsbedingungen gefunden; bei ENISA klären |
+| `euvd_kev` | grauzone | wie euvd: keine Nutzungsbedingungen gefunden; bei ENISA klären |
+| `hibp_breaches` | offen | CC BY 4.0 (API-Doku, geprüft 23.12.2026): Have I Been Pwned sichtbar nennen und verlinken |
+| `ezb_betrug` | offen | EZB-Statistik (geprüft 23.12.2026): Quelle nennen, Änderungen kennzeichnen |
 | `cisco_psirt` | grauzone | Bedingungen nicht geprüft; nur interne Nutzung |
 | `broadcom_vmsa` | grauzone | Bedingungen nicht geprüft; nur interne Nutzung |
 | `exploitdb` | offen | GPL-2.0 (Repo, geprüft 20.12.2026); nur Metadaten |

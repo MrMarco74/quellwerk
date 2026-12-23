@@ -184,6 +184,20 @@ anfragen = 1
 fenster_s = 4
 parallel = 1
 
+[anbieter.hibp]
+# Have I Been Pwned (haveibeenpwned.com): die Leckliste braucht keinen
+# Schlüssel und hat keine genannte Grenze. Ein Abruf am Tag.
+anfragen = 1
+fenster_s = 60
+parallel = 1
+
+[anbieter.ezb]
+# EZB-Datenschnittstelle (data-api.ecb.europa.eu): keine Grenze gefunden. Ein
+# Abruf je Woche.
+anfragen = 1
+fenster_s = 60
+parallel = 1
+
 [anbieter.canonical]
 # Ubuntu Security Notices (ubuntu.com): keine Grenze dokumentiert, Antworten
 # kommen aus einem Cache (max-age 600). Vorsichtig: höchstens 1 Anfrage je
@@ -781,6 +795,43 @@ nutzung_hinweis = "wie euvd: keine Nutzungsbedingungen gefunden; bei ENISA klär
 # der Quelle zurück.
 takt_s = 43200
 uhrzeiten_utc = ["01:00"]
+
+[quelle.euvd_kev]
+name = "ENISA EUVD – ausgenutzte Lücken mit Herkunft"
+anbieter = "enisa"
+stufe = "B"
+nutzung = "grauzone"
+nutzung_hinweis = "wie euvd: keine Nutzungsbedingungen gefunden; bei ENISA klären"
+# Ein Satz je CVE (Schlüssel CVE-ID, Quellzeit dateAdded) mit herkunft:
+# cisa_kev = aus dem CISA-Katalog übernommen, eukev_kev = Eintrag der EU
+# (23.12.2026: 1 898 CVEs, 1 736 nur CISA, 130 beide, 32 nur EU). Damit zählt
+# eine Übernahme nicht als zweiter Beleg. Eine Anfrage je Abruf, ganze Liste.
+takt_s = 86400
+uhrzeiten_utc = ["01:00"]
+
+[quelle.hibp_breaches]
+name = "Have I Been Pwned – Datenlecks"
+anbieter = "hibp"
+stufe = "B"
+nutzung = "offen"
+nutzung_hinweis = "CC BY 4.0 (API-Doku, geprüft 23.12.2026): Have I Been Pwned sichtbar nennen und verlinken"
+# Ein Satz je Leck (Schlüssel Name, Quellzeit ModifiedDate) mit Datenarten,
+# Anzahl und Kennzeichen (geprüft, erfunden, sensibel, Spamliste …). Nur die
+# Leckliste, nie einzelne Adressen. 23.12.2026: 1 063 Lecks, ganze Liste.
+takt_s = 86400
+uhrzeiten_utc = ["01:00"]
+
+[quelle.ezb_betrug]
+name = "EZB – Verluste durch Zahlungsbetrug"
+anbieter = "ezb"
+stufe = "A"
+nutzung = "offen"
+nutzung_hinweis = "EZB-Statistik: Nutzung mit Quellenangabe, Änderungen kennzeichnen (geprüft 23.12.2026)"
+# Datensatz PLB: ein Satz je Reihe und Halbjahr (Schlüssel KEY|TIME_PERIOD),
+# Verluste in Mio. EUR je Land, Zahlungsart und Träger des Schadens. Fehlende
+# Werte sind null mit status, nie 0; für Deutschland sind alle unterdrückt
+# (status Q, Stand 23.12.2026). Erscheint halbjährlich, daher wöchentlich.
+takt_s = 604800
 
 [quelle.cisco_psirt]
 name = "Cisco PSIRT (RSS)"
