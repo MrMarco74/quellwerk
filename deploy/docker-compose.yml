@@ -25,7 +25,8 @@ x-quellwerk: &quellwerk
 
 services:
   db:
-    image: postgres:16-bookworm
+    # Migration 0001 braucht TimescaleDB; das reine postgres-Image reicht nicht.
+    image: ${QUELLWERK_DB_IMAGE:-timescale/timescaledb:2.32.3-pg16}
     restart: unless-stopped
     environment:
       POSTGRES_USER: quellwerk
@@ -33,7 +34,9 @@ services:
       POSTGRES_DB: quellwerk
     volumes: [db:/var/lib/postgresql/data]
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U quellwerk -d quellwerk"]
+      # Ueber TCP: beim ersten Start lauscht der Einrichtungsserver nur auf dem Socket,
+      # sonst liefe die Migration zu frueh an.
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U quellwerk -d quellwerk"]
       interval: 5s
       retries: 10
 
