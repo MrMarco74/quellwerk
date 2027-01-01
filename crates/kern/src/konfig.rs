@@ -824,7 +824,16 @@ mod tests {
             assert_eq!(q.anbieter, "abusech", "{id}");
             assert_eq!(q.nutzung.as_deref(), Some("kommerziell"), "{id}");
             assert_eq!(q.mcp, Some(false), "{id}");
-            assert!(q.parametersaetze.iter().all(|p| p["art"] == "aktuell"));
+            // Im Takt nur kleine Exporte; URLhaus holt das ZIP (recent.csv ist
+            // dort zu groß), aber immer mit mitlaufendem Fenster.
+            if id == "urlhaus" {
+                assert_eq!(
+                    q.parametersaetze,
+                    [serde_json::json!({ "art": "voll", "tage": 14, "max": 500_000 })]
+                );
+            } else {
+                assert!(q.parametersaetze.iter().all(|p| p["art"] == "aktuell"));
+            }
         }
         assert_eq!(k.quelle["feodo"].anbieter, "abusech");
         assert_eq!(k.quelle["feodo"].nutzung.as_deref(), Some("offen"));

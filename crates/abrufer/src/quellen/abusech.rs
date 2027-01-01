@@ -22,7 +22,10 @@
 //!   Fenster sind ein Fehler, der die Einträge je Monat nennt. abuse.ch
 //!   erzeugt die Gesamtexporte stündlich und bittet, sie nicht öfter zu
 //!   holen: ein zweiter Gesamtabruf derselben Quelle binnen einer Stunde
-//!   wird abgelehnt (nur im Speicher gemerkt).
+//!   wird abgelehnt (nur im Speicher gemerkt). Statt `ab` und `bis` geht
+//!   `"tage": N` (1 bis [`VOLL_TAGE_MAX`]): mitlaufendes Fenster ab N Tage vor
+//!   heute (UTC), für den Takt. URLhaus nutzt das, weil `recent.csv` dort weit
+//!   größer ist als das ZIP.
 //!
 //! Feodo Tracker braucht keinen Schlüssel (CC0): `{}` holt
 //! `ipblocklist.json` (C2 der letzten 30 Tage), `{"art": "voll"}` einmalig
@@ -56,6 +59,8 @@ pub const DATEI_VOLL: &str = "full.csv.zip";
 /// Einträge im Zeitfenster eines Gesamtabrufs (Standard und Höchstwert).
 pub const VOLL_MAX: u64 = 250_000;
 pub const VOLL_MAX_GRENZE: u64 = 500_000;
+/// Größtes mitlaufendes Fenster (`tage`) eines Gesamtabrufs.
+pub const VOLL_TAGE_MAX: u64 = 90;
 /// Mindestabstand zweier Gesamtabrufe (abuse.ch: höchstens stündlich).
 pub const VOLL_ABSTAND: Duration = Duration::from_secs(3600);
 
@@ -126,8 +131,9 @@ pub struct AbuseCh {
     ///
     /// Nach einem Neustart ist er leer, ein Gesamtabruf ist dann sofort
     /// erlaubt. Bewusst so: Abrufer haben keinen Zugriff auf die Ablage, und
-    /// Gesamtabrufe kommen nur auf Anforderung; der Intake-Abstand und das
-    /// Anbieterlimit begrenzen Wiederholungen zusätzlich.
+    /// Gesamtabrufe kommen nur auf Anforderung oder im Tagestakt (URLhaus);
+    /// der Intake-Abstand und das Anbieterlimit begrenzen Wiederholungen
+    /// zusätzlich.
     letzter_voll: Mutex<Option<OffsetDateTime>>,
 }
 
@@ -222,10 +228,21 @@ impl Abrufer for AbuseCh {
                     json!({ "art": "aktuell", "datei": datei })
                 }
                 Some("voll") => {
-                    nur_felder(q, p, &["art", "datei", "ab", "bis", "max"])?;
+                    nur_felder(q, p, &["art", "datei", "ab", "bis", "tage", "max"])?;
                     let datei = dateiname(q, p, DATEI_VOLL, &[".zip", ".csv"])?;
-                    let ab = datum(q, p, "ab")?;
+                    let mut ab = datum(q, p, "ab")?;
                     let bis = datum(q, p, "bis")?;
+                    if p.get("tage").is_some() {
+                        if ab.is_some() || bis.is_some() {
+                            return Err(AbrufFehler::Parametersatz(format!(
+                                "{q}: 'tage' nicht zusammen mit 'ab' oder 'bis': {p}"
+                            )));
+                        }
+                        let tage = zahl(q, p, "tage", 1, 1..=VOLL_TAGE_MAX)?;
+                        let beginn = self.uhr.jetzt().to_offset(time::UtcOffset::UTC)
+                            - Duration::from_secs(tage * 86_400);
+                        ab = Some(beginn.date().to_string());
+                    }
                     if let (Some(a), Some(b)) = (&ab, &bis)
                         && a >= b
                     {

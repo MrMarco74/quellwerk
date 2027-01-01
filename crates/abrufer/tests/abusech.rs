@@ -211,6 +211,11 @@ async fn parametersaetze_werden_geprueft() {
         json!({ "art": "aktuell", "datei": "Recent.csv" }),
         json!({ "art": "voll", "ab": "2026-12-01", "bis": "2026-11-01" }),
         json!({ "art": "voll", "ab": "gestern" }),
+        json!({ "art": "voll", "tage": 0 }),
+        json!({ "art": "voll", "tage": 91 }),
+        json!({ "art": "voll", "tage": 7, "ab": "2026-12-01" }),
+        json!({ "art": "voll", "tage": 7, "bis": "2026-12-01" }),
+        json!({ "art": "aktuell", "tage": 7 }),
         json!({ "art": "voll", "max": 0 }),
         json!({ "art": "voll", "max": 10_000_000 }),
     ] {
@@ -252,6 +257,22 @@ async fn gesamtexport_gefiltert_und_hoechstens_stuendlich() {
     u.weiter(time::Duration::minutes(1));
     assert_eq!(alles(&a, p).await.unwrap().len(), 1);
     assert_eq!(m.anfragen().len(), 3);
+}
+
+#[tokio::test]
+async fn gesamtexport_mit_mitlaufendem_fenster() {
+    let dump = volldump();
+    let m = Mock::starten(move |_| Antwort::ok(dump.clone())).await;
+    let u = uhr();
+    let a = threatfox(&m, SCHLUESSEL, Arc::clone(&u));
+    // 20.12. minus 19 Tage = 1.12.: der Tag der Grenze gehört dazu.
+    let p = json!({ "art": "voll", "tage": 19 });
+    let ids = |s: Vec<Datensatz>| s.into_iter().map(|d| d.schluessel).collect::<Vec<_>>();
+    assert_eq!(ids(alles(&a, p.clone()).await.unwrap()), ["2"]);
+    assert!(m.anfragen()[0].pfad.ends_with("/full.csv.zip"));
+    // Am nächsten Tag ist das Fenster mitgewandert.
+    u.weiter(time::Duration::days(1));
+    assert!(alles(&a, p).await.is_ok_and(|s| s.is_empty()));
 }
 
 #[tokio::test]

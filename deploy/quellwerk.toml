@@ -990,15 +990,16 @@ nutzung = "kommerziell"
 nutzung_hinweis = "abuse.ch-Bedingungen 11/2025: kostenlos nur nicht-kommerziell mit Auth-Key (kommerziell über Spamhaus-Abo), keine abgeleiteten Werke/KI-Training ohne Zustimmung; daher nicht über MCP"
 # Ein Satz je URL (Schlüssel id, Quellzeit dateadded) mit url, url_status
 # (online/offline), last_online, threat, Tags, urlhaus_link, dazu cves (aus
-# den Tags). Im Takt (täglich 01:00) recent.csv = URLs der letzten 30 Tage,
-# so wird auch der Status der letzten 30 Tage nachgezogen.
+# den Tags). Im Takt (täglich 01:00) der Gesamtexport full.csv.zip, gefiltert
+# auf die letzten 14 Tage; so weit wird auch der Status nachgezogen. Nicht
+# recent.csv (30 Tage): am 01.01.2027 85 MB ungepackt bei rund 135 kB/s, das
+# sprengt das Zeitlimit von 300 s. Das ZIP hatte 16 MB.
 # Erstbestand einmalig über POST /v1/intake mit { art = "voll" }
-# (full.csv.zip; Umfang ohne Schlüssel nicht geprüft, womöglich alle je
-# erfassten URLs). Übersteigt er max, nennt der Fehler die Einträge je Monat;
+# (full.csv.zip; laut abuse.ch aktive URLs und die der letzten 90 Tage). Übersteigt er max, nennt der Fehler die Einträge je Monat;
 # dann in Zeitfenstern (ab/bis) wie bei malwarebazaar.
 takt_s = 86400
 uhrzeiten_utc = ["01:00"]
-parametersaetze = [{ art = "aktuell" }]
+parametersaetze = [{ art = "voll", tage = 14, max = 500000 }]
 mcp = false
 
 [quelle.malwarebazaar]
